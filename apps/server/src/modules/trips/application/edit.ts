@@ -165,7 +165,7 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
           input.totalPrice !== undefined &&
           current.status === "PENDING" &&
           current.source === "CUSTOMER" &&
-          (current.totalPrice === null || !current.totalPrice.equals(input.totalPrice))
+          !current.totalPrice?.equals(input.totalPrice)
         ) {
           throw new AppError({
             code: "PRICE_NEEDS_PROPOSAL",
