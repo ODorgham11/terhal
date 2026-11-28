@@ -11,6 +11,15 @@ import { lockTrip, tripNotFound } from "./shared";
 const linkInvalid = (detail: string) =>
   new AppError({ code: "TRIP_LINK_INVALID", status: 422, detail });
 
+// Who can act on a trip from the site: its customer, or every verified guest with its guest's email (visibleTo). A
+// staff member's own booking has nobody there.
+const siteOwner = (trip: { customerId: string | null; guestSession: { email: string } | null }) =>
+  trip.customerId
+    ? `customer:${trip.customerId}`
+    : trip.guestSession
+      ? `guest:${trip.guestSession.email.toLowerCase()}`
+      : null;
+
 export const linkTrips = async (id: string, returnTripId: string, staffId: string) => {
   if (id === returnTripId) throw linkInvalid("A trip can't be its own return.");
   await prisma.$transaction(async (tx) => {
@@ -24,6 +33,8 @@ export const linkTrips = async (id: string, returnTripId: string, staffId: strin
         pickupDate: true,
         previousTripId: true,
         subsequentTrip: { select: { id: true } },
+        customerId: true,
+        guestSession: { select: { email: true } },
       },
     });
     const outbound = trips.find((trip) => trip.id === id);
@@ -35,6 +46,12 @@ export const linkTrips = async (id: string, returnTripId: string, staffId: strin
         status: 409,
         detail: "One of these trips is already linked to another. Unlink it first.",
       });
+    }
+    // Linked trips are cancelled and priced together from the site, so they must belong to the same booker there; a
+    // staff member's own booking (a return taken by phone) may join either.
+    const [outboundOwner, backOwner] = [siteOwner(outbound), siteOwner(back)];
+    if (outboundOwner && backOwner && outboundOwner !== backOwner) {
+      throw linkInvalid("These trips were booked by different people, so they can't be linked.");
     }
     if (back.pickupDate <= outbound.pickupDate) {
       throw linkInvalid("The return must pick up after the outbound trip.");
