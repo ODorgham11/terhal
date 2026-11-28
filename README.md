@@ -28,7 +28,11 @@ origin.
 | Customer | `https://local.terhal.co:3000`        | `https://staging.terhal.co`           | `https://terhal.co`           |
 | Staff    | `https://dashboard.local.terhal.co:3000` | `https://dashboard.staging.terhal.co` | `https://dashboard.terhal.co` |
 | Admin    | `https://admin.local.terhal.co:3000`  | `https://admin.staging.terhal.co`     | `https://admin.terhal.co`     |
-| API      | `https://api.local.terhal.co:8080`    | `https://api.staging.terhal.co`       | `https://api.terhal.co`       |
+| API      | `https://api.local.terhal.co:8080`    | each host's `/api`                    | each host's `/api`            |
+
+Browsers reach the API at their own host's `/api` (`https://dashboard.terhal.co/api/v1/...`): Caddy sends it to the API
+on the VPS, and `next.config.ts` does locally. So the API's cookies belong to the host that asked, and the web app's own
+server reads them to render signed-in pages. The web app's server calls the API directly (`API_INTERNAL_URL`).
 
 ## Local development
 
@@ -101,7 +105,8 @@ Open `https://local.terhal.co:3000` for the customer site, `https://dashboard.lo
 
 ### API docs
 
-`https://api.local.terhal.co:8080/v1/docs` while `pnpm dev` runs (also on staging, never in production), from the
+`https://api.local.terhal.co:8080/v1/docs` while `pnpm dev` runs (on staging, `https://staging.terhal.co/api/v1/docs`;
+never in production), from the
 OpenAPI document at `/v1/openapi.json`. `apps/server/openapi.json` is the committed contract: the contract test fails
 when the API changes it; after an intended change, regenerate it with `pnpm --filter @terhal/server test -u` and commit
 it with the change.
@@ -167,7 +172,8 @@ On Windows, run these in Git Bash, not PowerShell.
    The key has to reach the server as one quoted argument: ssh joins its arguments with spaces, so an unquoted key
    arrives as three words and only `ssh-ed25519` is saved. Check it with `ssh -i terhal-deploy deploy@<vps> 'docker ps'`.
 3. **Point DNS at it.** A records (and AAAA, if the box has IPv6) to the VPS for `terhal.co`, `www`, `dashboard`, `admin`,
-   `api`, `staging`, `dashboard.staging`, `admin.staging` and `api.staging`. Only add production's once it launches.
+   `staging`, `dashboard.staging` and `admin.staging`. Only add production's once it launches. (The API has no host of
+   its own: each one serves it at `/api`.)
 4. **Start the edge:**
    ```sh
    scp -i terhal-deploy deploy/edge/compose.yml deploy/edge/Caddyfile deploy@<vps>:/opt/terhal/edge/
