@@ -107,13 +107,15 @@ export const linkInvalid = () =>
     detail: "This report link doesn't work. It may have been replaced by a newer one.",
   });
 
-// The trip a token opens, checked: it matches a trip that still has its driver, and hasn't expired.
+// The trip a token opens, checked: it matches a trip that still has its driver, isn't cancelled (however it was
+// cancelled, the driver has no more need of the passenger's details), and hasn't expired.
 export const checkReportToken = (
   trip: Trip | null,
   token: string,
   now = new Date(),
 ): Trip & { driverId: string } => {
   if (!trip?.driverId || trip.reportTokenHash !== hashToken(token)) throw linkInvalid();
+  if (trip.status === "CANCELLED") throw linkInvalid();
   if (!trip.reportTokenExpiresAt || trip.reportTokenExpiresAt.getTime() <= now.getTime()) {
     throw new AppError({
       code: "REPORT_LINK_EXPIRED",

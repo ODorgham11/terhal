@@ -175,6 +175,13 @@ describe("the report link", () => {
     expect((await asDriver(tokenOf(link))).status).toBe(200);
   });
 
+  it("stops working once the trip is cancelled, so the passenger's details aren't shown any more", async () => {
+    const { trip, token } = await assignedTrip();
+    expect((await asDriver(token)).status).toBe(200);
+    expect((await act(staff, trip.id, "cancel", { reason: "DUPLICATE" })).status).toBe(200);
+    expect((await problem(await asDriver(token))).code).toBe("REPORT_LINK_INVALID");
+  });
+
   it("isn't there without a driver, and needs `trips`", async () => {
     const { trip } = await bookedTrip(site, world);
     const missing = await getLink(trip.id);
