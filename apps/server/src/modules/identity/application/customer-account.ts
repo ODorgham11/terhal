@@ -1,4 +1,4 @@
-import type { ChangePassword, UpdateCustomerAccount } from "@terhal/contracts";
+import type { ChangePassword, ContactChannel, UpdateCustomerAccount } from "@terhal/contracts";
 import { compare, hash } from "../../../platform/crypto/passwords";
 import { violatedUniqueIndex } from "../../../platform/db/errors";
 import { prisma } from "../../../platform/db/prisma";
@@ -46,9 +46,10 @@ const checkPassword = async (customerId: string, password: string) => {
 export const updateCustomerAccount = async (customerId: string, changes: UpdateCustomerAccount) =>
   toCustomerResponse(await prisma.customer.update({ where: { id: customerId }, data: changes }));
 
-// Starts changing the email or the phone. The new value waits, with a fresh code, until the customer confirms it: the
-// code goes to the new email (proving they own it), or for a phone, to their current email (there's no SMS yet). Asking
-// again replaces the earlier request, whichever it was, so only the newest code works.
+// Starts changing the email or the phone, or verifying the current one when it isn't yet (sending the same value). The
+// value waits, with a fresh code, until the customer confirms it: the code goes to that email, or to that phone on
+// WhatsApp, proving they own it. Asking again replaces the earlier request, whichever it was, so only the newest code
+// works. Only a verified contact is taken: an unverified one on another account doesn't block this.
 export const requestContactChange = async (
   customerId: string,
   change: { email: string; password: string } | { phone: string; password: string },
@@ -56,10 +57,12 @@ export const requestContactChange = async (
   const customer = await checkPassword(customerId, change.password);
   const what = "email" in change ? "email" : "phone";
   const value = "email" in change ? change.email : change.phone;
+  const via: ContactChannel = what === "email" ? "EMAIL" : "WHATSAPP";
+  const verified = what === "email" ? "emailVerifiedAt" : "phoneVerifiedAt";
 
-  if (customer[what] === value) throw unchanged(what);
+  if (customer[what] === value && customer[verified]) throw unchanged(what);
   const owner = await prisma.customer.findFirst({
-    where: { [what]: value, id: { not: customerId } },
+    where: { [what]: value, [verified]: { not: null }, id: { not: customerId } },
     select: { id: true },
   });
   if (owner) throw taken(what);
@@ -69,19 +72,18 @@ export const requestContactChange = async (
     where: { id: customerId },
     data: {
       ...columns,
-      verificationMethod: "EMAIL",
+      verificationMethod: via,
       pendingEmail: what === "email" ? value : null,
       pendingPhone: what === "phone" ? value : null,
     },
   });
 
-  const sentTo = what === "email" ? value : customer.email;
-  await deliverVerificationCode(sentTo, code, customer.locale);
-  return { sentTo, expiresAt: columns.verificationExpiresAt.toISOString() };
+  await deliverVerificationCode({ via, to: value }, code, customer.locale);
+  return { sentTo: value, via, expiresAt: columns.verificationExpiresAt.toISOString() };
 };
 
-// Confirms a pending email or phone change with its code, and only then makes it the account's. A password reset link
-// sent to the old email stops working.
+// Confirms a pending email or phone change with its code, and only then makes it the account's, verified. A password
+// reset link sent to the old email stops working.
 export const confirmContactChange = async (
   customerId: string,
   what: "email" | "phone",
@@ -114,6 +116,7 @@ export const confirmContactChange = async (
       where: { id: customerId, [pendingField]: pending, verificationHash },
       data: {
         [what]: pending,
+        [what === "email" ? "emailVerifiedAt" : "phoneVerifiedAt"]: new Date(),
         pendingEmail: null,
         pendingPhone: null,
         verificationHash: null,
@@ -124,7 +127,7 @@ export const confirmContactChange = async (
     });
     if (count === 0) throw wrongCode();
   } catch (error) {
-    // Someone else took it between the request and the confirmation.
+    // Someone else verified it between the request and the confirmation.
     if (violatedUniqueIndex(error)) throw taken(what);
     throw error;
   }
