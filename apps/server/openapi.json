@@ -8951,7 +8951,7 @@
           "Admins"
         ],
         "summary": "Reactivate an admin",
-        "description": "They can sign in again. Reactivating an active admin changes nothing.",
+        "description": "Takes a current code from your authenticator. They can sign in again. Reactivating an active admin changes nothing.",
         "security": [
           {
             "adminCookie": []
@@ -8968,9 +8968,29 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStepUp"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Reactivated"
+          },
+          "400": {
+            "description": "TOTP_CODE_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "401": {
             "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
@@ -8983,7 +9003,7 @@
             }
           },
           "403": {
-            "description": "ACCOUNT_NOT_ACTIVE",
+            "description": "ACCOUNT_NOT_ACTIVE or TOTP_SETUP_REQUIRED",
             "content": {
               "application/problem+json": {
                 "schema": {
