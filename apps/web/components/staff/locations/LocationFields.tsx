@@ -1,12 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { IconExternalLink } from "@tabler/icons-react";
 import { MAX_RADIUS } from "@terhal/contracts";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { LocationPicker, type PickedLocation } from "../LocationPicker";
-import { LocationMap } from "./LocationMap";
-import { parseNumber, toMeters } from "./shared";
+import { mapLink, parseNumber, parsePair } from "./shared";
 
 export type LocationDraft = {
   nameEn: string;
@@ -43,23 +43,25 @@ type Props = {
   errors: Partial<Record<keyof LocationDraft, string>>;
 };
 
-// Names, parent, centre and radius: the same fields to add a place or change one. The centre can be typed or set by
-// dragging the pin on the map.
+// Names, parent, centre and radius: the same fields to add a place or change one. The centre is typed or pasted (a
+// "lat, lng" pair copied from Google Maps fills both fields), and the link under it opens it in Google Maps to check.
 export function LocationFields({ draft, onChange, errors }: Props) {
   const t = useTranslations("staff.locations");
   const fields = useTranslations("common.fields");
   const set = <K extends keyof LocationDraft>(key: K, value: LocationDraft[K]) =>
     onChange({ ...draft, [key]: value });
+  // Either field takes a whole pair.
+  const setCoordinate = (key: "latitude" | "longitude", value: string) => {
+    const pair = parsePair(value);
+    onChange(pair ? { ...draft, ...pair } : { ...draft, [key]: value });
+  };
   const latitude = parseNumber(draft.latitude);
   const longitude = parseNumber(draft.longitude);
-  const radius = parseNumber(draft.radiusKm);
-  const center =
+  const valid =
     latitude !== null &&
     longitude !== null &&
     Math.abs(latitude) <= 90 &&
-    Math.abs(longitude) <= 180
-      ? { lat: latitude, lng: longitude }
-      : null;
+    Math.abs(longitude) <= 180;
 
   return (
     <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
@@ -95,22 +97,13 @@ export function LocationFields({ draft, onChange, errors }: Props) {
           endAdornment={<span className="text-xs">{t("km")}</span>}
         />
       </Field>
-      <div className="sm:col-span-2">
-        <LocationMap
-          center={center}
-          radius={radius === null ? null : toMeters(radius)}
-          onMove={(point) =>
-            onChange({ ...draft, latitude: String(point.lat), longitude: String(point.lng) })
-          }
-        />
-      </div>
-      <Field label={t("latitude")} error={errors.latitude}>
+      <Field label={t("latitude")} error={errors.latitude} hint={t("coordinatesHint")}>
         <Input
           inputMode="decimal"
           dir="ltr"
           autoComplete="off"
           value={draft.latitude}
-          onChange={(event) => set("latitude", event.target.value)}
+          onChange={(event) => setCoordinate("latitude", event.target.value)}
         />
       </Field>
       <Field label={t("longitude")} error={errors.longitude}>
@@ -119,9 +112,20 @@ export function LocationFields({ draft, onChange, errors }: Props) {
           dir="ltr"
           autoComplete="off"
           value={draft.longitude}
-          onChange={(event) => set("longitude", event.target.value)}
+          onChange={(event) => setCoordinate("longitude", event.target.value)}
         />
       </Field>
+      {valid && (
+        <a
+          href={mapLink(latitude, longitude)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary transition-colors duration-200 hover:text-primary-hover sm:col-span-2"
+        >
+          <IconExternalLink aria-hidden className="size-4" stroke={1.75} />
+          {t("viewOnMap")}
+        </a>
+      )}
     </div>
   );
 }

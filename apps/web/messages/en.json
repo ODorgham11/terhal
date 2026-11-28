@@ -890,6 +890,7 @@
       "km": "km",
       "latitude": "Latitude",
       "longitude": "Longitude",
+      "coordinatesHint": "Paste a \"latitude, longitude\" pair from Google Maps into either field to fill both.",
       "errors": {
         "name": "Use 2 to 80 letters.",
         "parent": "Pick where it sits.",
@@ -941,13 +942,7 @@
       "addInside": "Add a place inside",
       "close": "Close",
       "deleteSection": "Delete this place",
-      "deleteSectionHint": "It and everything inside it stop matching quotes. It can be restored from Deleted.",
-      "map": {
-        "unavailable": "The map isn't set up yet: type the centre's coordinates below.",
-        "pin": "Drag to move the centre",
-        "hint": "Drag the pin or click the map to move the centre. The circle is the radius.",
-        "hintEmpty": "Click the map to drop the pin at the centre."
-      }
+      "deleteSectionHint": "It and everything inside it stop matching quotes. It can be restored from Deleted."
     },
     "fleet": {
       "loadingTrips": "Loading trips…",

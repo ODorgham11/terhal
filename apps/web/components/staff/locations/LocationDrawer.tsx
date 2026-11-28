@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { IconExternalLink } from "@tabler/icons-react";
 import type { Location, LocationDetail } from "@terhal/contracts";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -17,7 +16,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { InfoList, InfoRow } from "../SectionCard";
 import { useLocalName } from "../trips/format";
 import { LocationFields, useDraftErrors, type LocationDraft } from "./LocationFields";
-import { locationsKey, mapLink, parseNumber, toKm, toMeters } from "./shared";
+import { locationsKey, parseNumber, toKm, toMeters } from "./shared";
 
 type Props = {
   // The row that was opened; its details load in the panel.
@@ -245,17 +244,6 @@ function Editor({ location, onDone }: { location: LocationDetail; onDone: () => 
       {error && <Alert tone="danger" title={error} />}
       <LocationFields draft={draft} onChange={setDraft} errors={tried ? errors : {}} />
       <div className="flex flex-col gap-2">
-        {location.center && (
-          <a
-            href={mapLink(location.center.latitude, location.center.longitude)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary transition-colors duration-200 hover:text-primary-hover"
-          >
-            <IconExternalLink aria-hidden className="size-4" stroke={1.75} />
-            {t("viewOnMap")}
-          </a>
-        )}
         <p className="text-xs text-muted">
           {t("usage", { offices: location.usage.offices, trips: location.usage.upcomingTrips })}
         </p>
