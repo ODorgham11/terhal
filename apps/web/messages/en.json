@@ -780,6 +780,7 @@
         "noRepricing": "Changing the route, class or car doesn't change the price: set it below if it should.",
         "price": "Price",
         "priceHint": "No price yet. Setting one here skips asking the booker.",
+        "priceProposed": "The customer booked at this price. Use Change the price to propose a new one.",
         "payment": "Payment",
         "noPayment": "Not set",
         "paid": "Paid",
