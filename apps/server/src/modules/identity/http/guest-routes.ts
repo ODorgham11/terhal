@@ -13,6 +13,7 @@ import { body, createRouter, json, problemResponse } from "../../../platform/htt
 import { createRateLimitKey, ipKey, rateLimit } from "../../../platform/rate-limit/rate-limit";
 import {
   currentGuest,
+  pendingGuestEmail,
   resendGuestCode,
   signOutGuest,
   startGuest,
@@ -31,6 +32,12 @@ const noSession = problemResponse("UNAUTHENTICATED: no live guest session; start
 const sessionKey = (scope: string) => (c: Context) => {
   const token = guestToken(c);
   return token ? createRateLimitKey(scope, "user", token) : undefined;
+};
+
+// Limits them per email too, across every guest session started with it, so opening more sessions buys no more guesses.
+const emailKey = (scope: string) => async (c: Context) => {
+  const email = await pendingGuestEmail(guestToken(c));
+  return email ? createRateLimitKey(scope, "identifier", email) : undefined;
 };
 
 const start = createRoute({
@@ -74,6 +81,7 @@ const verify = createRoute({
   middleware: [
     rateLimit({ limit: 20, windowMs: 15 * MINUTE, key: ipKey("guest:verify") }),
     rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: sessionKey("guest:verify") }),
+    rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: emailKey("guest:verify") }),
   ] as const,
   request: body(GuestVerify),
   security,
@@ -96,6 +104,7 @@ const resend = createRoute({
   middleware: [
     rateLimit({ limit: 10, windowMs: 60 * MINUTE, key: ipKey("guest:verify:resend") }),
     rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: sessionKey("guest:verify:resend") }),
+    rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: emailKey("guest:verify:resend") }),
   ] as const,
   security,
   responses: {

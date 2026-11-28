@@ -114,6 +114,22 @@ describe("guests", () => {
     expect((await verify(agent, lastCodeTo(EMAIL))).status).toBe(200);
   });
 
+  it("get 10 code guesses per email in 15 minutes, however many sessions they start", async () => {
+    const first = createAgent(SITE_ORIGIN);
+    const second = createAgent(SITE_ORIGIN);
+    const third = createAgent(SITE_ORIGIN);
+    for (const agent of [first, second, third]) await start(agent);
+    const code = lastCodeTo(EMAIL);
+
+    for (const agent of [first, second]) {
+      for (let i = 0; i < 5; i++) await verify(agent, wrongCodeFor(code));
+    }
+
+    const limited = await verify(third, code);
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ code: "RATE_LIMITED" });
+  });
+
   it("need a guest session to verify", async () => {
     const response = await verify(createAgent(SITE_ORIGIN), "123456");
     expect(response.status).toBe(401);

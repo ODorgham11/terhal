@@ -35,6 +35,20 @@ const findSession = async (token: string | undefined) => {
   return session;
 };
 
+// The email behind a live, unverified guest cookie, for counting code guesses and resends per email: an attacker could
+// otherwise open many sessions for the same email and guess the code across all of them.
+export const pendingGuestEmail = async (token: string | undefined) => {
+  if (!token) return undefined;
+  const session = await prisma.guestSession.findUnique({
+    where: { tokenHash: hashToken(token) },
+    select: { email: true, verifiedAt: true, revokedAt: true, expiresAt: true },
+  });
+  if (!session || session.verifiedAt || session.revokedAt || session.expiresAt <= new Date()) {
+    return undefined;
+  }
+  return session.email;
+};
+
 // Starts a guest session and emails it a code. A session already in the browser is ended, so one browser holds one guest.
 export const startGuest = async (input: GuestStart, previousToken: string | undefined) => {
   if (previousToken) await signOutGuest(previousToken);
