@@ -40,7 +40,8 @@ const tags = ["Customer auth"];
 const security = [{ [CUSTOMER_COOKIE_AUTH]: [] }];
 const sessionCookies = {
   "Set-Cookie": {
-    description: "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
+    description:
+      "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
     schema: { type: "string" as const },
   },
 };
