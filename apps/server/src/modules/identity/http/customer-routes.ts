@@ -251,8 +251,10 @@ export const customerAuthRoutes = createRouter()
         await refreshCustomerSession(refreshTokenOf(c, "customer"), requestInfo(c)),
       );
     } catch (error) {
-      // Clear the cookies when the session is over, so the browser stops sending them.
-      if (error instanceof AppError && (error.status === 401 || error.status === 403)) {
+      // Clear the cookies when the account can't be used any more. Not for a refused refresh token: it may only have lost
+      // a race to a refresh that already rotated it (another tab, or the web server refreshing a page request), and
+      // clearing would delete the new cookies the browser just got. Sign in replaces them either way.
+      if (error instanceof AppError && error.status === 403) {
         clearSession(c, "customer");
       }
       throw error;
