@@ -127,8 +127,8 @@ jobs:
         if: always()
         run: ssh "$TARGET" docker logout ghcr.io || true
 
-      # From outside, through DNS, TLS and Caddy, the way users reach it.
+      # From outside, through DNS, TLS and Caddy, the way users reach it: the customer site's /api.
       - name: Check the API
         run: |
-          if [[ "$ENVIRONMENT" == main ]]; then api=https://api.terhal.co; else api="https://api.$ENVIRONMENT.terhal.co"; fi
+          if [[ "$ENVIRONMENT" == main ]]; then api=https://terhal.co/api; else api="https://$ENVIRONMENT.terhal.co/api"; fi
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$api/health/ready"

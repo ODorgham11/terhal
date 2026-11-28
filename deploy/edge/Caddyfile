@@ -9,6 +9,8 @@
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 }
 
+# Not used by the site files any more (each frontend host now routes its own /api, see deploy/caddy/main.caddy), and
+# kept only so this file still matches the copy on the VPS, which deploys don't update.
 # The API. Caddy overwrites X-Real-IP with the address that actually connected, whatever the client sent, and the rate
 # limiter trusts only that header (apps/server/src/platform/rate-limit/rate-limit.ts).
 (api) {
