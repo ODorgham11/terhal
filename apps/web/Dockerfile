@@ -1,6 +1,7 @@
 # The web image: the customer site, the staff dashboard and the admin panel (web/proxy.ts picks one by host).
-# NEXT_PUBLIC_API_URL is baked into the browser bundle at build time, so each environment gets its own image.
-# Built from the repo root: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=https://api.terhal.co .
+# The browser calls the API at its own host's /api, and the server reaches it at API_INTERNAL_URL (set at run time by
+# deploy/compose.yml), so nothing environment-specific is baked in.
+# Built from the repo root: docker build -f apps/web/Dockerfile .
 
 FROM node:24-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
@@ -8,13 +9,7 @@ RUN corepack enable
 WORKDIR /app
 
 FROM base AS build
-ARG NEXT_PUBLIC_API_URL
-# Optional: without them the locations editor leaves out its map and the coordinates are typed in.
-ARG NEXT_PUBLIC_GOOGLE_MAPS_KEY=""
-ARG NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=""
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL NEXT_TELEMETRY_DISABLED=1
-ENV NEXT_PUBLIC_GOOGLE_MAPS_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_KEY NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=$NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID
-RUN test -n "$NEXT_PUBLIC_API_URL" || (echo "NEXT_PUBLIC_API_URL build arg is required" && exit 1)
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/

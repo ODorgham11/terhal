@@ -220,6 +220,24 @@ describe("signing in", () => {
     expect(await prisma.staffSession.count({ where: { revokedAt: null } })).toBe(0);
   });
 
+  // Two refreshes racing (two tabs, or the web server refreshing a page request while the page refreshes too): the one
+  // that loses must not delete the cookies the winner just set in the same browser.
+  it("leaves the cookies alone when a refresh token was already rotated", async () => {
+    await createStaff("staff@terhal.co");
+    const { agent } = await signIn("staff@terhal.co");
+    const oldRefresh = agent.jar.get("staff_refresh") ?? "";
+
+    expect((await agent.request("/v1/staff/auth/refresh", { method: "POST" })).status).toBe(204);
+
+    // The losing request still carries the old refresh token.
+    agent.jar.set("staff_refresh", oldRefresh);
+    const stale = await agent.request("/v1/staff/auth/refresh", { method: "POST" });
+    expect(stale.status).toBe(401);
+    expect(await stale.json()).toMatchObject({ code: "INVALID_REFRESH_TOKEN" });
+    expect(stale.headers.getSetCookie()).toEqual([]);
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+  });
+
   it("gives the same answer for an unknown email and a wrong password", async () => {
     await createStaff("staff@terhal.co");
 

@@ -4,7 +4,8 @@
 #
 # Nothing here publishes a port. The only way in is the edge Caddy (deploy/edge), which reaches the server and the web app
 # over the shared `edge` network by their aliases, e.g. staging-server. That's also what makes X-Real-IP trustworthy:
-# Caddy sets it, and no client can reach the server without going through Caddy.
+# Caddy sets it, and no client can reach the server without going through Caddy (the web app, which calls the server
+# directly, passes on the header Caddy set for the page request).
 
 x-logging:
   &logging # Docker keeps container logs forever by default, which slowly fills a small disk.
@@ -71,6 +72,10 @@ services:
     image: ${WEB_IMAGE:?}
     restart: unless-stopped
     logging: *logging
+    # The web app's own requests to the API (the proxy's refresh, the layouts' session) go straight to the server over
+    # this environment's network. Browsers reach it through Caddy at each host's /api.
+    environment:
+      API_INTERNAL_URL: http://server:8080
     healthcheck:
       test:
         [
