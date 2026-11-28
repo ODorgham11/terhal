@@ -1,10 +1,11 @@
 import { randomInt } from "node:crypto";
-import type { Locale } from "@terhal/contracts";
+import type { ContactChannel, Locale } from "@terhal/contracts";
 import { sendEmail } from "../../../platform/email/email";
 import { AppError } from "../../../platform/errors/app-error";
 import { env } from "../../../platform/config/env";
 import { keyedToken } from "../../../platform/crypto/tokens";
 import { logger } from "../../../platform/logger/logger";
+import { sendWhatsAppCode } from "../../../platform/whatsapp/whatsapp";
 import {
   VERIFICATION_CODE_LIFETIME_MS,
   codeUsability,
@@ -13,7 +14,7 @@ import {
   type VerificationCodeState,
 } from "../domain/verification-codes";
 
-// The codes customers and guests confirm their contact details with. Emailed for now; WhatsApp later.
+// The codes customers and guests confirm their contact details with: emailed, or sent to a phone on WhatsApp.
 
 export const wrongCode = () =>
   new AppError({
@@ -88,13 +89,27 @@ const verificationEmail = (code: string, locale: Locale) =>
         ].join("\n"),
       };
 
+// Where a code goes: an email address, or a phone (E.164) on WhatsApp.
+export interface CodeDestination {
+  via: ContactChannel;
+  to: string;
+}
+
 // Never throws: the caller has already saved the code, and the person can always ask for a new one. Failing the request
-// instead would, for a resend, reveal that the email belongs to someone.
-export const deliverVerificationCode = async (email: string, code: string, locale: Locale) => {
-  const { subject, text } = verificationEmail(code, locale);
+// instead would, for a resend, reveal that the email or phone belongs to someone.
+export const deliverVerificationCode = async (
+  { via, to }: CodeDestination,
+  code: string,
+  locale: Locale,
+) => {
   try {
-    await sendEmail(email, subject, text);
+    if (via === "WHATSAPP") {
+      await sendWhatsAppCode(to, code, locale);
+    } else {
+      const { subject, text } = verificationEmail(code, locale);
+      await sendEmail(to, subject, text);
+    }
   } catch (error) {
-    logger.error({ err: error }, "failed to send a verification code");
+    logger.error({ err: error, via }, "failed to send a verification code");
   }
 };

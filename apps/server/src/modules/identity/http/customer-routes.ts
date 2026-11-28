@@ -4,6 +4,7 @@ import {
   CustomerEmail,
   CustomerIdentifier,
   CustomerPasswordReset,
+  CustomerResendCode,
   CustomerSignIn,
   CustomerSignUp,
   CustomerVerify,
@@ -47,6 +48,8 @@ const sessionCookies = {
 };
 const rateLimited = problemResponse("RATE_LIMITED: see the Retry-After header.");
 const emailKey = (scope: string) => normalizedBodyKey(scope, "email", Email);
+const identifierKey = (scope: string) =>
+  normalizedBodyKey(scope, "identifier", CustomerIdentifier);
 
 const signUpRoute = createRoute({
   method: "post",
@@ -54,7 +57,7 @@ const signUpRoute = createRoute({
   tags,
   summary: "Create a customer account",
   description:
-    "Creates an unverified account and emails a 6-digit code to confirm it with /v1/site/auth/verify. No session yet.",
+    "Creates an unverified account and sends a 6-digit code to the contact chosen with verifyBy (the email, or the phone on WhatsApp), to confirm it with /v1/site/auth/verify. No session yet. Only verified contacts count as taken.",
   middleware: [
     rateLimit({ limit: 10, windowMs: 60 * MINUTE, key: ipKey("customer:sign-up") }),
   ] as const,
@@ -71,12 +74,12 @@ const verify = createRoute({
   method: "post",
   path: "/site/auth/verify",
   tags,
-  summary: "Confirm the account with the emailed code",
+  summary: "Confirm the account with the code we sent",
   description:
     "Activates the account and signs the customer in. A code lasts 10 minutes and takes 5 tries at most.",
   middleware: [
     rateLimit({ limit: 20, windowMs: 15 * MINUTE, key: ipKey("customer:verify") }),
-    rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: emailKey("customer:verify") }),
+    rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: identifierKey("customer:verify") }),
   ] as const,
   request: body(CustomerVerify),
   responses: {
@@ -92,14 +95,14 @@ const resend = createRoute({
   method: "post",
   path: "/site/auth/verify/resend",
   tags,
-  summary: "Email a new code",
+  summary: "Send a new code",
   description:
-    "Replaces the previous code. Answers the same whether or not the email has an unverified account.",
+    "Replaces the previous code, sent the same way as the first. Answers the same whether or not the email or phone has an unverified account.",
   middleware: [
     rateLimit({ limit: 10, windowMs: 60 * MINUTE, key: ipKey("customer:verify:resend") }),
-    rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: emailKey("customer:verify:resend") }),
+    rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: identifierKey("customer:verify:resend") }),
   ] as const,
-  request: body(CustomerEmail),
+  request: body(CustomerResendCode),
   responses: {
     202: { description: "A new code is on its way if the account needs one" },
     400: problemResponse("VALIDATION_FAILED"),
@@ -119,7 +122,7 @@ const signIn = createRoute({
     rateLimit({
       limit: 5,
       windowMs: 15 * MINUTE,
-      key: normalizedBodyKey("customer:sign-in", "identifier", CustomerIdentifier),
+      key: identifierKey("customer:sign-in"),
     }),
   ] as const,
   request: body(CustomerSignIn),
@@ -130,7 +133,7 @@ const signIn = createRoute({
       "INVALID_CREDENTIALS: the same for an unknown account and a wrong password.",
     ),
     403: problemResponse(
-      "VERIFICATION_REQUIRED (a new code was emailed: continue with /v1/site/auth/verify) or ACCOUNT_NOT_ACTIVE",
+      "VERIFICATION_REQUIRED (a new code was sent: continue with /v1/site/auth/verify) or ACCOUNT_NOT_ACTIVE",
     ),
     429: rateLimited,
   },
@@ -225,15 +228,15 @@ export const customerAuthRoutes = createRouter()
     return c.json(await signUp(c.req.valid("json")), 201);
   })
   .openapi(verify, async (c) => {
-    const { email, code } = c.req.valid("json");
-    const verified = await verifyCustomer(email, code);
+    const { identifier, code } = c.req.valid("json");
+    const verified = await verifyCustomer(identifier, code);
     const { customer, session } = await createCustomerSession(verified, requestInfo(c));
 
     setSession(c, "customer", session);
     return c.json(customer, 200);
   })
   .openapi(resend, async (c) => {
-    await resendCustomerCode(c.req.valid("json").email);
+    await resendCustomerCode(c.req.valid("json").identifier);
     return c.body(null, 202);
   })
   .openapi(signIn, async (c) => {
