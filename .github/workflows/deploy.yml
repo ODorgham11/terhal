@@ -71,10 +71,6 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           platforms: ${{ vars.VPS_PLATFORM || 'linux/amd64' }}
-          # The Maps key and map ID are repository variables (public in the browser anyway); unset, the map is left out.
-          build-args: |
-            NEXT_PUBLIC_GOOGLE_MAPS_KEY=${{ vars.GOOGLE_MAPS_KEY }}
-            NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=${{ vars.GOOGLE_MAPS_MAP_ID }}
           tags: ${{ steps.tags.outputs.image }}
           push: true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ env.ENVIRONMENT }}

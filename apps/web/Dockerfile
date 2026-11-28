@@ -9,11 +9,7 @@ RUN corepack enable
 WORKDIR /app
 
 FROM base AS build
-# Optional: without them the locations editor leaves out its map and the coordinates are typed in.
-ARG NEXT_PUBLIC_GOOGLE_MAPS_KEY=""
-ARG NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=""
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV NEXT_PUBLIC_GOOGLE_MAPS_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_KEY NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=$NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
