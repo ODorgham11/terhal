@@ -266,6 +266,14 @@ describe("editing a trip", () => {
     await agent.request(`/v1/staff/trips/${trip.id}`, { method: "PATCH", json: { passengers: 3 } });
     expect(await events(trip.id)).toHaveLength(count);
 
+    // The booker booked at the quoted price, so while it's pending a new one must be proposed to them.
+    const pending = await agent.request(`/v1/staff/trips/${trip.id}`, {
+      method: "PATCH",
+      json: { totalPrice: "1650" },
+    });
+    expect((await problem(pending)).code).toBe("PRICE_NEEDS_PROPOSAL");
+
+    await prisma.trip.update({ where: { id: trip.id }, data: { status: "CONFIRMED" } });
     const price = await agent.request(`/v1/staff/trips/${trip.id}`, {
       method: "PATCH",
       json: { totalPrice: "1650" },

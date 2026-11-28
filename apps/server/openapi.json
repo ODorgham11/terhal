@@ -135,6 +135,7 @@
               "PRICE_NOT_REQUESTED",
               "PRICE_NOT_PROPOSED",
               "PRICE_REQUEST_OPEN",
+              "PRICE_NEEDS_PROPOSAL",
               "DRIVER_NOT_AVAILABLE",
               "VEHICLE_NOT_AVAILABLE",
               "VEHICLE_TOO_SMALL",
@@ -21249,7 +21250,7 @@
           "Trips"
         ],
         "summary": "Propose a price",
-        "description": "For a pending trip booked on request; proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
+        "description": "For a pending trip: one booked on request, or a site booking whose price changes (it can't be edited directly). Proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
         "security": [
           {
             "staffCookie": []
@@ -21328,7 +21329,7 @@
             }
           },
           "409": {
-            "description": "PRICE_NOT_REQUESTED",
+            "description": "PRICE_NOT_REQUESTED: the trip isn't pending.",
             "content": {
               "application/problem+json": {
                 "schema": {

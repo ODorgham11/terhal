@@ -364,8 +364,25 @@ describe("price on request", () => {
     ]);
     expect((await events(trip.id)).at(-1)).toMatchObject({ customerId: customer.id });
 
-    expect((await propose(trip.id, { totalPrice: "1800" })).status).toBe(409);
     expect((await act(staff, trip.id, "confirm")).status).toBe(200);
+  });
+
+  it("sends a new price for a pending site booking to the booker, who must accept it before it's confirmed", async () => {
+    const { agent: site } = await signedInCustomer();
+    const { trip } = await bookedTrip(site, world);
+
+    const reproposed = await propose(trip.id, { totalPrice: "1800" });
+    expect(await json<TripBody>(reproposed)).toMatchObject({
+      priceState: "PROPOSED",
+      totalPrice: "1800.00",
+    });
+    expect((await problem(await act(staff, trip.id, "confirm"))).code).toBe("PRICE_NOT_ACCEPTED");
+
+    expect((await answer(site, trip.id, "accept", { expectedPrice: "1800" })).status).toBe(200);
+    expect((await act(staff, trip.id, "confirm")).status).toBe(200);
+    expect((await problem(await propose(trip.id, { totalPrice: "1700" }))).code).toBe(
+      "PRICE_NOT_REQUESTED",
+    );
   });
 
   it("accepts every proposed leg at once, by their total", async () => {
