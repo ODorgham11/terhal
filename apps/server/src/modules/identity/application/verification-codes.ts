@@ -2,7 +2,8 @@ import { randomInt } from "node:crypto";
 import type { Locale } from "@terhal/contracts";
 import { sendEmail } from "../../../platform/email/email";
 import { AppError } from "../../../platform/errors/app-error";
-import { hashToken } from "../../../platform/crypto/tokens";
+import { env } from "../../../platform/config/env";
+import { keyedToken } from "../../../platform/crypto/tokens";
 import { logger } from "../../../platform/logger/logger";
 import {
   VERIFICATION_CODE_LIFETIME_MS,
@@ -28,13 +29,17 @@ const deadCode = () =>
     detail: "This code has expired or was tried too many times. Please ask for a new one.",
   });
 
+// A code's stored form: an HMAC under VERIFICATION_CODE_SECRET. A plain hash of one of a million codes would be undone
+// at once by anyone with a copy of the database.
+const hashCode = (code: string) => keyedToken(env.VERIFICATION_CODE_SECRET, code);
+
 // A fresh code and the columns that store it. Only the hash is stored, and a new code resets the tries.
 export const newVerificationCode = (now = new Date()) => {
   const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
   return {
     code,
     columns: {
-      verificationHash: hashToken(code),
+      verificationHash: hashCode(code),
       verificationExpiresAt: verificationCodeExpiry(now),
       verificationAttempts: 0,
     },
@@ -56,7 +61,7 @@ export const checkCode = async (
   if (usability === "none" || !state.verificationHash) throw wrongCode();
   if (usability !== "usable") throw deadCode();
   if (!(await reserveAttempt(state.verificationHash, now))) throw deadCode();
-  if (!hashesMatch(state.verificationHash, hashToken(code))) throw wrongCode();
+  if (!hashesMatch(state.verificationHash, hashCode(code))) throw wrongCode();
 
   return state.verificationHash;
 };

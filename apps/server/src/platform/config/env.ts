@@ -69,6 +69,9 @@ const schema = z
     TOTP_ENCRYPTION_KEY: secret,
     // Signs the drivers' report links. Changing it breaks every live link; staff then make new ones.
     REPORT_LINK_SECRET: secret,
+    // Keys the hashes of the 6-digit codes customers and guests confirm their contact details with, so a copy of the
+    // database can't be used to work out a live code. Changing it only voids the codes sent in the last 10 minutes.
+    VERIFICATION_CODE_SECRET: secret,
     // Where uploaded files (vehicle images, monthly reports) are kept. `local` writes them to disk and is only allowed in
     // local development; everywhere else they go to an S3-compatible bucket (Cloudflare R2).
     STORAGE_DRIVER: blankIsUnset(z.enum(["local", "s3"]).default("local")),
