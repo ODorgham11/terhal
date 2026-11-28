@@ -50,7 +50,7 @@ old Neon project used with them, and the old repo layout (`frontend/`,
         │                                                    │
         │  /opt/terhal/edge     Caddy :80/:443, TLS for      │
         │                       every host (Let's Encrypt)   │
-        │        │ Docker network "edge"                     │
+        │        │ networks "edge-staging", "edge-main"      │
         │        ▼                                           │
         │  /opt/terhal/staging  server, worker, web,         │
         │                       cache Redis, queue Redis     │
@@ -291,6 +291,17 @@ later. The database does not move.
 ---
 
 ## 8. Open items
+
+- **Move to one edge network per environment, once, before the next deploy.** Staging and main used to share the `edge`
+  network, so a staging container could reach production's server without Caddy. Deploys don't update the edge, so on
+  the VPS, as `deploy`:
+  1. `docker network create edge-staging && docker network create edge-main`
+  2. Join the running Caddy to both, so nothing goes down:
+     `docker network connect edge-staging terhal-edge-caddy-1 && docker network connect edge-main terhal-edge-caddy-1`
+  3. Deploy staging, then main (the new `compose.yml` puts each on its own network).
+  4. Copy `deploy/edge/compose.yml` to `/opt/terhal/edge/compose.yml`, then `cd /opt/terhal/edge && docker compose up -d`
+     (Caddy restarts on the two new networks only, for a few seconds).
+  5. `docker network rm edge`
 
 - **Add `STAFF_SECRET`, `CUSTOMER_SECRET`, `REPORT_LINK_SECRET` and `VERIFICATION_CODE_SECRET` to both
   `app.env` files** (`/opt/terhal/{staging,main}/app.env`,
