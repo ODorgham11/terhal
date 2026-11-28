@@ -99,14 +99,21 @@ export const verifyCustomer = async (email: string, code: string) => {
 };
 
 // Emails a new code to an unverified customer, replacing the old one. Does nothing for any other email, and the caller
-// answers the same either way, so this doesn't reveal which emails have accounts.
-export const sendCustomerCode = async (customer: Pick<Customer, "id" | "email" | "locale">) => {
+// answers the same either way, so this doesn't reveal which emails have accounts. `inBackground` doesn't wait for the
+// email, so how long the request takes doesn't reveal it either.
+export const sendCustomerCode = async (
+  customer: Pick<Customer, "id" | "email" | "locale">,
+  { inBackground = false } = {},
+) => {
   const { code, columns } = newVerificationCode();
   const { count } = await prisma.customer.updateMany({
     where: { id: customer.id, status: "UNVERIFIED" },
     data: { ...columns, verificationMethod: "EMAIL" },
   });
-  if (count > 0) await deliverVerificationCode(customer.email, code, customer.locale);
+  if (count === 0) return;
+  // Never rejects: a failure is logged.
+  const sending = deliverVerificationCode(customer.email, code, customer.locale);
+  if (!inBackground) await sending;
 };
 
 export const resendCustomerCode = async (email: string) => {
@@ -114,5 +121,5 @@ export const resendCustomerCode = async (email: string) => {
     where: { email },
     select: { id: true, email: true, status: true, locale: true },
   });
-  if (customer?.status === "UNVERIFIED") await sendCustomerCode(customer);
+  if (customer?.status === "UNVERIFIED") await sendCustomerCode(customer, { inBackground: true });
 };

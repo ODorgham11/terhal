@@ -6,7 +6,9 @@ import { SITE_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
 
 // Codes and links are emailed, so the tests read them from the captured emails instead of sending any.
-vi.mock("../../../src/platform/email/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("../../../src/platform/email/email", () => ({
+  sendEmail: vi.fn(() => Promise.resolve()),
+}));
 
 beforeEach(async () => {
   vi.clearAllMocks();
