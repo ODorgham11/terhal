@@ -14,7 +14,6 @@ import {
   type Audience,
   type ClientErrorCode,
 } from "@/lib/api";
-import { setSignedInHint } from "./hint";
 
 // Who's signed in, per audience. The auth cookies are httpOnly and host-only on the API, so the Next server can't see
 // them: sessions are checked in the browser, through each audience's session route, and cached by TanStack Query.
@@ -62,14 +61,6 @@ function useSession<K extends SessionKind>(kind: K): SessionState<UserOf[K]> {
     // A session rarely changes under a page; refetching on focus catches one ended elsewhere.
     staleTime: 5 * 60 * 1000,
   });
-
-  // The admin and dashboard hosts each serve one audience, so their hint follows it (the customer site isn't gated).
-  const settled = query.data?.status;
-  useEffect(() => {
-    if (kind !== "admin" && kind !== "staff") return;
-    if (settled === "signed-in") setSignedInHint(true);
-    else if (settled) setSignedInHint(false);
-  }, [kind, settled]);
 
   if (query.data) return query.data;
   if (query.isError) {
