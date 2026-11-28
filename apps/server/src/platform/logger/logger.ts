@@ -2,19 +2,43 @@ import { pino } from "pino";
 import { env } from "../config/env";
 import { currentContext } from "../context/request-context";
 
-// Values that must never reach the logs, wherever they appear in a logged object (top level or one level down).
+// Values that must never reach the logs, wherever they appear in a logged object (up to two levels down).
 // Request bodies are never logged whole.
 const secrets = [
   "password",
+  "currentPassword",
+  "newPassword",
   "passwordHash",
   "refreshToken",
   "accessToken",
   "token",
+  "tokenHash",
   "totpSecret",
   "secret",
   "code",
   "email",
+  "phone",
 ];
+
+// A Prisma validation error's message prints the query's arguments, which can hold an email, a phone number or a hash
+// (redaction can't reach inside a message), so only its name and stack frames are kept.
+const serializeError = (error: unknown) => {
+  const serialized = pino.stdSerializers.err(error as Error);
+  if (
+    serialized.type === "PrismaClientValidationError" ||
+    (error as Error | null)?.name === "PrismaClientValidationError"
+  ) {
+    const message = "Prisma validation failed (arguments left out of the logs).";
+    return {
+      ...serialized,
+      message,
+      stack: [message, ...serialized.stack.split("\n").filter((line) => /^\s+at /.test(line))].join(
+        "\n",
+      ),
+    };
+  }
+  return serialized;
+};
 
 export const logger = pino({
   level: env.LOG_LEVEL,
@@ -25,9 +49,10 @@ export const logger = pino({
     const context = currentContext();
     return context ? { requestId: context.requestId } : {};
   },
+  serializers: { err: serializeError },
   redact: {
     paths: [
-      ...secrets.flatMap((key) => [key, `*.${key}`]),
+      ...secrets.flatMap((key) => [key, `*.${key}`, `*.*.${key}`]),
       "headers.authorization",
       "headers.cookie",
       'headers["set-cookie"]',
