@@ -72,6 +72,16 @@ const ask = async (json: Record<string, unknown>) => {
   return { response, body: (await response.json()) as Record<string, unknown> };
 };
 
+// Naming a flexible governorate as an end is for staff only (the site's pins are plain points).
+const askStaff = async (json: Record<string, unknown>) => {
+  const { agent } = await signedInStaff(["trips"], `quotes.${crypto.randomUUID()}@terhal.co`);
+  const response = await agent.request("/v1/staff/quotes", {
+    method: "POST",
+    json: { passengers: 2, ...json },
+  });
+  return { response, body: (await response.json()) as Record<string, unknown> };
+};
+
 const sedan = (options: Option[], className = "Economy") =>
   options.find((option) => option.class.nameEn === className && option.car === "SEDAN");
 
@@ -218,7 +228,7 @@ describe("quotes", () => {
     const { alexandria, degla, smouha } = await world();
 
     // Smouha's pin, but the whole of Alexandria asked for: not flexible yet.
-    const refused = await ask({
+    const refused = await askStaff({
       pickup: pins.degla,
       dropoff: { ...pins.smouha, locationId: alexandria.id },
     });
@@ -230,7 +240,7 @@ describe("quotes", () => {
     });
 
     await prisma.location.update({ where: { id: alexandria.id }, data: { flexible: true } });
-    const whole = await ask({
+    const whole = await askStaff({
       pickup: pins.degla,
       dropoff: { ...pins.smouha, locationId: alexandria.id },
     });
@@ -241,11 +251,29 @@ describe("quotes", () => {
     });
 
     // A district or an area isn't booked by name: the pin decides, as before.
-    const byPin = await ask({
+    const byPin = await askStaff({
       pickup: pins.degla,
       dropoff: { ...pins.smouha, locationId: smouha.id },
     });
     expect(byPin.body).toMatchObject({ code: "LOCATION_NOT_FLEXIBLE" });
+  });
+
+  it("ignore a flexible governorate named on the site, so the pin's coverage and price still decide", async () => {
+    const { alexandria, degla, smouha } = await world();
+    await prisma.location.update({ where: { id: alexandria.id }, data: { flexible: true } });
+
+    const byPin = await ask({
+      pickup: pins.degla,
+      dropoff: { ...pins.smouha, locationId: alexandria.id },
+    });
+    expect(byPin.response.status).toBe(200);
+    expect(byPin.body).toMatchObject({ pickup: { id: degla.id }, dropoff: { id: smouha.id } });
+
+    const outside = await ask({
+      pickup: pins.degla,
+      dropoff: { ...pins.sea, locationId: alexandria.id },
+    });
+    expect(outside.body).toMatchObject({ code: "OUT_OF_COVERAGE", end: "dropoff" });
   });
 
   it("check the request", async () => {

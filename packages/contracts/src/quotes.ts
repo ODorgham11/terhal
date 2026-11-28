@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CarBody } from "./cars";
-import { ResolvedLocation, TripPin } from "./locations";
+import { Pin, ResolvedLocation, TripPin } from "./locations";
 
 // A quote: what every active class and car body costs between two pins (docs/domains.md, section Q). Stateless:
 // booking recomputes the price and compares it with the one the customer saw (Q4).
@@ -12,20 +12,26 @@ const Count = (label: string, min: number) =>
     .min(min, `${label} must be at least ${String(min)}.`)
     .max(50, `${label} must be 50 at most.`);
 
-export const QuoteRequest = z
-  .object({
-    pickup: TripPin,
-    dropoff: TripPin,
+// The site's pins are plain points, resolved to whatever covers them; only staff may name a flexible governorate as an end
+// (`TripPin.locationId`), since that skips the coverage check and prices the whole governorate.
+const quoteRequest = (pin: typeof Pin | typeof TripPin) =>
+  z.object({
+    pickup: pin,
+    dropoff: pin,
     passengers: Count("Passengers", 1),
     largeLuggage: Count("Large luggage", 0).default(0),
     mediumLuggage: Count("Medium luggage", 0).default(0),
     smallLuggage: Count("Small luggage", 0).default(0),
-    return: z.object({ pickup: TripPin.optional(), dropoff: TripPin.optional() }).optional().meta({
+    return: z.object({ pickup: pin.optional(), dropoff: pin.optional() }).optional().meta({
       description:
         "Also price a return leg. Its pins default to the outbound's, reversed; give them when the return starts or ends elsewhere.",
     }),
-  })
-  .meta({ id: "QuoteRequest" });
+  });
+
+export const SiteQuoteRequest = quoteRequest(Pin).meta({ id: "SiteQuoteRequest" });
+export type SiteQuoteRequest = z.output<typeof SiteQuoteRequest>;
+
+export const QuoteRequest = quoteRequest(TripPin).meta({ id: "QuoteRequest" });
 export type QuoteRequest = z.output<typeof QuoteRequest>;
 
 export const QuoteOption = z

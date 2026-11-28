@@ -4440,6 +4440,80 @@
           "returnPrice"
         ]
       },
+      "SiteQuoteRequest": {
+        "type": "object",
+        "properties": {
+          "pickup": {
+            "$ref": "#/components/schemas/Pin"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/Pin"
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "largeLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "mediumLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "smallLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "return": {
+            "type": "object",
+            "properties": {
+              "pickup": {
+                "$ref": "#/components/schemas/Pin"
+              },
+              "dropoff": {
+                "$ref": "#/components/schemas/Pin"
+              }
+            },
+            "description": "Also price a return leg. Its pins default to the outbound's, reversed; give them when the return starts or ends elsewhere."
+          }
+        },
+        "required": [
+          "pickup",
+          "dropoff",
+          "passengers"
+        ]
+      },
+      "Pin": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "example": {
+          "latitude": 29.9602,
+          "longitude": 31.2569
+        }
+      },
       "QuoteRequest": {
         "type": "object",
         "properties": {
@@ -4791,10 +4865,10 @@
             "$ref": "#/components/schemas/CarBody"
           },
           "pickup": {
-            "$ref": "#/components/schemas/TripPin"
+            "$ref": "#/components/schemas/Pin"
           },
           "dropoff": {
-            "$ref": "#/components/schemas/TripPin"
+            "$ref": "#/components/schemas/Pin"
           },
           "pickupDate": {
             "type": "string",
@@ -4864,18 +4938,16 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
-                  },
-                  "locationId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
+                "example": {
+                  "latitude": 29.9602,
+                  "longitude": 31.2569
+                },
                 "description": "Defaults to the outbound's drop-off."
               },
               "dropoff": {
@@ -4890,18 +4962,16 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
-                  },
-                  "locationId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
+                "example": {
+                  "latitude": 29.9602,
+                  "longitude": 31.2569
+                },
                 "description": "Defaults to the outbound's pickup."
               },
               "expectedPrice": {
@@ -19835,7 +19905,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuoteRequest"
+                "$ref": "#/components/schemas/SiteQuoteRequest"
               }
             }
           }
