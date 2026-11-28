@@ -7715,7 +7715,7 @@
             "description": "Account created and signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -7855,7 +7855,7 @@
             "description": "Signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -7929,7 +7929,7 @@
             "description": "New cookies set",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -8476,7 +8476,7 @@
             "description": "Two-factor set up and signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -10954,7 +10954,7 @@
             "description": "Signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -11028,7 +11028,7 @@
             "description": "New cookies set",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -11297,7 +11297,7 @@
             "description": "Account created and signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -13011,7 +13011,7 @@
             "description": "Verified and signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -13114,7 +13114,7 @@
             "description": "Signed in",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }
@@ -13188,7 +13188,7 @@
             "description": "New cookies set",
             "headers": {
               "Set-Cookie": {
-                "description": "The access and refresh cookies (httpOnly; the web app never reads them).",
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
                 "schema": {
                   "type": "string"
                 }

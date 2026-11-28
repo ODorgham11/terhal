@@ -47,7 +47,7 @@ const tags = ["Admin auth"];
 const security = [{ [ADMIN_COOKIE_AUTH]: [] }];
 const sessionCookies = {
   "Set-Cookie": {
-    description: "The access and refresh cookies (httpOnly; the web app never reads them).",
+    description: "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
     schema: { type: "string" as const },
   },
 };
