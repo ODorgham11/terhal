@@ -306,15 +306,15 @@ describe("cancelling on the site", () => {
     expect(await statusOf(returnTrip?.id ?? "")).toBe("PENDING");
   });
 
-  it("lets a guest cancel a trip booked from another session with the same email", async () => {
-    const first = await verifiedGuest("karim@example.com");
-    const later = await verifiedGuest("karim@example.com");
+  it("lets a guest cancel a trip booked from another session with the same phone", async () => {
+    const first = await verifiedGuest("+201112345602");
+    const later = await verifiedGuest("+201112345602");
     const { trip } = await bookedTrip(first.agent, world);
     const response = await cancel(later.agent, trip.id);
     expect(response.status).toBe(200);
     expect((await events(trip.id)).at(-1)).toMatchObject({ guestSessionId: later.session.id });
 
-    const stranger = await verifiedGuest("someone@example.com");
+    const stranger = await verifiedGuest("+201112345603");
     expect((await cancel(stranger.agent, trip.id)).status).toBe(404);
   });
 });

@@ -173,14 +173,14 @@ const loadOf = ({ passengers, largeLuggage, mediumLuggage, smallLuggage }: Load)
 });
 
 // The booker's pending trips, for the cap (B5): a customer's, or a guest's across every session with the same verified
-// email (B11 b).
-const pendingCount = (tx: Prisma.TransactionClient, booker: BookerColumns, guestEmail?: string) =>
+// phone (B11 b).
+const pendingCount = (tx: Prisma.TransactionClient, booker: BookerColumns, guestPhone?: string) =>
   tx.trip.count({
     where: {
       status: "PENDING",
       ...("customerId" in booker
         ? { customerId: booker.customerId }
-        : { guestSession: { email: guestEmail, verifiedAt: { not: null } } }),
+        : { guestSession: { phone: guestPhone, verifiedAt: { not: null } } }),
     },
   });
 
@@ -202,14 +202,14 @@ const findBooking = async (idempotencyKey: string) => {
 // "created" event. The cap is checked under the booker's lock when one is given.
 const create = async (
   booking: Booking,
-  cap?: { key: string; guestEmail?: string },
+  cap?: { key: string; guestPhone?: string },
 ): Promise<{ tripId: string; returnTripId: string | null }> => {
   const tripClass = await assertClassActive(booking.classId);
   const write = () =>
     prisma.$transaction(async (tx) => {
       if (cap) {
         await lockBooker(tx, cap.key);
-        const pending = await pendingCount(tx, booking.booker, cap.guestEmail);
+        const pending = await pendingCount(tx, booking.booker, cap.guestPhone);
         if (pending + booking.legs.length > PENDING_TRIP_LIMIT) {
           throw new AppError({
             code: "PENDING_TRIP_LIMIT",
@@ -320,9 +320,9 @@ export const bookOnline = async (
         })
       : await prisma.guestSession.findUniqueOrThrow({
           where: { id: booker.guestSessionId },
-          select: { id: true, firstName: true, lastName: true, phone: true, email: true },
+          select: { id: true, firstName: true, lastName: true, phone: true },
         });
-  const guestEmail = "email" in who ? String(who.email) : undefined;
+  const guestPhone = "guestSessionId" in booker ? who.phone : undefined;
   const idempotencyKey = idempotencyHash(
     "customerId" in booker ? `customer:${who.id}` : `guest:${who.id}`,
     key,
@@ -391,7 +391,7 @@ export const bookOnline = async (
       brandId: null,
       legs,
     },
-    guestEmail ? { key: `guest:${guestEmail}`, guestEmail } : { key: `customer:${who.id}` },
+    guestPhone ? { key: `guest:${guestPhone}`, guestPhone } : { key: `customer:${who.id}` },
   );
   return { ...(await readBooking(booked)), replayed: false };
 };

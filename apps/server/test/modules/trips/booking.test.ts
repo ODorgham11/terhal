@@ -87,7 +87,7 @@ describe("booking on the site", () => {
       guestSessionId: session.id,
     });
 
-    const unverified = await verifiedGuest("other@example.com", false);
+    const unverified = await verifiedGuest("+201112345600", false);
     const refused = await book(unverified.agent, booking(world));
     expect(refused.status).toBe(403);
     expect((await problem(refused)).code).toBe("VERIFICATION_REQUIRED");
@@ -210,9 +210,9 @@ describe("booking on the site", () => {
     expect((await book(agent, booking(world))).status).toBe(201);
   });
 
-  it("caps a guest's pending trips across sessions with the same email", async () => {
-    const first = await verifiedGuest("same@example.com");
-    const second = await verifiedGuest("same@example.com");
+  it("caps a guest's pending trips across sessions with the same phone", async () => {
+    const first = await verifiedGuest("+201112345601");
+    const second = await verifiedGuest("+201112345601");
     await bookedTrip(first.agent, world);
     await bookedTrip(first.agent, world);
     await bookedTrip(second.agent, world);
@@ -329,11 +329,11 @@ describe("seeing trips on the site", () => {
     expect((await other.agent.request(`/v1/site/trips/${trip.id}`)).status).toBe(404);
   });
 
-  it("shows a verified guest every guest trip booked with the same verified email", async () => {
+  it("shows a verified guest every guest trip booked with the same verified phone", async () => {
     const world = await tripWorld();
-    const first = await verifiedGuest("karim@example.com");
-    const later = await verifiedGuest("karim@example.com");
-    const stranger = await verifiedGuest("someone@example.com");
+    const first = await verifiedGuest("+201112345602");
+    const later = await verifiedGuest("+201112345602");
+    const stranger = await verifiedGuest("+201112345603");
     const { trip } = await bookedTrip(first.agent, world);
 
     const list = await json<{ data: TripBody[] }>(await later.agent.request("/v1/site/trips"));

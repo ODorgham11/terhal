@@ -11,13 +11,13 @@ import { lockTrip, tripNotFound } from "./shared";
 const linkInvalid = (detail: string) =>
   new AppError({ code: "TRIP_LINK_INVALID", status: 422, detail });
 
-// Who can act on a trip from the site: its customer, or every verified guest with its guest's email (visibleTo). A
+// Who can act on a trip from the site: its customer, or every verified guest with its guest's phone (visibleTo). A
 // staff member's own booking has nobody there.
-const siteOwner = (trip: { customerId: string | null; guestSession: { email: string } | null }) =>
+const siteOwner = (trip: { customerId: string | null; guestSession: { phone: string } | null }) =>
   trip.customerId
     ? `customer:${trip.customerId}`
     : trip.guestSession
-      ? `guest:${trip.guestSession.email.toLowerCase()}`
+      ? `guest:${trip.guestSession.phone}`
       : null;
 
 export const linkTrips = async (id: string, returnTripId: string, staffId: string) => {
@@ -34,7 +34,7 @@ export const linkTrips = async (id: string, returnTripId: string, staffId: strin
         previousTripId: true,
         subsequentTrip: { select: { id: true } },
         customerId: true,
-        guestSession: { select: { email: true } },
+        guestSession: { select: { phone: true } },
       },
     });
     const outbound = trips.find((trip) => trip.id === id);
