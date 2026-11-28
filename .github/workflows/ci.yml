@@ -44,9 +44,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    env:
-      NEXT_PUBLIC_API_URL: https://api.local.terhal.co:8080
-
     steps:
       - uses: actions/checkout@v5
         with:

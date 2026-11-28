@@ -69,8 +69,9 @@ if (env.STORAGE_DRIVER === "local") {
 router.use(secureHeaders());
 
 // The customer site, the staff dashboard and the admin panel are separate origins, and each may only call its own
-// routes. Every auth cookie reaches the API from all three (they're the same site), so without this a bug on the customer
-// site could read or act through an admin's session.
+// routes. Their cookies are host-only on each frontend, so one host never carries another's session; this also refuses
+// a request sent to another audience's routes from the wrong page (dashboard.terhal.co/api/v1/admin/... from the
+// dashboard, say). They call their own host's /api, so CORS only matters to callers on another origin.
 const audience = (name: Audience) =>
   [cors({ origin: origins[name], credentials: true }), requireOrigin([origins[name]])] as const;
 
@@ -166,7 +167,8 @@ if (env.APP_ENV !== "production") {
   router.get(
     "/v1/docs",
     Scalar({
-      url: "/v1/openapi.json",
+      // Relative, so it works behind a frontend host's /api (staging.terhal.co/api/v1/docs) as well as on the API itself.
+      url: "openapi.json",
       pageTitle: "Terhal API",
       // Pinned: the default loads whatever version jsDelivr serves as latest, unreviewed. Setting `cdn` makes the page
       // load a classic <script src>, so this must be the standalone build.

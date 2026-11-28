@@ -115,9 +115,11 @@ What we gave up:
   JWT secret, so a token from one can never be used as another. The API accepts each audience's routes only from its
   own origin (CORS plus an Origin check on unsafe methods), so a bug on the customer site can't act through an admin's
   session.
-- Auth cookies are httpOnly, Secure, SameSite=Lax and host-only on the API. Each audience's cookies are scoped to its
-  prefix (`/v1/admin`, `/v1/staff`, `/v1/site`), and the refresh token (and the admin's sign in challenge) only reach
-  `<prefix>/auth`.
+- Each frontend reaches the API at its own host's `/api` (Caddy on the VPS, `next.config.ts` locally, strip the prefix),
+  so the API's cookies are httpOnly, Secure, SameSite=Lax and host-only on the frontend that asked: the customer site,
+  the dashboard and the admin panel never carry each other's. They're on path `/`, so the web app's own server reads
+  them on page requests too: `proxy.ts` refreshes an expired access token before the page renders, and the dashboard and
+  admin layouts fetch the session on the server.
 - An access token names its session (`sid`), and every signed in request loads that session and its account in one
   query. Signing out, revoking a session, resetting a password, a deactivation or a permission change take effect on the
   next request, not when the token expires.
@@ -329,8 +331,11 @@ then it reads "{field} isn't valid.").
 
 ### Sessions
 
-Auth cookies are httpOnly and host-only on the API, so the Next server can't see them: sessions are checked in the
-browser, through each audience's session route, cached by TanStack Query.
+Sessions are checked through each audience's session route and cached by TanStack Query. The auth cookies are httpOnly
+and live on each frontend's own host, so the web app's server sees them too: on the admin and dashboard hosts,
+`proxy.ts` sends anyone without a session to sign in (and refreshes an expired access token), and the layout fetches the
+session on the server (`lib/session/server.ts`) and seeds the cache with it (`useSeededSession`), so a signed-in page
+renders signed in. The browser asks for itself only when the server didn't get an answer.
 
 - `useAdminSession()`, `useStaffSession()`, `useCustomerSession()`, `useGuest()` return
   `{ status: "loading" | "signed-in" | "signed-out" | "unverified" | "error" }`, with `user` once signed in.

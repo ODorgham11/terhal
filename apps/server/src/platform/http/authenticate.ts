@@ -13,27 +13,20 @@ import { hashToken } from "../crypto/tokens";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
 
-// The frontends and the API are subdomains of the same site (e.g. admin.terhal.co and api.terhal.co), so Lax cookies
-// reach the API on the frontends' fetches while staying off requests started by other sites. The cookies are host-only
-// on the API, so other subdomains never receive them. Always Secure: local development runs on https too
-// (*.local.terhal.co), so it behaves exactly like production.
-const baseCookieOptions = { httpOnly: true, secure: true, sameSite: "Lax" } as const;
+// Each frontend reaches the API under its own host's /api (the edge Caddy sends terhal.co/api, dashboard.terhal.co/api and
+// admin.terhal.co/api to this server), so every cookie set here is host-only on the frontend that asked: the customer
+// site, the dashboard and the admin panel never see each other's. Path=/ so the frontend's own server reads them on page
+// requests too, and can render a signed-in page (or refresh an expired token) before the browser asks. Always Secure:
+// local development runs on https too (*.local.terhal.co), so it behaves exactly like production.
+const baseCookieOptions = { httpOnly: true, secure: true, sameSite: "Lax", path: "/" } as const;
 
-// Each audience's routes live under their own prefix, and its cookies are only sent there: the access cookie to every
-// route of the audience, the refresh token (and the admin's sign in challenge) only to <prefix>/auth, the only routes
-// that read them. Customers and guests share the customer site's prefix.
-const cookieNames = (audience: Audience, basePath: string) =>
-  ({
-    accessCookie: `${audience}_access`,
-    refreshCookie: `${audience}_refresh`,
-    basePath,
-    authPath: `${basePath}/auth`,
-  }) as const;
+const cookieNames = (audience: Audience) =>
+  ({ accessCookie: `${audience}_access`, refreshCookie: `${audience}_refresh` }) as const;
 
 export const sessionCookieNames = {
-  admin: cookieNames("admin", "/v1/admin"),
-  staff: cookieNames("staff", "/v1/staff"),
-  customer: cookieNames("customer", "/v1/site"),
+  admin: cookieNames("admin"),
+  staff: cookieNames("staff"),
+  customer: cookieNames("customer"),
 } as const satisfies Record<Audience, unknown>;
 
 export const adminCookies = {
@@ -41,7 +34,7 @@ export const adminCookies = {
   challengeCookie: "admin_challenge",
 } as const;
 
-export const guestCookie = { name: "guest_session", path: "/v1/site" } as const;
+export const guestCookie = { name: "guest_session" } as const;
 
 export interface SessionCookies {
   accessToken: string;
@@ -56,12 +49,10 @@ export const setSession = (c: Context, audience: Audience, session: SessionCooki
   const names = sessionCookieNames[audience];
   setCookie(c, names.accessCookie, session.accessToken, {
     ...baseCookieOptions,
-    path: names.basePath,
     expires: session.expiresAt,
   });
   setCookie(c, names.refreshCookie, session.refreshToken, {
     ...baseCookieOptions,
-    path: names.authPath,
     expires: session.expiresAt,
   });
 };
@@ -69,8 +60,8 @@ export const setSession = (c: Context, audience: Audience, session: SessionCooki
 // Deleting a cookie only works with the same path and options it was set with.
 export const clearSession = (c: Context, audience: Audience) => {
   const names = sessionCookieNames[audience];
-  deleteCookie(c, names.accessCookie, { ...baseCookieOptions, path: names.basePath });
-  deleteCookie(c, names.refreshCookie, { ...baseCookieOptions, path: names.authPath });
+  deleteCookie(c, names.accessCookie, baseCookieOptions);
+  deleteCookie(c, names.refreshCookie, baseCookieOptions);
 };
 
 export const refreshTokenOf = (c: Context, audience: Audience) =>
@@ -88,7 +79,6 @@ export const adminRefreshToken = (c: Context) => refreshTokenOf(c, "admin");
 export const setAdminChallenge = async (c: Context, adminId: string) => {
   setCookie(c, adminCookies.challengeCookie, await signChallenge(adminId), {
     ...baseCookieOptions,
-    path: adminCookies.authPath,
     maxAge: CHALLENGE_LIFETIME,
   });
 };
@@ -100,10 +90,7 @@ export const adminChallenge = async (c: Context) => {
 };
 
 export const clearAdminChallenge = (c: Context) => {
-  deleteCookie(c, adminCookies.challengeCookie, {
-    ...baseCookieOptions,
-    path: adminCookies.authPath,
-  });
+  deleteCookie(c, adminCookies.challengeCookie, baseCookieOptions);
 };
 
 // A guest's session is an opaque token, checked against GuestSession on every request. The cookie lives as long as the
@@ -111,13 +98,12 @@ export const clearAdminChallenge = (c: Context) => {
 export const setGuestSession = (c: Context, token: string, expiresAt: Date) => {
   setCookie(c, guestCookie.name, token, {
     ...baseCookieOptions,
-    path: guestCookie.path,
     expires: expiresAt,
   });
 };
 
 export const clearGuestSession = (c: Context) => {
-  deleteCookie(c, guestCookie.name, { ...baseCookieOptions, path: guestCookie.path });
+  deleteCookie(c, guestCookie.name, baseCookieOptions);
 };
 
 export const guestToken = (c: Context) => getCookie(c, guestCookie.name);

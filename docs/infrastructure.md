@@ -16,11 +16,11 @@
 | Staging: customer site | **LIVE** (placeholder page) | `https://staging.terhal.co` |
 | Staging: staff dashboard | **LIVE** | `https://dashboard.staging.terhal.co` |
 | Staging: admin panel | **LIVE** (Staff, Customers, Pricing, Locations, Settings, Audit logs) | `https://admin.staging.terhal.co` |
-| Staging: API | **LIVE**, `/health/ready` reports database and cache ok | `https://api.staging.terhal.co` |
+| Staging: API | **LIVE**, `/health/ready` reports database and cache ok | `https://api.staging.terhal.co`; from the next deploy each staging host's `/api` instead, and `api.staging` is retired |
 | Production: customer site | **LIVE** since 2026-11-16 | `https://terhal.co` (`www` redirects to it) |
 | Production: staff dashboard | **LIVE** | `https://dashboard.terhal.co` |
 | Production: admin panel | **LIVE** | `https://admin.terhal.co` |
-| Production: API | **LIVE**, `/health/ready` reports database and cache ok | `https://api.terhal.co` |
+| Production: API | **LIVE**, `/health/ready` reports database and cache ok | `https://api.terhal.co`; from the next deploy each host's `/api` instead, and `api` is retired |
 | Server | **LIVE** | Hostinger VPS KVM 2 (2 vCPU, 8 GB, 100 GB), Ubuntu 24.04, Germany – Düsseldorf, IPv4 `179.67.200.86`, hostname `srv2164412.hstgr.cloud` |
 | Database | **LIVE** | Neon project `terhal` (`floral-art-29776297`), AWS Frankfurt, branches `production` and `staging` |
 | Email | **LIVE** | Resend, domain `terhal.co` verified, sender `no-reply@terhal.co` |

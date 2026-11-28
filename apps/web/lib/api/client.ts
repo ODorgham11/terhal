@@ -2,22 +2,27 @@ import { hc } from "hono/client";
 import type { AppType } from "@terhal/server/client";
 import { readError } from "./errors";
 
-export const endpoint = process.env.NEXT_PUBLIC_API_URL ?? "https://api.local.terhal.co:8080";
+// The API, under the host the page came from: the edge Caddy sends each frontend host's /api to the server (in local
+// development, next.config.ts does), so its cookies are this host's own.
+export const endpoint = "/api";
 
 // The audiences with refreshable sessions. Guests have one opaque session cookie and nothing to refresh.
 export type Audience = "admin" | "staff" | "customer";
 
 const refreshPaths: Record<Audience, string> = {
-  admin: "/v1/admin/auth/refresh",
-  staff: "/v1/staff/auth/refresh",
-  customer: "/v1/site/auth/refresh",
+  admin: `${endpoint}/v1/admin/auth/refresh`,
+  staff: `${endpoint}/v1/staff/auth/refresh`,
+  customer: `${endpoint}/v1/site/auth/refresh`,
 };
 
 const audienceOf = (input: RequestInfo | URL): Audience | null => {
-  const url = new URL(input instanceof Request ? input.url : input.toString(), endpoint);
-  if (url.pathname.startsWith("/v1/admin/")) return "admin";
-  if (url.pathname.startsWith("/v1/staff/")) return "staff";
-  if (url.pathname.startsWith("/v1/site/")) return "customer";
+  const url = new URL(
+    input instanceof Request ? input.url : input.toString(),
+    window.location.origin,
+  );
+  if (url.pathname.startsWith(`${endpoint}/v1/admin/`)) return "admin";
+  if (url.pathname.startsWith(`${endpoint}/v1/staff/`)) return "staff";
+  if (url.pathname.startsWith(`${endpoint}/v1/site/`)) return "customer";
   return null;
 };
 
@@ -48,7 +53,7 @@ type RefreshResult = "refreshed" | "signed-out" | "unreachable";
 const refreshing: Partial<Record<Audience, Promise<RefreshResult>>> = {};
 
 const refresh = (audience: Audience) => {
-  refreshing[audience] ??= fetch(`${endpoint}${refreshPaths[audience]}`, {
+  refreshing[audience] ??= fetch(refreshPaths[audience], {
     method: "POST",
     credentials: "include",
   })
@@ -61,8 +66,8 @@ const refresh = (audience: Audience) => {
   return refreshing[audience];
 };
 
-// Tokens live in httpOnly cookies on the API's host, so every request includes credentials and the page never sees
-// them. When the access token has expired (401 ACCESS_TOKEN_EXPIRED), refresh it once and replay the request.
+// Tokens live in httpOnly cookies, so the page never sees them. When the access token has expired (401
+// ACCESS_TOKEN_EXPIRED), refresh it once and replay the request.
 const appFetch: typeof fetch = async (input, init) => {
   const send = () => fetch(input, { ...init, credentials: "include" });
   const response = await send();
@@ -75,11 +80,15 @@ const appFetch: typeof fetch = async (input, init) => {
   if (code !== "ACCESS_TOKEN_EXPIRED") return response;
 
   const result = await refresh(audience);
-  if (result === "signed-out") reportSignedOut(audience);
   // Unreachable isn't signed out: hand back the 401 and let the caller retry later.
-  if (result !== "refreshed") return response;
+  if (result === "unreachable") return response;
 
-  return send();
+  // Replayed even when the refresh was refused: it may only have lost a race to one that already rotated the cookies
+  // (another tab, or the web server refreshing a page request), and the browser then has the new ones. Only a 401 again
+  // means the session is over.
+  const replayed = await send();
+  if (result === "signed-out" && replayed.status === 401) reportSignedOut(audience);
+  return replayed;
 };
 
 // Typed against the server's routes. Each audience's routes are reachable only from its own host, so a page uses the

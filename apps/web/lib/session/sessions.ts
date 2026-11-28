@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Admin, Customer, Guest, Staff } from "@terhal/contracts";
 import {
@@ -15,8 +15,9 @@ import {
   type ClientErrorCode,
 } from "@/lib/api";
 
-// Who's signed in, per audience. The auth cookies are httpOnly and host-only on the API, so the Next server can't see
-// them: sessions are checked in the browser, through each audience's session route, and cached by TanStack Query.
+// Who's signed in, per audience, checked through each audience's session route and cached by TanStack Query. The auth
+// cookies are httpOnly, so only the browser's requests and the page's own server carry them: on the admin and dashboard
+// hosts the layout asks first and seeds the cache (useSeededSession), and the browser asks only when it didn't get one.
 
 export type SessionKind = Audience | "guest";
 
@@ -73,6 +74,20 @@ function useSession<K extends SessionKind>(kind: K): SessionState<UserOf[K]> {
     };
   }
   return { status: "loading" };
+}
+
+// Starts the cache off with the user the page's server already found (lib/session/server.ts), so the first render is
+// signed in instead of loading. Once, before anything reads it: later renders keep whatever the cache has learned since.
+export function useSeededSession<K extends SessionKind>(kind: K, user: UserOf[K] | null) {
+  const client = useQueryClient();
+  useState(() => {
+    if (user && client.getQueryData(sessionKey(kind)) === undefined) {
+      client.setQueryData(sessionKey(kind), { status: "signed-in", user } satisfies Settled<
+        UserOf[K]
+      >);
+    }
+    return null;
+  });
 }
 
 export const useAdminSession = () => useSession("admin");
