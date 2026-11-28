@@ -183,7 +183,7 @@ breaking the other. Sends admin invitations and other account emails.
 
 | Secret | Where |
 |---|---|
-| Staging `app.env` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `RESEND_KEY`, `ADMIN_SECRET`, `STAFF_SECRET`, `CUSTOMER_SECRET`, `TOTP_ENCRYPTION_KEY`, `REPORT_LINK_SECRET`, `VERIFICATION_CODE_SECRET`, the storage keys, the three URLs) | `/opt/terhal/staging/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
+| Staging `app.env` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `RESEND_KEY`, `ADMIN_SECRET`, `STAFF_SECRET`, `CUSTOMER_SECRET`, `TOTP_ENCRYPTION_KEY`, `REPORT_LINK_SECRET`, `VERIFICATION_CODE_SECRET`, `WHATSAPP_ACCESS_TOKEN`, the storage keys, the three URLs) | `/opt/terhal/staging/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
 | Production `app.env` (the same variables, with its own values) | `/opt/terhal/main/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
 | Deploy SSH key, host, known-hosts | GitHub environment secrets, `staging` and `main` |
 | VPS root password | Password manager (password login over SSH is off) |
@@ -307,6 +307,14 @@ later. The database does not move.
   `app.env` files** (`/opt/terhal/{staging,main}/app.env`,
   `openssl rand -base64 32` each)
   before the next deploy: the server refuses to start without them.
+- **Set up WhatsApp and add its variables to both `app.env` files before the
+  next deploy**: the server refuses to start outside development without
+  `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN`. In the Meta app:
+  add the business phone number, get the Authentication template
+  `terhal_verification_code` approved in Arabic and English (with a copy code
+  button), create a System User with a permanent token
+  (`whatsapp_business_messaging`), add a payment method, and finish business
+  verification to send beyond the test limits.
 - **Create the Cloudflare R2 buckets and keys, then set them in both
   `app.env` files before the next deploy**: outside local development the
   server refuses to start unless `STORAGE_DRIVER=s3` and every `S3_`
@@ -328,6 +336,7 @@ later. The database does not move.
 - No uptime monitoring or alerting on the VPS yet.
 - The old Vercel projects and the old Neon project can be deleted.
 - Integrations planned and not built:
-  Turnstile, Google Places, WhatsApp Cloud API, Cashier, Sentry. Delayed
+  Turnstile, Google Places, Cashier, Sentry (WhatsApp Cloud API sends
+  verification codes only; other messages are still email or click-to-chat). Delayed
   jobs now run on the BullMQ worker with the queue Redis (the earlier
   Upstash QStash plan is dropped). Rate limits are in Redis, not Postgres.

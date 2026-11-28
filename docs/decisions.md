@@ -51,11 +51,25 @@ shipped as a web font), light theme only.
 
 Every Arabic text (emails, the interface) writes the product's name as **ترحال**.
 
-### Verification codes go by email, for now (2026-11-21)
+### Verification codes go by email or WhatsApp (2026-11-21, WhatsApp 2026-11-29)
 
-Customers confirm their account, and guests their contact details, with a 6-digit code. It's emailed: WhatsApp isn't
-integrated yet. The schema keeps `WHATSAPP` as a `VerificationMethod`, so codes can move there once a provider is set up,
-without a migration. A code lasts 10 minutes and dies after 5 wrong tries; only its hash is stored.
+Customers confirm their account, and guests their contact details, with a 6-digit code. A code lasts 10 minutes and dies
+after 5 wrong tries; only its HMAC (under `VERIFICATION_CODE_SECRET`) is stored.
+
+- **Customers choose** at sign up (`verifyBy`): the code goes to their email, or to their phone on WhatsApp, and that
+  contact is verified (`emailVerifiedAt` or `phoneVerifiedAt`). The other is verified later from the account, by sending
+  it again as a contact change. An active account has at least one verified contact (`Customer_active_verified`).
+- **Only verified contacts are unique, and only they sign in.** Someone who typed another person's number, or never
+  finished signing up, doesn't block that person: `Customer_verified_email` and `Customer_verified_phone` are partial
+  unique indexes. A sign up still waiting on the same contact and channel is replaced (`Customer_pending_*` keeps one),
+  unless staff already booked trips for it. Sign up refuses only contacts another account verified.
+- **Password reset links go only to a verified email.** A customer who verified only their phone verifies their email
+  from the account first.
+- **Guests verify their phone on WhatsApp.** A guest's trips, the pending trip cap and linked trips group guests by
+  their verified phone, not their email.
+- Codes go through the WhatsApp Cloud API directly (Meta, no reseller), with an approved Authentication template
+  (`WHATSAPP_TEMPLATE`): Meta fixes its wording and adds a copy code button. Without the API configured, development logs
+  the code; everywhere else the server refuses to start.
 
 ### Staff permissions (2026-11-21)
 
@@ -403,10 +417,10 @@ managers acting on each other at once can't leave nobody. Changes take effect on
 
 Customers edit their name and language, and change their password (ending their other sessions) and their sessions
 under `/v1/site/account`. A new email or phone needs the current password, so an open session alone can't take the
-account, and waits in `pendingEmail` or `pendingPhone` until the emailed code confirms it: the code goes to the new email,
-or for a phone, to the current email (there's no SMS yet). It reuses the sign up code columns, so one change waits at a
+account, and waits in `pendingEmail` or `pendingPhone` until the code sent to it confirms it, by email or on WhatsApp for a
+phone, and then it's verified. Sending the current, unverified one verifies it the same way. It reuses the sign up code columns, so one change waits at a
 time (`Customer_one_pending_change`), and asking again replaces it. Confirming an email change cancels a reset link sent
-to the old address. An address another account took meanwhile is `ACCOUNT_ALREADY_EXISTS`. The old address isn't told
+to the old address. An address another account verified meanwhile is `ACCOUNT_ALREADY_EXISTS`. The old address isn't told
 of the change yet.
 
 ### Customers as staff and admins see them (2026-11-21)
