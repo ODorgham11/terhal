@@ -1333,7 +1333,8 @@
           "en": "English",
           "ar": "Arabic"
         },
-        "verified": "Email verified",
+        "emailVerified": "Email verified",
+        "phoneVerified": "Phone verified on WhatsApp",
         "account": "Account",
         "accountHint": "Only an admin can suspend a customer account.",
         "columns": {
