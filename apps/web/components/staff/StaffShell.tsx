@@ -8,6 +8,7 @@ import { Dialog } from "radix-ui";
 import type { Staff } from "@terhal/contracts";
 import { RequireStaff } from "@/components/session/RequireSession";
 import { ease } from "@/components/ui/Motion";
+import { useSeededSession } from "@/lib/session/sessions";
 import { Sidebar } from "./Sidebar";
 import { StaffShellSkeleton } from "./StaffShellSkeleton";
 import { TopBar } from "./TopBar";
@@ -64,8 +65,10 @@ export function StaffShell({ staff, children }: { staff: Staff; children: ReactN
   );
 }
 
-// Every signed-in page: the guard (a gray frame while it checks the session), then the frame. Pages that need a permission add their own <RequireStaff permission>.
-export function StaffFrame({ children }: { children: ReactNode }) {
+// Every signed-in page: the frame, starting from the staff member the layout's server found (a gray frame only while the
+// browser has to check for itself). Pages that need a permission add their own <RequireStaff permission>.
+export function StaffFrame({ staff, children }: { staff: Staff | null; children: ReactNode }) {
+  useSeededSession("staff", staff);
   return (
     <RequireStaff loading={<StaffShellSkeleton />}>
       {(staff) => <StaffShell staff={staff}>{children}</StaffShell>}

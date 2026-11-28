@@ -1,11 +1,22 @@
+# Each frontend host's /api goes to the API (with the /api taken off), everything else to the web app. So the API's
+# cookies are each host's own, and the web app's server can read them on page requests. Caddy overwrites X-Real-IP with
+# the address that actually connected, whatever the client sent, on both: the rate limiter trusts only that header
+# (apps/server/src/platform/rate-limit/rate-limit.ts), and the web app passes it on when it calls the API itself.
+# Spelled out here rather than as a snippet in the edge Caddyfile, which deploys don't update.
 terhal.co, dashboard.terhal.co, admin.terhal.co {
-	import web main-web
+	import common
+	handle_path /api/* {
+		reverse_proxy main-server:8080 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy main-web:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
 }
 
 www.terhal.co {
 	redir https://terhal.co{uri} permanent
-}
-
-api.terhal.co {
-	import api main-server
 }

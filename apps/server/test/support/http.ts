@@ -5,8 +5,7 @@ export const DASHBOARD_ORIGIN = "https://dashboard.local.terhal.co:3000";
 export const SITE_ORIGIN = "https://local.terhal.co:3000";
 
 // A browser in miniature: sends one frontend's Origin (the admin panel's unless told otherwise) and keeps the cookies
-// the API sets, by name, like a browser would for the API's host (paths aside: an agent only calls one audience's
-// routes, and that audience's cookies are all under its prefix).
+// the API sets, by name, like a browser would for the frontend's host (every cookie is on path /).
 export const createAgent = (origin = ADMIN_ORIGIN) => {
   const jar = new Map<string, string>();
 

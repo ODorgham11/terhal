@@ -18,15 +18,17 @@ import { StaffShellSkeleton } from "@/components/staff/StaffShellSkeleton";
 import { Badge } from "@/components/ui/Badge";
 import { ease } from "@/components/ui/Motion";
 import { cn } from "@/lib/cn";
+import { useSeededSession } from "@/lib/session/sessions";
 import { useSignOut } from "@/lib/session/useSignOut";
 
 // The admin panel's menu. One page for now; more go here as they're built.
 const items = [{ key: "staff", href: "/", icon: IconUsers }] as const;
 
 // The signed-in admin panel, in the staff dashboard's frame: the sidebar on the inline start (full on desktops, an
-// icon rail on tablets, a slide-in menu on phones), the top bar, then the page. A gray frame while the session is
-// checked.
-export function AdminFrame({ children }: { children: ReactNode }) {
+// icon rail on tablets, a slide-in menu on phones), the top bar, then the page. Starts from the admin the layout's server
+// found; a gray frame only while the browser has to check for itself.
+export function AdminFrame({ admin, children }: { admin: Admin | null; children: ReactNode }) {
+  useSeededSession("admin", admin);
   return (
     <RequireAdmin loading={<StaffShellSkeleton groups={[items.length]} tools={false} />}>
       {(admin) => <AdminShell admin={admin}>{children}</AdminShell>}
