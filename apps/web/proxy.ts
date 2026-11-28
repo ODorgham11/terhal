@@ -8,7 +8,15 @@ type Gated = "admin" | "staff";
 // The admin and dashboard hosts: each serves one audience, whose session cookies the API sets on that host. Their sign-in
 // pages, and the pages there that don't need a session. Everything else on those hosts is behind sign-in.
 const gates: Record<Gated, { signIn: string; open: string[] }> = {
-  admin: { signIn: adminRoutes.signIn, open: [adminRoutes.signIn, "/invite"] },
+  admin: {
+    signIn: adminRoutes.signIn,
+    open: [
+      adminRoutes.signIn,
+      adminRoutes.invite,
+      adminRoutes.resetPassword,
+      adminRoutes.twoFactorSetup,
+    ],
+  },
   staff: {
     signIn: staffRoutes.signIn,
     open: [

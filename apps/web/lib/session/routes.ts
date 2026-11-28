@@ -4,6 +4,10 @@
 export const adminRoutes = {
   home: "/",
   signIn: "/sign-in",
+  // The emailed links: the API builds them as /invite?token=, /reset-password?token= and /two-factor/setup?token=.
+  invite: "/invite",
+  resetPassword: "/reset-password",
+  twoFactorSetup: "/two-factor/setup",
 } as const;
 
 export const staffRoutes = {
