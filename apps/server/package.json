@@ -19,6 +19,7 @@
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "db:seed:governorates": "tsx prisma/seed-governorates.ts",
+    "whatsapp:templates": "tsx scripts/whatsapp-templates.ts",
     "lint": "eslint .",
     "test:watch": "vitest"
   },
