@@ -71,6 +71,27 @@ after 5 wrong tries; only its HMAC (under `VERIFICATION_CODE_SECRET`) is stored.
   (`WHATSAPP_TEMPLATE`): Meta fixes its wording and adds a copy code button. Without the API configured, development logs
   the code; everywhere else the server refuses to start.
 
+### Trip messages on WhatsApp (2026-11-29)
+
+Changes N2 (docs/domains.md) from a to b: messages go on WhatsApp **as well as** by email, not instead of it.
+
+- **Bookers** get every booker notice on WhatsApp too, once their phone is verified (a customer's `phoneVerifiedAt`, a
+  guest's verified session). An unverified phone gets email only, so a typo never reaches a stranger.
+- **Staff** with `trips` and a phone on file get the notices that need someone soon on WhatsApp too: a new booking, a
+  price requested, a cancellation (by the booker or automatically) and the unassigned trip two hours before pickup.
+  Accepted or declined prices and submitted reports stay in the inbox. Staff messages always come from Terhal's number
+  and link to the dashboard.
+- **Drivers** get their report link on WhatsApp when staff press "Send on WhatsApp"; opening a chat from the staff
+  member's own phone stays as the other way.
+- **One number per brand (option B of three).** On WhatsApp the sender's name and logo belong to the number, so a
+  brand can name its own (`Brand.whatsappPhoneNumberId`, on the same Meta business and account, sharing the templates).
+  Without one, a brand's messages come from Terhal's number. One System User token sends from every number.
+- **Templates.** WhatsApp only lets a business start a conversation with an approved template, so every message's
+  wording is in `src/platform/whatsapp/templates.ts`, in English and Arabic, with named parameters; the brand is a
+  parameter. `pnpm --filter @terhal/server whatsapp:templates` submits the missing ones and lists their review status.
+- WhatsApp deliveries ride the same outbox and retries as email. The Cloud API has no idempotency key, so a retry after a
+  send that timed out may repeat a message. Delivery and read receipts (webhooks) aren't handled yet.
+
 ### Staff permissions (2026-11-21)
 
 A staff member holds a list of coarse permissions (`trips`, `fleet`, `pricing`, `customers`, `team`, `analytics`,
@@ -119,6 +140,8 @@ brand. The brand belongs to the trip, not to each message, so a booker never get
   header and thank-you, and its phone and website at the bottom. The brand is stored with each notification, so an
   email sent later says what it said when written. The sender's domain has to be verified with Resend first.
 - The driver's WhatsApp message introduces the brand and signs off with its phone.
+- WhatsApp messages come from the brand's own number when it has one (`whatsappPhoneNumberId`), so they show its name
+  and logo; without one they come from Terhal's number, still worded as the brand. See "Trip messages on WhatsApp".
 - Managing brands needs `team` (company setup, like the team); reading them needs `team` or `trips` (booking). Archiving
   takes a brand out of booking and stops it being the default; trips under it keep it.
 
@@ -302,7 +325,7 @@ returns `ASSIGNMENT_CONFLICT` with the clashing trips, unless staff confirm they
 Replaces the open question under "Drivers have no accounts". A driver fills in a report through a per-trip link holding a
 random token, made on assignment. Only the token's hash is stored, it expires seven days after pickup, and it's
 replaced when the driver changes. It sits in the URL fragment, so it never reaches server logs; the page sends it in a
-header. Staff send it over WhatsApp click-to-chat until WhatsApp is integrated. The report locks for the driver once
+header. Staff send it on WhatsApp from the brand's number, or from their own phone with click-to-chat. The report locks for the driver once
 submitted; staff can still correct it.
 
 ### The driver ledger (2026-11-21)

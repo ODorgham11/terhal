@@ -310,9 +310,11 @@ later. The database does not move.
 - **Set up WhatsApp and add its variables to both `app.env` files before the
   next deploy**: the server refuses to start outside development without
   `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN`. In the Meta app:
-  add the business phone number, get the Authentication template
-  `terhal_verification_code` approved in Arabic and English (with a copy code
-  button), create a System User with a permanent token
+  complete the business profile, add the business phone number (and one per
+  brand that should show its own name, set as the brand's WhatsApp sender in
+  the dashboard), submit and get approved every template with
+  `pnpm --filter @terhal/server whatsapp:templates` (needs
+  `WHATSAPP_BUSINESS_ACCOUNT_ID`), create a System User with a permanent token
   (`whatsapp_business_messaging`), add a payment method, and finish business
   verification to send beyond the test limits.
 - **Create the Cloudflare R2 buckets and keys, then set them in both
@@ -336,7 +338,7 @@ later. The database does not move.
 - No uptime monitoring or alerting on the VPS yet.
 - The old Vercel projects and the old Neon project can be deleted.
 - Integrations planned and not built:
-  Turnstile, Google Places, Cashier, Sentry (WhatsApp Cloud API sends
-  verification codes only; other messages are still email or click-to-chat). Delayed
+  Turnstile, Google Places, Cashier, Sentry (WhatsApp delivery and read
+  receipts, through webhooks, aren't handled yet). Delayed
   jobs now run on the BullMQ worker with the queue Redis (the earlier
   Upstash QStash plan is dropped). Rate limits are in Redis, not Postgres.
