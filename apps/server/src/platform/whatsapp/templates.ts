@@ -44,7 +44,6 @@ const tripExamples: Record<Locale, Record<string, string>> = {
     assignment: "Ahmed (+20 100 123 4567), Toyota Corolla, white, plate ABC 123",
     reason: "no vehicle was available",
     client: "Mona Hassan",
-    by: "by the customer",
   },
   ar: {
     name: "منى",
@@ -58,7 +57,6 @@ const tripExamples: Record<Locale, Record<string, string>> = {
     assignment: "أحمد (+20 100 123 4567)، تويوتا كورولا، أبيض، رقم اللوحة ABC 123",
     reason: "لم تتوفر سيارة",
     client: "منى حسن",
-    by: "من العميل",
   },
 };
 
@@ -134,8 +132,8 @@ export const CANCELLATION_RECEIPT = utility("cancellation_receipt", {
 });
 
 export const TRIP_COMPLETED = utility("trip_completed", {
-  en: "Hi {{name}}, this is {{brand}}. Your trip {{code}} is complete.\n\nThank you for choosing us; we hope to see you again.",
-  ar: "مرحبًا {{name}}، معك {{brand}}. اكتملت رحلتك {{code}}.\n\nشكرًا لاختيارك لنا، ونتمنى أن نراك مجددًا.",
+  en: "Hi {{name}}, this is {{brand}}. Your trip {{code}} is now complete and closed on our side.\n\nIf anything about this trip needs our attention, contact us and mention its code.",
+  ar: "مرحبًا {{name}}، معك {{brand}}. اكتملت رحلتك {{code}} وتم إغلاقها لدينا.\n\nإن احتاج أي شيء في هذه الرحلة إلى متابعة منا، تواصل معنا واذكر رمزها.",
 });
 
 // --- To staff who run trips and have a phone on file, from Terhal's number ---
@@ -156,8 +154,8 @@ export const STAFF_PRICE_REQUESTED = utility("staff_price_requested", {
 });
 
 export const STAFF_TRIP_CANCELLED = utility("staff_trip_cancelled", {
-  en: `Trip {{code}} under {{brand}} was cancelled {{by}}: {{client}}, from {{pickup}} to {{dropoff}} on {{time}}.\n\nReason: {{reason}}.\n\nDetails: {{link}}\n\n${staffFooter.en}`,
-  ar: `الرحلة {{code}} باسم {{brand}} أُلغيت {{by}}: {{client}}، من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nالسبب: {{reason}}.\n\nالتفاصيل: {{link}}\n\n${staffFooter.ar}`,
+  en: `Trip {{code}} under {{brand}} has been cancelled ({{reason}}). The passenger was {{client}}, travelling from {{pickup}} to {{dropoff}} on {{time}}.\n\nSee the trip's details in the dashboard: {{link}}\n\n${staffFooter.en}`,
+  ar: `تم إلغاء الرحلة {{code}} باسم {{brand}} ({{reason}}). الراكب هو {{client}}، والرحلة من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nاطّلع على تفاصيل الرحلة في لوحة التحكم: {{link}}\n\n${staffFooter.ar}`,
 });
 
 export const STAFF_TRIP_UNASSIGNED = utility("staff_trip_unassigned", {

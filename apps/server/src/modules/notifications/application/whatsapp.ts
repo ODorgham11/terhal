@@ -60,6 +60,21 @@ const assignmentText = (details: AssignmentDetails | null | undefined, locale: L
   return ar ? "سنرسل بياناتهما فور تعيينهما." : "we'll send their details once they're assigned.";
 };
 
+// Why a trip was cancelled. Staff are told who cancelled it too: the booker, or the system at the pickup time.
+const staffReason = (kind: NotificationKind, data: NoticeData, locale: Locale) => {
+  const ar = locale === "ar";
+  const reason = reasonText(data.reason, locale);
+  if (kind === "CANCELLED_BY_BOOKER") {
+    const by = ar ? "ألغاها العميل" : "the customer cancelled it";
+    return reason ? `${by}: ${reason}` : by;
+  }
+  if (kind === "CANCELLED_BY_SYSTEM") {
+    const by = ar ? "أُلغيت تلقائيًا" : "cancelled automatically";
+    return reason ? `${by}: ${reason}` : by;
+  }
+  return reason ?? (ar ? "لم يُذكر" : "not given");
+};
+
 export interface WhatsAppNotice {
   template: UtilityTemplate;
   parameters: Record<string, string>;
@@ -86,16 +101,8 @@ export const whatsappNotice = (
     link,
     price: data.price ? formatPrice(data.price, locale) : "-",
     assignment: assignmentText(data.assignment, locale),
-    reason: reasonText(data.reason, locale) ?? (ar ? "لم يُذكر" : "not given"),
+    reason: staffReason(kind, data, locale),
     client: data.client,
-    by:
-      kind === "CANCELLED_BY_SYSTEM"
-        ? ar
-          ? "تلقائيًا"
-          : "automatically"
-        : ar
-          ? "من العميل"
-          : "by the customer",
   };
   const parameters = Object.fromEntries(
     templates.templateParameters(template.body[locale]).map((key) => [key, values[key] ?? "-"]),

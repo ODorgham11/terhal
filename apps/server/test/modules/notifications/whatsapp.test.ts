@@ -122,6 +122,16 @@ describe("filling a template", () => {
     );
   });
 
+  it("tells staff who cancelled a trip, and why", () => {
+    expect(whatsappNotice("CANCELLED_BY_BOOKER", "en", data, "link")?.parameters.reason).toBe(
+      "the customer cancelled it",
+    );
+    expect(
+      whatsappNotice("CANCELLED_BY_SYSTEM", "en", { ...data, reason: "NOT_CONFIRMED" }, "link")
+        ?.parameters.reason,
+    ).toBe("cancelled automatically: it wasn't confirmed before its pickup time");
+  });
+
   it("isn't sent for notices nobody needs to act on soon", () => {
     expect(whatsappNotice("PRICE_ACCEPTED", "en", data, "link")).toBeNull();
     expect(whatsappNotice("REPORT_SUBMITTED", "en", data, "link")).toBeNull();
