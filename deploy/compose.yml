@@ -3,7 +3,8 @@
 # with no extra flags. Secrets live in app.env beside it, written by hand once (see app.env.example) and never in git.
 #
 # Nothing here publishes a port. The only way in is the edge Caddy (deploy/edge), which reaches the server and the web app
-# over the shared `edge` network by their aliases, e.g. staging-server. That's also what makes X-Real-IP trustworthy:
+# over this environment's own edge network (edge-staging or edge-main) by their aliases, e.g. staging-server. Caddy is on
+# both; the environments aren't on each other's, so staging's containers can't reach production's. That's also what makes X-Real-IP trustworthy:
 # Caddy sets it, and no client can reach the server without going through Caddy (the web app, which calls the server
 # directly, passes on the header Caddy set for the page request).
 
@@ -120,6 +121,7 @@ services:
 networks:
   edge:
     external: true
+    name: edge-${TERHAL_ENV:?}
 
 volumes:
   queue:

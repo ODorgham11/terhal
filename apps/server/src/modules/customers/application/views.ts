@@ -23,7 +23,11 @@ const toSummary = (customer: Customer) => ({
   email: customer.email,
   status: customer.status,
   locale: customer.locale,
+  emailVerified: customer.emailVerifiedAt !== null,
+  phoneVerified: customer.phoneVerifiedAt !== null,
   verifiedAt: customer.verifiedAt?.toISOString() ?? null,
+  emailVerifiedAt: customer.emailVerifiedAt?.toISOString() ?? null,
+  phoneVerifiedAt: customer.phoneVerifiedAt?.toISOString() ?? null,
   createdAt: customer.createdAt.toISOString(),
 });
 

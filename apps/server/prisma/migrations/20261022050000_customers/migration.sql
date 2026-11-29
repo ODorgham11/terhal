@@ -23,6 +23,8 @@ CREATE TABLE "Customer" (
     "pendingPhone" TEXT,
     "verifiedVia" "VerificationMethod",
     "verifiedAt" TIMESTAMP(3),
+    "emailVerifiedAt" TIMESTAMP(3),
+    "phoneVerifiedAt" TIMESTAMP(3),
     "passwordResetHash" TEXT,
     "passwordResetExpiresAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -67,10 +69,10 @@ CREATE TABLE "GuestSession" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Customer_phone_key" ON "Customer"("phone");
+CREATE INDEX "Customer_email_idx" ON "Customer"("email");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Customer_email_key" ON "Customer"("email");
+CREATE INDEX "Customer_phone_idx" ON "Customer"("phone");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Customer_passwordResetHash_key" ON "Customer"("passwordResetHash");
@@ -107,3 +109,19 @@ CREATE TRIGGER "Customer_search"
 -- A customer changes their email or their phone at a time: one code is stored, so it can only confirm one of them.
 ALTER TABLE "Customer" ADD CONSTRAINT "Customer_one_pending_change"
     CHECK (num_nonnulls("pendingEmail", "pendingPhone") <= 1);
+
+-- A verified email or phone belongs to one customer. Unverified ones aren't unique, so a typo or someone else's number
+-- never blocks its owner from signing up; only verified ones can be signed in with.
+CREATE UNIQUE INDEX "Customer_verified_email" ON "Customer" ("email") WHERE "emailVerifiedAt" IS NOT NULL;
+CREATE UNIQUE INDEX "Customer_verified_phone" ON "Customer" ("phone") WHERE "phoneVerifiedAt" IS NOT NULL;
+
+-- One sign up waits on a given email or phone at a time (the contact its code went to), so the code finds one account.
+-- A new sign up for it replaces the old one (customer-sign-up.ts).
+CREATE UNIQUE INDEX "Customer_pending_email" ON "Customer" ("email")
+    WHERE "status" = 'UNVERIFIED' AND "verificationMethod" = 'EMAIL';
+CREATE UNIQUE INDEX "Customer_pending_phone" ON "Customer" ("phone")
+    WHERE "status" = 'UNVERIFIED' AND "verificationMethod" = 'WHATSAPP';
+
+-- An active account was confirmed through at least one of its contacts.
+ALTER TABLE "Customer" ADD CONSTRAINT "Customer_active_verified"
+    CHECK ("status" <> 'ACTIVE' OR num_nonnulls("emailVerifiedAt", "phoneVerifiedAt") >= 1);

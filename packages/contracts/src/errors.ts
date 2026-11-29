@@ -148,12 +148,14 @@ export const errorCodes = [
   "MONTH_REPORT_GENERATED",
 
   // Price on request
-  // Proposing a price for a trip that isn't pending with a requested or proposed price.
+  // Proposing a price for a trip that isn't pending.
   "PRICE_NOT_REQUESTED",
   // Accepting or declining when there's no proposed price waiting.
   "PRICE_NOT_PROPOSED",
   // Editing the price of a trip whose price is requested or proposed: propose one instead.
   "PRICE_REQUEST_OPEN",
+  // Editing the price of a pending site booking, whose booker hasn't seen the new price: propose it instead.
+  "PRICE_NEEDS_PROPOSAL",
 
   // Assignment
   // The driver or the vehicle named doesn't exist or is archived.

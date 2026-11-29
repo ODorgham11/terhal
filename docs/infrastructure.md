@@ -50,7 +50,7 @@ old Neon project used with them, and the old repo layout (`frontend/`,
         │                                                    │
         │  /opt/terhal/edge     Caddy :80/:443, TLS for      │
         │                       every host (Let's Encrypt)   │
-        │        │ Docker network "edge"                     │
+        │        │ networks "edge-staging", "edge-main"      │
         │        ▼                                           │
         │  /opt/terhal/staging  server, worker, web,         │
         │                       cache Redis, queue Redis     │
@@ -183,7 +183,7 @@ breaking the other. Sends admin invitations and other account emails.
 
 | Secret | Where |
 |---|---|
-| Staging `app.env` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `RESEND_KEY`, `ADMIN_SECRET`, `STAFF_SECRET`, `CUSTOMER_SECRET`, `TOTP_ENCRYPTION_KEY`, `REPORT_LINK_SECRET`, the storage keys, the three URLs) | `/opt/terhal/staging/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
+| Staging `app.env` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `RESEND_KEY`, `ADMIN_SECRET`, `STAFF_SECRET`, `CUSTOMER_SECRET`, `TOTP_ENCRYPTION_KEY`, `REPORT_LINK_SECRET`, `VERIFICATION_CODE_SECRET`, `WHATSAPP_ACCESS_TOKEN`, the storage keys, the three URLs) | `/opt/terhal/staging/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
 | Production `app.env` (the same variables, with its own values) | `/opt/terhal/main/app.env` on the VPS (mode 600, owner `deploy`). One backup, in Omar's password manager |
 | Deploy SSH key, host, known-hosts | GitHub environment secrets, `staging` and `main` |
 | VPS root password | Password manager (password login over SSH is off) |
@@ -195,6 +195,8 @@ Rules:
 - Never change `TOTP_ENCRYPTION_KEY` once admins exist; it breaks every
   authenticator setup. `REPORT_LINK_SECRET` can be changed at any time: it
   only breaks the drivers' live report links, and staff make new ones.
+  `VERIFICATION_CODE_SECRET` can too: it only voids codes sent in the last
+  10 minutes.
 - No secret goes in git, in a `NEXT_PUBLIC_` variable, or in a screenshot.
 
 ---
@@ -290,10 +292,31 @@ later. The database does not move.
 
 ## 8. Open items
 
-- **Add `STAFF_SECRET`, `CUSTOMER_SECRET` and `REPORT_LINK_SECRET` to both
+- **Move to one edge network per environment, once, before the next deploy.** Staging and main used to share the `edge`
+  network, so a staging container could reach production's server without Caddy. Deploys don't update the edge, so on
+  the VPS, as `deploy`:
+  1. `docker network create edge-staging && docker network create edge-main`
+  2. Join the running Caddy to both, so nothing goes down:
+     `docker network connect edge-staging terhal-edge-caddy-1 && docker network connect edge-main terhal-edge-caddy-1`
+  3. Deploy staging, then main (the new `compose.yml` puts each on its own network).
+  4. Copy `deploy/edge/compose.yml` to `/opt/terhal/edge/compose.yml`, then `cd /opt/terhal/edge && docker compose up -d`
+     (Caddy restarts on the two new networks only, for a few seconds).
+  5. `docker network rm edge`
+
+- **Add `STAFF_SECRET`, `CUSTOMER_SECRET`, `REPORT_LINK_SECRET` and `VERIFICATION_CODE_SECRET` to both
   `app.env` files** (`/opt/terhal/{staging,main}/app.env`,
   `openssl rand -base64 32` each)
   before the next deploy: the server refuses to start without them.
+- **Set up WhatsApp and add its variables to both `app.env` files before the
+  next deploy**: the server refuses to start outside development without
+  `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN`. In the Meta app:
+  complete the business profile, add the business phone number (and one per
+  brand that should show its own name, set as the brand's WhatsApp sender in
+  the dashboard), submit and get approved every template with
+  `pnpm --filter @terhal/server whatsapp:templates` (needs
+  `WHATSAPP_BUSINESS_ACCOUNT_ID`), create a System User with a permanent token
+  (`whatsapp_business_messaging`), add a payment method, and finish business
+  verification to send beyond the test limits.
 - **Create the Cloudflare R2 buckets and keys, then set them in both
   `app.env` files before the next deploy**: outside local development the
   server refuses to start unless `STORAGE_DRIVER=s3` and every `S3_`
@@ -315,6 +338,7 @@ later. The database does not move.
 - No uptime monitoring or alerting on the VPS yet.
 - The old Vercel projects and the old Neon project can be deleted.
 - Integrations planned and not built:
-  Turnstile, Google Places, WhatsApp Cloud API, Cashier, Sentry. Delayed
+  Turnstile, Google Places, Cashier, Sentry (WhatsApp delivery and read
+  receipts, through webhooks, aren't handled yet). Delayed
   jobs now run on the BullMQ worker with the queue Redis (the earlier
   Upstash QStash plan is dropped). Rate limits are in Redis, not Postgres.

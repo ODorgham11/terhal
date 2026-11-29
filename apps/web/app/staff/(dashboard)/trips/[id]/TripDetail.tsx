@@ -184,6 +184,8 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
   const unassigned = !trip.driver && !trip.vehicle && !trip.office;
   const needsPrice =
     status === "PENDING" && (priceState === "REQUESTED" || priceState === "PROPOSED");
+  // A site booking's price, once set, changes only by proposing the new one to the booker.
+  const reprice = status === "PENDING" && trip.source === "CUSTOMER" && !needsPrice;
   const assignable = status === "PENDING" || status === "CONFIRMED";
   const canCancel = status === "PENDING" || status === "CONFIRMED";
   const hasReportLink =
@@ -268,6 +270,12 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
                 <DropdownMenuItem onSelect={open("edit")}>
                   <IconPencil aria-hidden className="size-4" stroke={1.75} />
                   {t("actions.edit")}
+                </DropdownMenuItem>
+              )}
+              {reprice && (
+                <DropdownMenuItem onSelect={open("price")}>
+                  <IconTag aria-hidden className="size-4" stroke={1.75} />
+                  {t("actions.changePrice")}
                 </DropdownMenuItem>
               )}
               {assignable && !unassigned && (

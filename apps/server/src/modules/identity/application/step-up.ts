@@ -51,7 +51,12 @@ export const consumeTotpCode = async (
 
 // What an admin was doing when they were asked to prove themselves again, recorded with every failure.
 export type StepUpPurpose =
-  "invite_admin" | "change_password" | "password_reset" | "deactivate_admin" | "reset_two_factor";
+  | "invite_admin"
+  | "change_password"
+  | "password_reset"
+  | "deactivate_admin"
+  | "reactivate_admin"
+  | "reset_two_factor";
 
 // A failed step up is worth recording: it can mean someone has a session (or a reset link) but not the phone.
 export const recordStepUpFailure = (

@@ -30,9 +30,20 @@ export const siteRoutes = {
 } as const;
 
 // The page to come back to after signing in, carried as ?next=. Only a path on this host: never another origin
-// (//evil.example or https://...), so the parameter can't be used to send someone off-site.
-export const safeNext = (value: string | null | undefined, fallback = "/") =>
-  value?.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : fallback;
+// (//evil.example or https://...), so the parameter can't be used to send someone off-site. Checked by resolving it the
+// way the browser will, since URL parsing drops tabs and newlines and reads \ as /: "/\t/evil.example" is another host.
+const placeholderOrigin = "https://next.invalid";
+
+export const safeNext = (value: string | null | undefined, fallback = "/") => {
+  if (!value?.startsWith("/")) return fallback;
+  let url: URL;
+  try {
+    url = new URL(value, placeholderOrigin);
+  } catch {
+    return fallback;
+  }
+  return url.origin === placeholderOrigin ? `${url.pathname}${url.search}${url.hash}` : fallback;
+};
 
 export const withNext = (path: string, next: string) =>
   next === "/" ? path : `${path}?next=${encodeURIComponent(next)}`;

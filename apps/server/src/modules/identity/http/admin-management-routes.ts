@@ -74,16 +74,19 @@ const reactivate = createRoute({
   path: "/admin/admins/{id}/reactivate",
   tags,
   summary: "Reactivate an admin",
-  description: "They can sign in again. Reactivating an active admin changes nothing.",
+  description:
+    "Takes a current code from your authenticator. They can sign in again. Reactivating an active admin changes nothing.",
   middleware: [
     requireAdmin,
     rateLimit({ limit: 20, windowMs: 60 * MINUTE, key: perAdmin("admin:admins:reactivate") }),
   ] as const,
   security,
-  request: { params: IdParam },
+  request: { params: IdParam, ...body(AdminStepUp) },
   responses: {
     204: { description: "Reactivated" },
+    400: problemResponse("TOTP_CODE_INVALID or VALIDATION_FAILED"),
     ...signedIn,
+    403: problemResponse("ACCOUNT_NOT_ACTIVE or TOTP_SETUP_REQUIRED"),
     404: notFound,
   },
 });
@@ -130,7 +133,12 @@ export const adminManagementRoutes = createRouter()
     return c.body(null, 204);
   })
   .openapi(reactivate, async (c) => {
-    await reactivateAdmin(c.req.valid("param").id, currentAdminId(c), requestInfo(c).ipAddress);
+    await reactivateAdmin(
+      c.req.valid("param").id,
+      c.req.valid("json").code,
+      currentAdminId(c),
+      requestInfo(c).ipAddress,
+    );
     return c.body(null, 204);
   })
   .openapi(resetTwoFactorRoute, async (c) => {

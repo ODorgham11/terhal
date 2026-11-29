@@ -16,7 +16,7 @@ const notRequested = () =>
   new AppError({
     code: "PRICE_NOT_REQUESTED",
     status: 409,
-    detail: "This trip isn't pending with a price waiting to be set.",
+    detail: "Only a pending trip's price can be proposed.",
   });
 
 const notProposed = () =>
@@ -26,7 +26,8 @@ const notProposed = () =>
     detail: "There's no proposed price waiting for an answer.",
   });
 
-// Proposing again replaces the earlier proposal. A trip a staff member booked (on the phone) goes straight to ACCEPTED:
+// Any pending trip: one booked on request, or a site booking whose price changes after the booker saw it (edit.ts refuses
+// that edit). Proposing again replaces the earlier proposal. A trip a staff member booked (on the phone) goes straight to ACCEPTED:
 // the customer agreed on the phone. `saveToPricing` also writes the price to the price list (needs `pricing`, checked
 // by the route).
 export const proposePrice = async (
@@ -41,11 +42,6 @@ export const proposePrice = async (
       action: tripEventActions.PRICE_PROPOSED,
       from: ["PENDING"],
       refuse: notRequested,
-      check: (current) => {
-        if (current.priceState !== "REQUESTED" && current.priceState !== "PROPOSED") {
-          throw notRequested();
-        }
-      },
       set: (current) => ({
         totalPrice,
         priceState: current.staffId ? "ACCEPTED" : "PROPOSED",

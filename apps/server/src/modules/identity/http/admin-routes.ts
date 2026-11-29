@@ -160,6 +160,8 @@ const verify = createRoute({
   middleware: [
     rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: ipKey("admin:verify") }),
     rateLimit({ limit: 5, windowMs: 5 * MINUTE, key: challengeKey("admin:verify") }),
+    // And per day: 5 every 5 minutes would still let someone with the password guess quietly for weeks.
+    rateLimit({ limit: 30, windowMs: 24 * 60 * MINUTE, key: challengeKey("admin:verify:day") }),
   ] as const,
   request: body(AdminVerify),
   responses: {

@@ -135,6 +135,7 @@
               "PRICE_NOT_REQUESTED",
               "PRICE_NOT_PROPOSED",
               "PRICE_REQUEST_OPEN",
+              "PRICE_NEEDS_PROPOSAL",
               "DRIVER_NOT_AVAILABLE",
               "VEHICLE_NOT_AVAILABLE",
               "VEHICLE_TOO_SMALL",
@@ -828,7 +829,28 @@
           "locale": {
             "$ref": "#/components/schemas/Locale"
           },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "Only a verified email gets password reset links."
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
           "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "emailVerifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "phoneVerifiedAt": {
             "type": [
               "string",
               "null"
@@ -871,7 +893,11 @@
           "email",
           "status",
           "locale",
+          "emailVerified",
+          "phoneVerified",
           "verifiedAt",
+          "emailVerifiedAt",
+          "phoneVerifiedAt",
           "createdAt",
           "tripCount",
           "completedCount",
@@ -910,7 +936,28 @@
           "locale": {
             "$ref": "#/components/schemas/Locale"
           },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "Only a verified email gets password reset links."
+          },
+          "phoneVerified": {
+            "type": "boolean"
+          },
           "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "emailVerifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "phoneVerifiedAt": {
             "type": [
               "string",
               "null"
@@ -953,7 +1000,11 @@
           "email",
           "status",
           "locale",
+          "emailVerified",
+          "phoneVerified",
           "verifiedAt",
+          "emailVerifiedAt",
+          "phoneVerifiedAt",
           "createdAt",
           "tripCount",
           "completedCount",
@@ -1511,6 +1562,13 @@
           },
           "locale": {
             "$ref": "#/components/schemas/Locale"
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "description": "Only a verified email gets password reset links."
+          },
+          "phoneVerified": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1520,7 +1578,9 @@
           "phone",
           "email",
           "status",
-          "locale"
+          "locale",
+          "emailVerified",
+          "phoneVerified"
         ]
       },
       "CustomerSignUp": {
@@ -1559,6 +1619,15 @@
             ],
             "default": "ar",
             "description": "The language emails are sent in: the site's current language. Arabic by default."
+          },
+          "verifyBy": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ],
+            "default": "EMAIL",
+            "description": "Where the code goes: the email, or the phone on WhatsApp. That contact is verified; the other can be verified later from the account."
           }
         },
         "required": [
@@ -1572,10 +1641,11 @@
       "CustomerVerify": {
         "type": "object",
         "properties": {
-          "email": {
+          "identifier": {
             "type": "string",
-            "maxLength": 75,
-            "example": "someone@terhal.co"
+            "minLength": 1,
+            "description": "The customer's email or phone number.",
+            "example": "01001234567"
           },
           "code": {
             "type": "string",
@@ -1584,21 +1654,22 @@
           }
         },
         "required": [
-          "email",
+          "identifier",
           "code"
         ]
       },
-      "CustomerEmail": {
+      "CustomerResendCode": {
         "type": "object",
         "properties": {
-          "email": {
+          "identifier": {
             "type": "string",
-            "maxLength": 75,
-            "example": "someone@terhal.co"
+            "minLength": 1,
+            "description": "The customer's email or phone number.",
+            "example": "01001234567"
           }
         },
         "required": [
-          "email"
+          "identifier"
         ]
       },
       "CustomerSignIn": {
@@ -1618,6 +1689,19 @@
         "required": [
           "identifier",
           "password"
+        ]
+      },
+      "CustomerEmail": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 75,
+            "example": "someone@terhal.co"
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "CustomerPasswordReset": {
@@ -1663,7 +1747,10 @@
         "properties": {
           "sentTo": {
             "type": "string",
-            "description": "Where the code went: the new email for an email change, the current one for a phone change."
+            "description": "The email or phone the code went to."
+          },
+          "via": {
+            "$ref": "#/components/schemas/ContactChannel"
           },
           "expiresAt": {
             "type": "string",
@@ -1672,7 +1759,15 @@
         },
         "required": [
           "sentTo",
+          "via",
           "expiresAt"
+        ]
+      },
+      "ContactChannel": {
+        "type": "string",
+        "enum": [
+          "EMAIL",
+          "WHATSAPP"
         ]
       },
       "ChangeCustomerEmail": {
@@ -3929,6 +4024,13 @@
               "null"
             ]
           },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Meta phone number ID the brand's WhatsApp messages come from. Null sends them from Terhal's number."
+          },
           "isDefault": {
             "type": "boolean",
             "description": "Pre-selected when staff book a trip."
@@ -3949,6 +4051,7 @@
           "replyTo",
           "phone",
           "website",
+          "whatsappPhoneNumberId",
           "isDefault",
           "archivedAt"
         ]
@@ -3995,6 +4098,15 @@
             "maxLength": 100,
             "pattern": "^(https?:\\/\\/)?[a-z0-9-]+(\\.[a-z0-9-]+)+(\\/\\S*)?$/i",
             "example": "alexlimousine.com"
+          },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{5,20}$",
+            "description": "The Meta phone number ID (WhatsApp Cloud API) of the brand's own WhatsApp number. Left empty, its messages come from Terhal's number.",
+            "example": "109876543210987"
           },
           "isDefault": {
             "type": "boolean",
@@ -4049,6 +4161,15 @@
             "maxLength": 100,
             "pattern": "^(https?:\\/\\/)?[a-z0-9-]+(\\.[a-z0-9-]+)+(\\/\\S*)?$/i",
             "example": "alexlimousine.com"
+          },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{5,20}$",
+            "description": "The Meta phone number ID (WhatsApp Cloud API) of the brand's own WhatsApp number. Left empty, its messages come from Terhal's number.",
+            "example": "109876543210987"
           },
           "isDefault": {
             "type": "boolean",
@@ -4440,6 +4561,80 @@
           "returnPrice"
         ]
       },
+      "SiteQuoteRequest": {
+        "type": "object",
+        "properties": {
+          "pickup": {
+            "$ref": "#/components/schemas/Pin"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/Pin"
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "largeLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "mediumLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "smallLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "return": {
+            "type": "object",
+            "properties": {
+              "pickup": {
+                "$ref": "#/components/schemas/Pin"
+              },
+              "dropoff": {
+                "$ref": "#/components/schemas/Pin"
+              }
+            },
+            "description": "Also price a return leg. Its pins default to the outbound's, reversed; give them when the return starts or ends elsewhere."
+          }
+        },
+        "required": [
+          "pickup",
+          "dropoff",
+          "passengers"
+        ]
+      },
+      "Pin": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "example": {
+          "latitude": 29.9602,
+          "longitude": 31.2569
+        }
+      },
       "QuoteRequest": {
         "type": "object",
         "properties": {
@@ -4791,10 +4986,10 @@
             "$ref": "#/components/schemas/CarBody"
           },
           "pickup": {
-            "$ref": "#/components/schemas/TripPin"
+            "$ref": "#/components/schemas/Pin"
           },
           "dropoff": {
-            "$ref": "#/components/schemas/TripPin"
+            "$ref": "#/components/schemas/Pin"
           },
           "pickupDate": {
             "type": "string",
@@ -4864,18 +5059,16 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
-                  },
-                  "locationId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
+                "example": {
+                  "latitude": 29.9602,
+                  "longitude": 31.2569
+                },
                 "description": "Defaults to the outbound's drop-off."
               },
               "dropoff": {
@@ -4890,18 +5083,16 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
-                  },
-                  "locationId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100,
-                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
+                "example": {
+                  "latitude": 29.9602,
+                  "longitude": 31.2569
+                },
                 "description": "Defaults to the outbound's pickup."
               },
               "expectedPrice": {
@@ -8951,7 +9142,7 @@
           "Admins"
         ],
         "summary": "Reactivate an admin",
-        "description": "They can sign in again. Reactivating an active admin changes nothing.",
+        "description": "Takes a current code from your authenticator. They can sign in again. Reactivating an active admin changes nothing.",
         "security": [
           {
             "adminCookie": []
@@ -8968,9 +9159,29 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStepUp"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Reactivated"
+          },
+          "400": {
+            "description": "TOTP_CODE_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           },
           "401": {
             "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
@@ -8983,7 +9194,7 @@
             }
           },
           "403": {
-            "description": "ACCOUNT_NOT_ACTIVE",
+            "description": "ACCOUNT_NOT_ACTIVE or TOTP_SETUP_REQUIRED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12934,7 +13145,7 @@
           "Customer auth"
         ],
         "summary": "Create a customer account",
-        "description": "Creates an unverified account and emails a 6-digit code to confirm it with /v1/site/auth/verify. No session yet.",
+        "description": "Creates an unverified account and sends a 6-digit code to the contact chosen with verifyBy (the email, or the phone on WhatsApp), to confirm it with /v1/site/auth/verify. No session yet. Only verified contacts count as taken.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12994,7 +13205,7 @@
         "tags": [
           "Customer auth"
         ],
-        "summary": "Confirm the account with the emailed code",
+        "summary": "Confirm the account with the code we sent",
         "description": "Activates the account and signs the customer in. A code lasts 10 minutes and takes 5 tries at most.",
         "requestBody": {
           "required": true,
@@ -13053,14 +13264,14 @@
         "tags": [
           "Customer auth"
         ],
-        "summary": "Email a new code",
-        "description": "Replaces the previous code. Answers the same whether or not the email has an unverified account.",
+        "summary": "Send a new code",
+        "description": "Replaces the previous code, sent the same way as the first. Answers the same whether or not the email or phone has an unverified account.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerEmail"
+                "$ref": "#/components/schemas/CustomerResendCode"
               }
             }
           }
@@ -13149,7 +13360,7 @@
             }
           },
           "403": {
-            "description": "VERIFICATION_REQUIRED (a new code was emailed: continue with /v1/site/auth/verify) or ACCOUNT_NOT_ACTIVE",
+            "description": "VERIFICATION_REQUIRED (a new code was sent: continue with /v1/site/auth/verify) or ACCOUNT_NOT_ACTIVE",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13524,8 +13735,8 @@
         "tags": [
           "Customer account"
         ],
-        "summary": "Start changing your email",
-        "description": "Takes your password and emails a 6-digit code to the new address. The email changes only once the code is confirmed with /v1/site/account/email/confirm. Asking again, or for a phone change, replaces this request.",
+        "summary": "Start changing or verifying your email",
+        "description": "Takes your password and emails a 6-digit code to the address. The email changes (verified) only once the code is confirmed with /v1/site/account/email/confirm. Sending your current, unverified email verifies it the same way. Asking again, or for a phone change, replaces this request.",
         "security": [
           {
             "customerCookie": []
@@ -13553,7 +13764,7 @@
             }
           },
           "400": {
-            "description": "BAD_REQUEST (that's already your email) or VALIDATION_FAILED",
+            "description": "BAD_REQUEST (that's already your verified email) or VALIDATION_FAILED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13583,7 +13794,7 @@
             }
           },
           "409": {
-            "description": "ACCOUNT_ALREADY_EXISTS: another account uses this email.",
+            "description": "ACCOUNT_ALREADY_EXISTS: another account verified this email.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13610,7 +13821,7 @@
         "tags": [
           "Customer account"
         ],
-        "summary": "Confirm your new email",
+        "summary": "Confirm your new or unverified email",
         "description": "A code lasts 10 minutes and takes 5 tries at most.",
         "security": [
           {
@@ -13669,7 +13880,7 @@
             }
           },
           "409": {
-            "description": "ACCOUNT_ALREADY_EXISTS: another account took this email meanwhile.",
+            "description": "ACCOUNT_ALREADY_EXISTS: another account verified this email meanwhile.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13696,8 +13907,8 @@
         "tags": [
           "Customer account"
         ],
-        "summary": "Start changing your phone number",
-        "description": "Takes your password and emails a 6-digit code to your current email. The phone changes only once the code is confirmed with /v1/site/account/phone/confirm. Asking again, or for an email change, replaces this request.",
+        "summary": "Start changing or verifying your phone number",
+        "description": "Takes your password and sends a 6-digit code to the number on WhatsApp. The phone changes (verified) only once the code is confirmed with /v1/site/account/phone/confirm. Sending your current, unverified number verifies it the same way. Asking again, or for an email change, replaces this request.",
         "security": [
           {
             "customerCookie": []
@@ -13725,7 +13936,7 @@
             }
           },
           "400": {
-            "description": "BAD_REQUEST (that's already your phone number) or VALIDATION_FAILED",
+            "description": "BAD_REQUEST (that's already your verified phone number) or VALIDATION_FAILED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13755,7 +13966,7 @@
             }
           },
           "409": {
-            "description": "ACCOUNT_ALREADY_EXISTS: another account uses this phone number.",
+            "description": "ACCOUNT_ALREADY_EXISTS: another account verified this phone number.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13782,7 +13993,7 @@
         "tags": [
           "Customer account"
         ],
-        "summary": "Confirm your new phone number",
+        "summary": "Confirm your new or unverified phone number",
         "description": "A code lasts 10 minutes and takes 5 tries at most.",
         "security": [
           {
@@ -13841,7 +14052,7 @@
             }
           },
           "409": {
-            "description": "ACCOUNT_ALREADY_EXISTS: another account took this phone number meanwhile.",
+            "description": "ACCOUNT_ALREADY_EXISTS: another account verified this phone number meanwhile.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14131,7 +14342,7 @@
           "Guest"
         ],
         "summary": "Continue as a guest",
-        "description": "Starts a 30-day guest session (the cookie) and emails a 6-digit code to confirm it with /v1/site/guest/verify. Ends any guest session the browser already had.",
+        "description": "Starts a 30-day guest session (the cookie) and sends a 6-digit code to the phone on WhatsApp, to confirm it with /v1/site/guest/verify. Ends any guest session the browser already had.",
         "requestBody": {
           "required": true,
           "content": {
@@ -14215,7 +14426,7 @@
             }
           },
           "403": {
-            "description": "VERIFICATION_REQUIRED: verify the emailed code first.",
+            "description": "VERIFICATION_REQUIRED: verify the WhatsApp code first.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14232,7 +14443,7 @@
         "tags": [
           "Guest"
         ],
-        "summary": "Confirm the guest's details with the emailed code",
+        "summary": "Confirm the guest's phone with the WhatsApp code",
         "description": "A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
         "security": [
           {
@@ -14298,7 +14509,7 @@
         "tags": [
           "Guest"
         ],
-        "summary": "Email a new code",
+        "summary": "Send a new code on WhatsApp",
         "description": "Replaces the previous code. Does nothing once the guest is verified.",
         "security": [
           {
@@ -19815,7 +20026,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuoteRequest"
+                "$ref": "#/components/schemas/SiteQuoteRequest"
               }
             }
           }
@@ -21159,7 +21370,7 @@
           "Trips"
         ],
         "summary": "Propose a price",
-        "description": "For a pending trip booked on request; proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
+        "description": "For a pending trip: one booked on request, or a site booking whose price changes (it can't be edited directly). Proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
         "security": [
           {
             "staffCookie": []
@@ -21238,7 +21449,7 @@
             }
           },
           "409": {
-            "description": "PRICE_NOT_REQUESTED",
+            "description": "PRICE_NOT_REQUESTED: the trip isn't pending.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22794,6 +23005,121 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/trips/{id}/report-link/whatsapp": {
+      "post": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Send the report link on WhatsApp",
+        "description": "Sends the current link to the driver's phone as the approved WhatsApp template, in `locale`, from the trip's brand's number (Terhal's when the brand has none). Sending again sends the same link again. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "default": "ar",
+              "description": "The language of the prefilled WhatsApp message. Arabic by default."
+            },
+            "required": false,
+            "description": "The language of the prefilled WhatsApp message. Arabic by default.",
+            "name": "locale",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip (or not one of yours).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REPORT_LINK_UNAVAILABLE: the trip has no driver.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: WhatsApp didn't take the message.",
             "content": {
               "application/problem+json": {
                 "schema": {

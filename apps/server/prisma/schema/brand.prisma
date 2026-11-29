@@ -13,6 +13,11 @@ model Brand {
   phone       String?
   website     String?
 
+  // The Meta phone number id (WhatsApp Cloud API) that sends this brand's WhatsApp messages: the booker's trip messages
+  // and the driver's report link, from a number showing the brand's own name. Null sends them from Terhal's number
+  // (WHATSAPP_PHONE_NUMBER_ID), still worded as the brand. Digits only (Brand_whatsapp_sender).
+  whatsappPhoneNumberId String?
+
   // Pre-selected when staff book a trip. At most one, and never an archived one (Brand_one_default,
   // Brand_default_active); with none, staff bookings default to Terhal.
   isDefault Boolean @default(false)

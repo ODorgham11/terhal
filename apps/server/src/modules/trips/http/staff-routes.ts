@@ -156,7 +156,7 @@ const propose = createRoute({
   tags,
   summary: "Propose a price",
   description:
-    "For a pending trip booked on request; proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
+    "For a pending trip: one booked on request, or a site booking whose price changes (it can't be edited directly). Proposing again replaces the earlier proposal. The booker then accepts or declines it, except on a trip a staff member booked, which is accepted at once. `saveToPricing` also writes it to the price list and needs `pricing`. Needs `trips`.",
   middleware: staffWrite,
   security: staffSecurity,
   request: { params: IdParam, ...body(ProposePrice) },
@@ -165,7 +165,7 @@ const propose = createRoute({
     400: invalid,
     ...staffProblems,
     404: notFound,
-    409: problemResponse("PRICE_NOT_REQUESTED"),
+    409: problemResponse("PRICE_NOT_REQUESTED: the trip isn't pending."),
   },
 });
 
