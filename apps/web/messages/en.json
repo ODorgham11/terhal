@@ -1611,6 +1611,8 @@
         "replyToHint": "Left empty, replies go to the sender.",
         "phone": "Phone in messages",
         "website": "Website",
+        "whatsappSender": "WhatsApp sender ID",
+        "whatsappSenderHint": "The phone number ID from Meta for the brand's own WhatsApp number. Left empty, messages come from Terhal's number.",
         "isDefault": "Default for staff bookings",
         "isDefaultHint": "Pre-selected on New trip; only one brand can be the default. Site bookings always use Terhal.",
         "from": "From",
