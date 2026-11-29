@@ -43,9 +43,14 @@ classes carry both names (`nameEn`, `nameAr`).
 ### The staff dashboard defaults to English (2026-11-27)
 
 The staff dashboard is designed in English, left to right (Figma "Terhal — Staff Dashboard"), so it opens in English
-until someone picks Arabic; the customer site and the admin panel still open in Arabic. Both languages stay complete on
-every host. The dashboard is set in the system's own font (SF Pro on Apple devices, the design's font, which can't be
+until someone picks Arabic; the customer site still opens in Arabic. Both languages stay complete on both hosts. The dashboard is set in the system's own font (SF Pro on Apple devices, the design's font, which can't be
 shipped as a web font), light theme only.
+
+### The admin panel is English only (2026-11-29)
+
+Only the client's own admins use it, so it's always English, left to right, whatever the locale cookie says
+(`fixedLocaleOf` in `i18n/locales.ts`). Its messages (`admin` in `messages/en.json`) have no Arabic, and
+`messages/check.ts` leaves them out of the check that both languages match. Admin emails stay bilingual.
 
 ### The name in Arabic is ترحال (2026-11-21)
 
