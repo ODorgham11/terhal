@@ -2,8 +2,9 @@ import { z } from "zod";
 import { Email, Phone } from "./fields";
 
 // Brands: other companies of the client's that a trip can be sent under, e.g. Alex Limousine. The booker's emails come
-// from the brand's address and carry its name and contacts, and so does the driver's WhatsApp message. Terhal itself is
-// built in: a trip with no brand is Terhal's, and every booking on the site is.
+// from the brand's address and carry its name and contacts. Its WhatsApp messages (the booker's and the driver's) carry
+// them too, and come from the brand's own WhatsApp number when it has one. Terhal itself is built in: a trip with no
+// brand is Terhal's, and every booking on the site is.
 
 const BrandName = (label: string) =>
   z
@@ -29,6 +30,16 @@ const Website = z
   )
   .meta({ example: "alexlimousine.com" });
 
+const WhatsAppSender = z
+  .string({ error: "WhatsApp sender must be text." })
+  .trim()
+  .regex(/^\d{5,20}$/, "Please enter the phone number ID from Meta, digits only.")
+  .meta({
+    description:
+      "The Meta phone number ID (WhatsApp Cloud API) of the brand's own WhatsApp number. Left empty, its messages come from Terhal's number.",
+    example: "109876543210987",
+  });
+
 export const Brand = z
   .object({
     id: z.string(),
@@ -41,6 +52,10 @@ export const Brand = z
     replyTo: z.string().nullable(),
     phone: z.string().nullable(),
     website: z.string().nullable(),
+    whatsappPhoneNumberId: z.string().nullable().meta({
+      description:
+        "The Meta phone number ID the brand's WhatsApp messages come from. Null sends them from Terhal's number.",
+    }),
     isDefault: z.boolean().meta({ description: "Pre-selected when staff book a trip." }),
     archivedAt: z.iso.datetime().nullable(),
   })
@@ -68,6 +83,7 @@ const brandFields = {
   replyTo: optional(Email).optional(),
   phone: optional(Phone).optional(),
   website: optional(Website).optional(),
+  whatsappPhoneNumberId: optional(WhatsAppSender).optional(),
   isDefault: z.boolean({ error: "Default must be true or false." }).optional().meta({
     description: "Make it the default for staff bookings; the previous default stops being one.",
   }),
