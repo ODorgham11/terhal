@@ -713,6 +713,8 @@
           "copy": "Copy link",
           "copied": "Link copied",
           "whatsapp": "Send on WhatsApp",
+          "whatsappChat": "Open chat",
+          "sent": "Sent to {driver} on WhatsApp",
           "regenerate": "New link",
           "regenerated": "New link made. The old one no longer works."
         },
