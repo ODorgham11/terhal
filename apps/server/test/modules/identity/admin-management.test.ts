@@ -25,8 +25,12 @@ type Agent = ReturnType<typeof createAgent>;
 const deactivate = (agent: Agent, id: string, code: string) =>
   agent.request(`/v1/admin/admins/${id}/deactivate`, { method: "POST", json: { code } });
 
-const reactivate = (agent: Agent, id: string) =>
-  agent.request(`/v1/admin/admins/${id}/reactivate`, { method: "POST" });
+const reactivate = (agent: Agent, id: string, code: string) =>
+  agent.request(`/v1/admin/admins/${id}/reactivate`, { method: "POST", json: { code } });
+
+// Each code works once, and a test can only reach one step ahead, so a test that needs a third code starts over.
+const forgetUsedCodes = (id: string) =>
+  prisma.admin.update({ where: { id }, data: { totpLastUsedStep: null } });
 
 const resetTwoFactor = (agent: Agent, id: string, code: string) =>
   agent.request(`/v1/admin/admins/${id}/reset/two-factor`, { method: "POST", json: { code } });
@@ -94,7 +98,8 @@ describe("deactivating an admin", () => {
     // Deactivating them again changes nothing.
     expect((await deactivate(agent, target.id, totpCode(secret, 1))).status).toBe(204);
 
-    expect((await reactivate(agent, target.id)).status).toBe(204);
+    await forgetUsedCodes(admin.id);
+    expect((await reactivate(agent, target.id, totpCode(secret))).status).toBe(204);
     expect(await statusOf(target.id)).toBe("ACTIVE");
     const back = await signIn("target@terhal.co", targetSecret);
     expect((await back.request("/v1/admin/auth/session")).status).toBe(200);
@@ -179,7 +184,49 @@ describe("deactivating an admin", () => {
   it("can't find an unknown admin", async () => {
     const { agent, secret } = await signedInAdmin();
     expect((await deactivate(agent, "unknown", totpCode(secret))).status).toBe(404);
-    expect((await reactivate(agent, "unknown")).status).toBe(404);
+    expect((await reactivate(agent, "unknown", totpCode(secret, 1))).status).toBe(404);
+  });
+
+  it("refuses reactivating without a current code, so a stolen session can't bring an admin back", async () => {
+    const { admin, agent, secret } = await signedInAdmin();
+    const { admin: target } = await createAdmin("target@terhal.co");
+    expect((await deactivate(agent, target.id, totpCode(secret))).status).toBe(204);
+
+    const missing = await agent.request(`/v1/admin/admins/${target.id}/reactivate`, {
+      method: "POST",
+    });
+    expect(missing.status).toBe(400);
+    const wrong = await reactivate(agent, target.id, "000000");
+    expect(await wrong.json()).toMatchObject({ code: "TOTP_CODE_INVALID" });
+    expect(await statusOf(target.id)).toBe("INACTIVE");
+    expect(
+      await prisma.auditLog.findFirst({
+        where: { action: auditActions.STEP_UP_FAILED, adminId: admin.id },
+        select: { after: true },
+      }),
+    ).toEqual({ after: { purpose: "reactivate_admin", reason: "wrong_code" } });
+  });
+
+  it("voids the reset links a deactivated admin holds", async () => {
+    const { agent, secret } = await signedInAdmin();
+    const { admin: target } = await createAdmin("target@terhal.co");
+    await prisma.admin.update({
+      where: { id: target.id },
+      data: {
+        passwordResetHash: "password-reset",
+        passwordResetExpiresAt: new Date(Date.now() + 60_000),
+        twoFactorResetHash: "two-factor-reset",
+        twoFactorResetExpiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    expect((await deactivate(agent, target.id, totpCode(secret))).status).toBe(204);
+    expect(
+      await prisma.admin.findUniqueOrThrow({
+        where: { id: target.id },
+        select: { passwordResetHash: true, twoFactorResetHash: true },
+      }),
+    ).toEqual({ passwordResetHash: null, twoFactorResetHash: null });
   });
 });
 

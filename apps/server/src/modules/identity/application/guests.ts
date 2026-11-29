@@ -8,7 +8,7 @@ import { MAX_VERIFICATION_ATTEMPTS } from "../domain/verification-codes";
 import { checkCode, deliverVerificationCode, newVerificationCode } from "./verification-codes";
 
 // Guests book without an account. Their session is an opaque token in a cookie, only its hash stored, and it only
-// counts once they've confirmed the code emailed to them (requireGuest checks that on every request).
+// counts once they've confirmed the code sent to their phone on WhatsApp (requireGuest checks that on every request).
 
 const toGuestResponse = (session: GuestSession): GuestResponse => ({
   firstName: session.firstName,
@@ -35,7 +35,21 @@ const findSession = async (token: string | undefined) => {
   return session;
 };
 
-// Starts a guest session and emails it a code. A session already in the browser is ended, so one browser holds one guest.
+// The phone behind a live, unverified guest cookie, for counting code guesses and resends per phone: an attacker could
+// otherwise open many sessions for the same phone and guess the code across all of them.
+export const pendingGuestPhone = async (token: string | undefined) => {
+  if (!token) return undefined;
+  const session = await prisma.guestSession.findUnique({
+    where: { tokenHash: hashToken(token) },
+    select: { phone: true, verifiedAt: true, revokedAt: true, expiresAt: true },
+  });
+  if (!session || session.verifiedAt || session.revokedAt || session.expiresAt <= new Date()) {
+    return undefined;
+  }
+  return session.phone;
+};
+
+// Starts a guest session and sends its phone a code on WhatsApp. A session already in the browser is ended, so one browser holds one guest.
 export const startGuest = async (input: GuestStart, previousToken: string | undefined) => {
   if (previousToken) await signOutGuest(previousToken);
 
@@ -52,7 +66,7 @@ export const startGuest = async (input: GuestStart, previousToken: string | unde
     },
   });
 
-  await deliverVerificationCode(input.email, code, input.locale);
+  await deliverVerificationCode({ via: "WHATSAPP", to: input.phone }, code, input.locale);
   return { token, guest: toGuestResponse(session), expiresAt: session.expiresAt };
 };
 
@@ -90,7 +104,7 @@ export const verifyGuest = async (token: string | undefined, code: string) => {
   );
 };
 
-// Emails a new code, replacing the old one. Nothing to do once the guest is verified.
+// Sends a new code on WhatsApp, replacing the old one. Nothing to do once the guest is verified.
 export const resendGuestCode = async (token: string | undefined) => {
   const session = await findSession(token);
   if (session.verifiedAt) return;
@@ -100,7 +114,8 @@ export const resendGuestCode = async (token: string | undefined) => {
     where: { id: session.id, verifiedAt: null },
     data: columns,
   });
-  if (count > 0) await deliverVerificationCode(session.email, code, session.locale);
+  if (count > 0)
+    await deliverVerificationCode({ via: "WHATSAPP", to: session.phone }, code, session.locale);
 };
 
 // The verified guest. requireGuest has already checked the session.

@@ -16,8 +16,10 @@ model Customer {
 
   firstName String
   lastName  String
-  phone     String         @unique
-  email     String         @unique
+  // Not unique on their own: only a verified email or phone belongs to one customer (Customer_verified_email and
+  // Customer_verified_phone), so a typo or someone else's number never blocks its owner from signing up.
+  phone     String
+  email     String
   status    CustomerStatus @default(UNVERIFIED)
   locale    Locale         @default(ar)
 
@@ -38,8 +40,14 @@ model Customer {
   pendingEmail String?
   pendingPhone String?
 
+  // How and when the account was first confirmed (signing up with the email or the WhatsApp code).
   verifiedVia VerificationMethod?
   verifiedAt  DateTime?
+
+  // Each contact is verified on its own: the one chosen at sign up, the other later from the account settings. Only a
+  // verified one can be signed in with, and only a verified email gets password reset links.
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
 
   // Hash of the single-use token in the latest password reset link. Requesting a new link replaces it, so only the newest one works.
   passwordResetHash      String?   @unique
@@ -52,6 +60,9 @@ model Customer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([phone])
 }
 
 model CustomerSession {
@@ -72,8 +83,8 @@ model CustomerSession {
   @@index([customerId])
 }
 
-// Booking without an account. Guests confirm their contact details with a code emailed to them for now; it moves to
-// WhatsApp once that's integrated.
+// Booking without an account. Guests confirm their phone number with a code sent to it on WhatsApp; every guest trip
+// booked with the same verified phone is theirs.
 model GuestSession {
   id String @id @default(cuid())
 

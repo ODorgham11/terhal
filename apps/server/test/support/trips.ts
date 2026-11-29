@@ -86,6 +86,7 @@ export const signedInCustomer = async (email?: string) => {
       passwordHash: await hash(PASSWORD),
       status: "ACTIVE",
       verifiedAt: new Date(),
+      emailVerifiedAt: new Date(),
     },
   });
   const agent = createAgent(SITE_ORIGIN);
@@ -97,15 +98,15 @@ export const signedInCustomer = async (email?: string) => {
   return { customer, agent };
 };
 
-// A guest session, verified unless told otherwise, held by a new agent.
-export const verifiedGuest = async (email = "guest@example.com", verified = true) => {
+// A guest session, verified unless told otherwise, held by a new agent. Guests are the same booker by their phone.
+export const verifiedGuest = async (phone = "+201112345678", verified = true) => {
   const token = generateToken();
   const session = await prisma.guestSession.create({
     data: {
       firstName: "Karim",
       lastName: "Fathy",
-      phone: "+201112345678",
-      email,
+      phone,
+      email: "guest@example.com",
       tokenHash: hashToken(token),
       verifiedAt: verified ? new Date() : null,
       expiresAt: new Date(Date.now() + 30 * 24 * HOUR),

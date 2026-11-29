@@ -30,6 +30,8 @@ const gates: Record<Gated, { signIn: string; open: string[] }> = {
 
 const isGated = (section: Section): section is Gated => section in gates;
 
+const staticFile = /\.(?:ico|png|jpe?g|gif|webp|avif|svg|txt|xml|webmanifest|woff2?)$/i;
+
 // One app, three hostnames, each its own origin so a bug on one can't act on another:
 // admin.terhal.co is served from app/admin, dashboard.terhal.co from app/staff, and terhal.co (the customer site) from
 // app/site. Staging (*.staging.terhal.co) and local development (*.local.terhal.co) follow the same prefixes. Rewriting
@@ -45,8 +47,9 @@ export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = `/${section}${pathname === "/" ? "" : pathname}`;
 
-  // Files (a dot in the name) and the pages open to anyone pass.
-  if (!isGated(section) || gates[section].open.includes(pathname) || pathname.includes(".")) {
+  // Static files and the pages open to anyone pass. Files by a known extension, not any dot: a page path with a dot in it
+  // (dashboard.terhal.co/trips/a.b) must still go through sign in.
+  if (!isGated(section) || gates[section].open.includes(pathname) || staticFile.test(pathname)) {
     return NextResponse.rewrite(url);
   }
 

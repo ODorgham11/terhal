@@ -18,7 +18,7 @@ export const reportUrl = (siteUrl: string, token: string) => `${siteUrl}/report#
 
 // --- WhatsApp click-to-chat (D2 a) ---
 
-const pickupWhen = (pickupDate: Date, locale: Locale) =>
+export const pickupWhen = (pickupDate: Date, locale: Locale) =>
   new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
     timeZone: "Africa/Cairo",
     dateStyle: "medium",

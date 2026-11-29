@@ -69,6 +69,9 @@ const schema = z
     TOTP_ENCRYPTION_KEY: secret,
     // Signs the drivers' report links. Changing it breaks every live link; staff then make new ones.
     REPORT_LINK_SECRET: secret,
+    // Keys the hashes of the 6-digit codes customers and guests confirm their contact details with, so a copy of the
+    // database can't be used to work out a live code. Changing it only voids the codes sent in the last 10 minutes.
+    VERIFICATION_CODE_SECRET: secret,
     // Where uploaded files (vehicle images, monthly reports) are kept. `local` writes them to disk and is only allowed in
     // local development; everywhere else they go to an S3-compatible bucket (Cloudflare R2).
     STORAGE_DRIVER: blankIsUnset(z.enum(["local", "s3"]).default("local")),
@@ -90,6 +93,18 @@ const schema = z
     S3_BUCKET: optional(z.string()),
     S3_ACCESS_KEY_ID: optional(z.string()),
     S3_SECRET_ACCESS_KEY: optional(z.string()),
+    // The WhatsApp Cloud API, which sends verification codes to phones (Meta's dashboard, WhatsApp > API Setup). The
+    // token is a System User's permanent one with whatsapp_business_messaging; the template an approved Authentication
+    // template in English and Arabic. Unset in local development, codes are logged instead.
+    WHATSAPP_PHONE_NUMBER_ID: optional(z.string()),
+    WHATSAPP_ACCESS_TOKEN: optional(z.string()),
+    WHATSAPP_TEMPLATE: blankIsUnset(z.string().default("terhal_verification_code")),
+    WHATSAPP_API_VERSION: blankIsUnset(
+      z
+        .string()
+        .regex(/^v\d+\.\d+$/)
+        .default("v23.0"),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.RESEND_KEY && !env.RESEND_EMAIL) {
@@ -99,6 +114,20 @@ const schema = z
       ctx.addIssue({
         code: "custom",
         path: ["RESEND_KEY"],
+        message: "Required outside local development",
+      });
+    }
+    if (Boolean(env.WHATSAPP_PHONE_NUMBER_ID) !== Boolean(env.WHATSAPP_ACCESS_TOKEN)) {
+      ctx.addIssue({
+        code: "custom",
+        path: [env.WHATSAPP_PHONE_NUMBER_ID ? "WHATSAPP_ACCESS_TOKEN" : "WHATSAPP_PHONE_NUMBER_ID"],
+        message: "WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN go together",
+      });
+    }
+    if (!env.WHATSAPP_PHONE_NUMBER_ID && env.APP_ENV !== "development") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["WHATSAPP_PHONE_NUMBER_ID"],
         message: "Required outside local development",
       });
     }

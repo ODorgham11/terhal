@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { Quote, QuoteRequest } from "@terhal/contracts";
+import { Quote, QuoteRequest, SiteQuoteRequest } from "@terhal/contracts";
 import { requirePermission, requireStaff } from "../../../platform/http/authenticate";
 import { body, createRouter, json, problemResponse } from "../../../platform/http/router";
 import { ipKey, rateLimit } from "../../../platform/rate-limit/rate-limit";
@@ -27,7 +27,7 @@ const siteQuote = createRoute({
   summary: "Price a trip",
   description,
   middleware: [rateLimit({ limit: 60, windowMs: MINUTE, key: ipKey("site:quotes") })] as const,
-  request: body(QuoteRequest),
+  request: body(SiteQuoteRequest),
   responses: { 200: { description: "The options", ...json(Quote) }, ...failures },
 });
 

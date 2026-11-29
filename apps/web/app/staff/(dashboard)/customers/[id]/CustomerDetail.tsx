@@ -143,8 +143,11 @@ function Loaded({ customer, canBook }: { customer: CustomerDetail; canBook: bool
                 <Phone phone={customer.phone} />
               </InfoRow>
               <InfoRow label={t("language")}>{t(`languages.${customer.locale}`)}</InfoRow>
-              <InfoRow label={t("verified")}>
-                {customer.verifiedAt ? common("yes") : common("no")}
+              <InfoRow label={t("emailVerified")}>
+                {customer.emailVerified ? common("yes") : common("no")}
+              </InfoRow>
+              <InfoRow label={t("phoneVerified")}>
+                {customer.phoneVerified ? common("yes") : common("no")}
               </InfoRow>
             </InfoList>
           </SectionCard>

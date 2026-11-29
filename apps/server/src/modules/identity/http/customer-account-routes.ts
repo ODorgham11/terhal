@@ -94,18 +94,18 @@ const changeEmail = createRoute({
   method: "post",
   path: "/site/account/email",
   tags,
-  summary: "Start changing your email",
+  summary: "Start changing or verifying your email",
   description:
-    "Takes your password and emails a 6-digit code to the new address. The email changes only once the code is confirmed with /v1/site/account/email/confirm. Asking again, or for a phone change, replaces this request.",
+    "Takes your password and emails a 6-digit code to the address. The email changes (verified) only once the code is confirmed with /v1/site/account/email/confirm. Sending your current, unverified email verifies it the same way. Asking again, or for a phone change, replaces this request.",
   middleware: signedIn("customer:account:email", 5, 15 * MINUTE),
   security,
   request: body(ChangeCustomerEmail),
   responses: {
     202: { description: "A code is on its way", ...json(ContactChangeSent) },
-    400: problemResponse("BAD_REQUEST (that's already your email) or VALIDATION_FAILED"),
+    400: problemResponse("BAD_REQUEST (that's already your verified email) or VALIDATION_FAILED"),
     ...signedInErrors,
     401: wrongPassword,
-    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account uses this email."),
+    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account verified this email."),
   },
 });
 
@@ -113,7 +113,7 @@ const confirmEmail = createRoute({
   method: "post",
   path: "/site/account/email/confirm",
   tags,
-  summary: "Confirm your new email",
+  summary: "Confirm your new or unverified email",
   description: "A code lasts 10 minutes and takes 5 tries at most.",
   middleware: signedIn("customer:account:email:confirm", 10, 15 * MINUTE),
   security,
@@ -122,7 +122,7 @@ const confirmEmail = createRoute({
     200: { description: "Email changed", ...json(Customer) },
     400: codeErrors,
     ...signedInErrors,
-    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account took this email meanwhile."),
+    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account verified this email meanwhile."),
   },
 });
 
@@ -130,18 +130,20 @@ const changePhone = createRoute({
   method: "post",
   path: "/site/account/phone",
   tags,
-  summary: "Start changing your phone number",
+  summary: "Start changing or verifying your phone number",
   description:
-    "Takes your password and emails a 6-digit code to your current email. The phone changes only once the code is confirmed with /v1/site/account/phone/confirm. Asking again, or for an email change, replaces this request.",
+    "Takes your password and sends a 6-digit code to the number on WhatsApp. The phone changes (verified) only once the code is confirmed with /v1/site/account/phone/confirm. Sending your current, unverified number verifies it the same way. Asking again, or for an email change, replaces this request.",
   middleware: signedIn("customer:account:phone", 5, 15 * MINUTE),
   security,
   request: body(ChangeCustomerPhone),
   responses: {
     202: { description: "A code is on its way", ...json(ContactChangeSent) },
-    400: problemResponse("BAD_REQUEST (that's already your phone number) or VALIDATION_FAILED"),
+    400: problemResponse(
+      "BAD_REQUEST (that's already your verified phone number) or VALIDATION_FAILED",
+    ),
     ...signedInErrors,
     401: wrongPassword,
-    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account uses this phone number."),
+    409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account verified this phone number."),
   },
 });
 
@@ -149,7 +151,7 @@ const confirmPhone = createRoute({
   method: "post",
   path: "/site/account/phone/confirm",
   tags,
-  summary: "Confirm your new phone number",
+  summary: "Confirm your new or unverified phone number",
   description: "A code lasts 10 minutes and takes 5 tries at most.",
   middleware: signedIn("customer:account:phone:confirm", 10, 15 * MINUTE),
   security,
@@ -159,7 +161,7 @@ const confirmPhone = createRoute({
     400: codeErrors,
     ...signedInErrors,
     409: problemResponse(
-      "ACCOUNT_ALREADY_EXISTS: another account took this phone number meanwhile.",
+      "ACCOUNT_ALREADY_EXISTS: another account verified this phone number meanwhile.",
     ),
   },
 });

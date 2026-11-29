@@ -23,6 +23,7 @@ const select = {
   replyTo: true,
   phone: true,
   website: true,
+  whatsappPhoneNumberId: true,
   isDefault: true,
   archivedAt: true,
 } satisfies Prisma.BrandSelect;
@@ -42,6 +43,7 @@ const snapshot = (row: Row) => ({
   replyTo: row.replyTo,
   phone: row.phone,
   website: row.website,
+  whatsappPhoneNumberId: row.whatsappPhoneNumberId,
   isDefault: row.isDefault,
 });
 
@@ -104,6 +106,7 @@ export const createBrand = async (input: CreateBrand, actor: AuditActor) =>
           replyTo: input.replyTo ?? null,
           phone: input.phone ?? null,
           website: input.website ?? null,
+          whatsappPhoneNumberId: input.whatsappPhoneNumberId ?? null,
           isDefault: input.isDefault ?? false,
         },
         select,

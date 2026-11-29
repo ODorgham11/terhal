@@ -18,7 +18,7 @@ import {
   putReport,
   regenerateReportLink,
 } from "../application/report";
-import { readReportLink } from "../application/report-link";
+import { readReportLink, sendReportLink } from "../application/report-link";
 import {
   IdParam,
   MINUTE,
@@ -172,6 +172,26 @@ const linkRegenerate = createRoute({
   },
 });
 
+const linkSend = createRoute({
+  method: "post",
+  path: "/staff/trips/{id}/report-link/whatsapp",
+  tags,
+  summary: "Send the report link on WhatsApp",
+  description:
+    "Sends the current link to the driver's phone as the approved WhatsApp template, in `locale`, from the trip's brand's number (Terhal's when the brand has none). Sending again sends the same link again. Needs `trips`.",
+  middleware: staffWrite,
+  security: staffSecurity,
+  request: { params: IdParam, query: ReportLinkQuery },
+  responses: {
+    204: { description: "Sent" },
+    400: invalid,
+    ...staffProblems,
+    404: notFound,
+    409: problemResponse("REPORT_LINK_UNAVAILABLE: the trip has no driver."),
+    503: problemResponse("SERVICE_UNAVAILABLE: WhatsApp didn't take the message."),
+  },
+});
+
 const reportGet = createRoute({
   method: "get",
   path: "/staff/trips/{id}/report",
@@ -213,6 +233,10 @@ export const staffReportRoutes = createRouter()
   .openapi(linkGet, async (c) =>
     c.json(await readReportLink(c.req.valid("param").id, c.req.valid("query").locale), 200),
   )
+  .openapi(linkSend, async (c) => {
+    await sendReportLink(c.req.valid("param").id, c.req.valid("query").locale);
+    return c.body(null, 204);
+  })
   .openapi(linkRegenerate, async (c) =>
     c.json(
       await regenerateReportLink(c.req.valid("param").id, staffId(c), c.req.valid("query").locale),
