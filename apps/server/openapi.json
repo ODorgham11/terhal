@@ -4024,6 +4024,13 @@
               "null"
             ]
           },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Meta phone number ID the brand's WhatsApp messages come from. Null sends them from Terhal's number."
+          },
           "isDefault": {
             "type": "boolean",
             "description": "Pre-selected when staff book a trip."
@@ -4044,6 +4051,7 @@
           "replyTo",
           "phone",
           "website",
+          "whatsappPhoneNumberId",
           "isDefault",
           "archivedAt"
         ]
@@ -4090,6 +4098,15 @@
             "maxLength": 100,
             "pattern": "^(https?:\\/\\/)?[a-z0-9-]+(\\.[a-z0-9-]+)+(\\/\\S*)?$/i",
             "example": "alexlimousine.com"
+          },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{5,20}$",
+            "description": "The Meta phone number ID (WhatsApp Cloud API) of the brand's own WhatsApp number. Left empty, its messages come from Terhal's number.",
+            "example": "109876543210987"
           },
           "isDefault": {
             "type": "boolean",
@@ -4144,6 +4161,15 @@
             "maxLength": 100,
             "pattern": "^(https?:\\/\\/)?[a-z0-9-]+(\\.[a-z0-9-]+)+(\\/\\S*)?$/i",
             "example": "alexlimousine.com"
+          },
+          "whatsappPhoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{5,20}$",
+            "description": "The Meta phone number ID (WhatsApp Cloud API) of the brand's own WhatsApp number. Left empty, its messages come from Terhal's number.",
+            "example": "109876543210987"
           },
           "isDefault": {
             "type": "boolean",
@@ -22979,6 +23005,121 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/trips/{id}/report-link/whatsapp": {
+      "post": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Send the report link on WhatsApp",
+        "description": "Sends the current link to the driver's phone as the approved WhatsApp template, in `locale`, from the trip's brand's number (Terhal's when the brand has none). Sending again sends the same link again. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "en"
+              ],
+              "default": "ar",
+              "description": "The language of the prefilled WhatsApp message. Arabic by default."
+            },
+            "required": false,
+            "description": "The language of the prefilled WhatsApp message. Arabic by default.",
+            "name": "locale",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sent"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip (or not one of yours).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REPORT_LINK_UNAVAILABLE: the trip has no driver.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: WhatsApp didn't take the message.",
             "content": {
               "application/problem+json": {
                 "schema": {
