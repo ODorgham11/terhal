@@ -2,7 +2,7 @@
 // and reports where each one stands. Run with
 //   pnpm --filter @terhal/server whatsapp:templates            create the missing ones, then list them all
 //   pnpm --filter @terhal/server whatsapp:templates --status   only list them
-//   pnpm --filter @terhal/server whatsapp:templates --update   also resubmit any whose wording changed here
+//   pnpm --filter @terhal/server whatsapp:templates --update   also resubmit any changed here or rejected
 // It reads WHATSAPP_BUSINESS_ACCOUNT_ID and WHATSAPP_ACCESS_TOKEN (and WHATSAPP_API_VERSION) from apps/server/.env or
 // the environment: the account's id is on the Meta App Dashboard's WhatsApp API Setup page, the test account's too.
 // Idempotent: a template is matched by name and language, and only created when missing. Meta limits edits to an
@@ -132,13 +132,17 @@ const main = async () => {
               body: submission(template, language),
             });
             console.log(`submitted  ${template.name} (${code})`);
-          } else if (template.category === "UTILITY" && bodyOf(row) !== template.body[language]) {
+          } else if (
+            template.category === "UTILITY" &&
+            (bodyOf(row) !== template.body[language] || row.status === "REJECTED")
+          ) {
             if (update) {
               await graph(row.id, {
                 method: "POST",
-                body: { components: components(template, language) },
+                // Named parameters have to be declared again, or Meta reads them as malformed.
+                body: { parameter_format: "NAMED", components: components(template, language) },
               });
-              console.log(`resubmitted ${template.name} (${code}): its wording changed`);
+              console.log(`resubmitted ${template.name} (${code})`);
             } else {
               console.log(
                 `differs    ${template.name} (${code}): run with --update to resubmit it`,
