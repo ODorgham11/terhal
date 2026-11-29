@@ -60,7 +60,12 @@ export const signUp = async ({
     .$transaction(async (tx) => {
       // An abandoned sign up never became anyone's account; one that staff already booked for stays.
       await tx.customer.deleteMany({
-        where: { ...contact, status: "UNVERIFIED", verificationMethod: verifyBy, trips: { none: {} } },
+        where: {
+          ...contact,
+          status: "UNVERIFIED",
+          verificationMethod: verifyBy,
+          trips: { none: {} },
+        },
       });
       return tx.customer.create({
         data: {

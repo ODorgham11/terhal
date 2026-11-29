@@ -138,7 +138,9 @@ const changePhone = createRoute({
   request: body(ChangeCustomerPhone),
   responses: {
     202: { description: "A code is on its way", ...json(ContactChangeSent) },
-    400: problemResponse("BAD_REQUEST (that's already your verified phone number) or VALIDATION_FAILED"),
+    400: problemResponse(
+      "BAD_REQUEST (that's already your verified phone number) or VALIDATION_FAILED",
+    ),
     ...signedInErrors,
     401: wrongPassword,
     409: problemResponse("ACCOUNT_ALREADY_EXISTS: another account verified this phone number."),

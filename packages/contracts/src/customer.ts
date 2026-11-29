@@ -37,7 +37,9 @@ export const Customer = z
     email: z.string(),
     status: CustomerStatus,
     locale: Locale,
-    emailVerified: z.boolean().meta({ description: "Only a verified email gets password reset links." }),
+    emailVerified: z
+      .boolean()
+      .meta({ description: "Only a verified email gets password reset links." }),
     phoneVerified: z.boolean(),
   })
   .meta({ id: "Customer" });

@@ -48,8 +48,7 @@ const sessionCookies = {
 };
 const rateLimited = problemResponse("RATE_LIMITED: see the Retry-After header.");
 const emailKey = (scope: string) => normalizedBodyKey(scope, "email", Email);
-const identifierKey = (scope: string) =>
-  normalizedBodyKey(scope, "identifier", CustomerIdentifier);
+const identifierKey = (scope: string) => normalizedBodyKey(scope, "identifier", CustomerIdentifier);
 
 const signUpRoute = createRoute({
   method: "post",

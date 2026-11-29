@@ -114,7 +114,8 @@ export const resendGuestCode = async (token: string | undefined) => {
     where: { id: session.id, verifiedAt: null },
     data: columns,
   });
-  if (count > 0) await deliverVerificationCode({ via: "WHATSAPP", to: session.phone }, code, session.locale);
+  if (count > 0)
+    await deliverVerificationCode({ via: "WHATSAPP", to: session.phone }, code, session.locale);
 };
 
 // The verified guest. requireGuest has already checked the session.
