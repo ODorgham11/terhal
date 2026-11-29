@@ -46,6 +46,8 @@ export interface NoticeBrand {
   replyTo: string | null;
   phone: string | null;
   website: string | null;
+  // The Meta phone number its WhatsApp messages come from; absent (snapshots from before) or null is Terhal's.
+  whatsappPhoneNumberId?: string | null;
 }
 
 export interface Rendered {
@@ -57,7 +59,7 @@ export interface Rendered {
 const TERHAL: Record<Locale, string> = { ar: "ترحال", en: "Terhal" };
 
 // The name the booker knows the company by: the trip's brand, or Terhal.
-const brandName = (data: NoticeData, locale: Locale) =>
+export const brandName = (data: NoticeData, locale: Locale) =>
   data.brand ? (locale === "ar" ? data.brand.nameAr : data.brand.nameEn) : TERHAL[locale];
 
 // Cairo time, where the company works (X4 a).
@@ -72,7 +74,7 @@ export const formatPickup = (iso: string, locale: Locale) =>
     minute: "2-digit",
   }).format(new Date(iso));
 
-const formatPrice = (price: string, locale: Locale) => {
+export const formatPrice = (price: string, locale: Locale) => {
   const amount = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
@@ -97,7 +99,7 @@ const reasons: Record<string, Names> = {
   PRICE_DECLINED: { en: "the price was declined", ar: "تم رفض السعر" },
 };
 
-const reasonText = (reason: string | null | undefined, locale: Locale) =>
+export const reasonText = (reason: string | null | undefined, locale: Locale) =>
   reason ? (reasons[reason]?.[locale] ?? reason) : null;
 
 const assignmentLines = (details: AssignmentDetails | null | undefined, locale: Locale) => {
