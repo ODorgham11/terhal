@@ -335,7 +335,8 @@ readiness plan (Section 9) is meant to land.
   `prisma migrate deploy` doesn't re-run an applied migration. Decided to do
   it later, before the release that brings the new schema.
 - Hostinger renewal on 2026-12-15: decide before then.
-- The repo is public; confirm that is intended for client work.
+- The repo stays public (decided 2026-12-02): no secret, password or key
+  goes in it.
 - No uptime monitoring or alerting on the VPS yet (planned in Section 9).
 - The old Vercel projects and the old Neon project can be deleted.
 - Integrations planned and not built:
@@ -349,10 +350,13 @@ readiness plan (Section 9) is meant to land.
 ## 9. Making it production ready (planned 2026-12-02)
 
 The plan for a **gated staging** and a **public production** before the client
-goes live. Nothing here is built yet. Items marked **Open** wait on a decision;
-the recommended answer is written in, so the rest of the plan reads as if it
-were taken. Do it as part of the move to the client's server (Section 7): the
-Hostinger box expires on 2026-12-15.
+goes live. Nothing here is built yet. The decisions were taken on 2026-12-02
+(9.9); the one still open is marked **Open**. Do it as part of the move to the
+client's server (Section 7): the Hostinger box expires on 2026-12-15.
+
+**Production first.** Nothing is deployed to staging for now; staging goes up
+at the end of the week of 2026-12-02, once its server is paid for, and its host
+names are decided then (9.2).
 
 ### 9.1 Today and the target
 
@@ -377,8 +381,9 @@ Cloudflare's free certificate covers `terhal.co` and one level below it
 (`*.terhal.co`). `dashboard.staging.terhal.co` and `admin.staging.terhal.co`
 are two levels deep, so proxied through Cloudflare they'd have no certificate.
 
-**Open:** rename the staging hosts (free) or keep them with Cloudflare's
-Advanced Certificate Manager (about $10 a month). Recommended: rename.
+**Open, decided when staging goes up:** rename the staging hosts (free,
+recommended) or keep them with Cloudflare's Advanced Certificate Manager (about
+$10 a month). The table shows the rename.
 
 | Environment | Customer site | Staff dashboard | Admin panel |
 |---|---|---|---|
@@ -394,8 +399,8 @@ local development hosts if they follow suit, and this file.
 
 - One Access application (Zero Trust, free up to 50 people) over the three
   staging hosts. Policy: allow listed emails, sign in with a one-time PIN
-  sent to that email. **Open:** the team only, or the client's staff too for
-  acceptance testing.
+  sent to that email. **Decided:** the team only; the client's staff aren't
+  on the list.
 - The browser's `/api` calls go to the same host, so Access's cookie covers
   them. The web app's own calls to the server stay on the private network.
 - The deploy's outside check of `/api/health/ready` is blocked by Access: give
@@ -465,7 +470,8 @@ production. This is only safe once no port is open on the box.
 - No cookies or storage (`persistence: "memory"`), no person profiles,
   autocapture, recordings, surveys or scripts fetched at runtime, so there is
   nothing to consent to. Events go straight to `eu.i.posthog.com`.
-- Customer site only. **Open:** the staff dashboard too.
+- **Decided:** the customer site only; the staff dashboard and the admin
+  panel send nothing.
 - Named events: quote shown, booking sent, sign-up finished, contact
   verified.
 - The privacy page names Sentry and PostHog and what each receives.
@@ -485,17 +491,17 @@ awake.
 | PostHog project key | The repository variable `POSTHOG_KEY`, baked into production's web image only | No: it ships in the page |
 | Discord webhook | `ALERT_WEBHOOK_URL` in the box's deploy config | **Yes**: anyone with it can post to the channel |
 
-**Open:** whose Sentry and PostHog accounts these are, ours or the client's
-(created under the client, they own them at handoff).
+**Decided:** Sentry and PostHog live under our accounts, not the client's.
+At handoff they're transferred or recreated under the client.
 
 ### 9.6 Deploys: the box pulls
 
-With no open port, CI can't SSH in. **Open:** pull deploys with signed
-production releases (recommended), or keep pushing from CI over Tailscale
-(Tailscale's GitHub Action with an ephemeral key: less to build, but GitHub
-still holds a way onto the box).
+With no open port, CI can't SSH in. **Decided:** pull deploys, with signed
+production releases. Pushing from CI over Tailscale (Tailscale's GitHub Action
+with an ephemeral key) was the alternative: less to build, but GitHub would
+still hold a way onto the box.
 
-The recommended shape:
+The shape:
 
 - **CI** builds on `staging` and `main`, scans both images with Trivy (a
   fixable critical vulnerability stops it) and pushes them tagged by commit.
@@ -521,8 +527,8 @@ downtime per deploy.
 
 ### 9.7 The box
 
-**Open:** one box per environment (recommended, at least production on its
-own) or both on one, as today.
+**Decided:** one box per environment. Production gets its own, so a staging
+bug or compromise can't reach it; staging's comes with the staging deploy.
 
 - Rebuilt from `deploy/`, never repaired by hand: cloud-init for first boot
   and a configure script that writes the env files and generates the secrets
@@ -569,7 +575,8 @@ database to before the intrusion if data changed; write down what happened.
 
 Before the client goes live:
 
-1. Choose the client's server(s) before 2026-12-15.
+1. Choose production's server before 2026-12-15 (staging's follows at the end
+   of that week).
 2. Move DNS to Cloudflare; rename the staging hosts (9.2).
 3. Build the box from `deploy/` with the tunnel, Tailscale and both firewalls;
    switch to `cf-connecting-ip` and run the spoof check.
@@ -589,3 +596,15 @@ Soon after:
 12. Logs shipped off the box.
 13. An incident runbook and one restore drill.
 14. Rewrite Sections 0 to 7 of this file for the new setup.
+
+### 9.9 Decisions (2026-12-02)
+
+| Question | Decided |
+|---|---|
+| Servers | One per environment; production first |
+| Staging host names | **Open**: decided when staging goes up at the end of the week |
+| Who gets into staging | The team only |
+| Deploys | The box pulls; production releases signed off GitHub |
+| PostHog | The customer site only |
+| Sentry and PostHog accounts | Ours, transferred or recreated at handoff |
+| The repo | Stays public |
