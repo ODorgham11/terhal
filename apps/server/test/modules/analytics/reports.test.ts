@@ -234,7 +234,21 @@ describe("the monthly report job", () => {
       pattern: monthlyReportSchedule.pattern,
       tz: "Africa/Cairo",
     });
-    expect(new Date(Number(schedulers[0]?.next)).toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    // BullMQ works out the next run from the real clock, not from `now`, so check its shape rather than a fixed date.
+    const next = new Date(Number(schedulers[0]?.next));
+    expect(next.getTime()).toBeGreaterThan(Date.now());
+    const cairo = Object.fromEntries(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Cairo",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+        .formatToParts(next)
+        .map((part) => [part.type, part.value]),
+    );
+    expect(cairo).toMatchObject({ day: "1", hour: "02", minute: "00" });
 
     // The catch-up job for October, added once.
     const catchUp = await queues.analytics.getJob(`${MONTHLY_REPORT_JOB}-2026-10`);
