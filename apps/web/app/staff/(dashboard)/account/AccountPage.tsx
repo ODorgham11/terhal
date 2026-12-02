@@ -40,9 +40,9 @@ import { useZodForm } from "@/lib/forms/useZodForm";
 import { useSignOut } from "@/lib/session/useSignOut";
 import { sessionKey } from "@/lib/session/sessions";
 
-// The signed-in staff member's own account, laid out like Hagz's account page: Profile, Security and Devices under
-// the title, each a narrow column of sections. Profile opens with who's signed in over its sections. The email is the
-// sign-in and stays as invited; access is changed by a colleague with team access.
+// The signed-in staff member's own account: Profile, Security and Devices under the title, each a narrow column of
+// sections. Profile opens with who's signed in over its sections. The email is the sign-in and stays as invited; access
+// is changed by a colleague with team access.
 
 export function AccountPage() {
   return <RequireStaff>{(staff) => <Account staff={staff} />}</RequireStaff>;
