@@ -286,7 +286,8 @@ What was done, in order. Repeat it for a new environment or a new server.
 Repeat the VPS setup on the new box (bootstrap, edge Caddy, both `app.env`
 files, a new deploy key and updated GitHub secrets), deploy and test it,
 then change the DNS A records to the new IP. Delete the old server a day
-later. The database does not move.
+later. The database does not move. The move is also when the production
+readiness plan (Section 9) is meant to land.
 
 ---
 
@@ -335,10 +336,256 @@ later. The database does not move.
   it later, before the release that brings the new schema.
 - Hostinger renewal on 2026-12-15: decide before then.
 - The repo is public; confirm that is intended for client work.
-- No uptime monitoring or alerting on the VPS yet.
+- No uptime monitoring or alerting on the VPS yet (planned in Section 9).
 - The old Vercel projects and the old Neon project can be deleted.
 - Integrations planned and not built:
-  Turnstile, Google Places, Cashier, Sentry (WhatsApp delivery and read
+  Turnstile and Sentry (both planned in Section 9), Google Places, Cashier (WhatsApp delivery and read
   receipts, through webhooks, aren't handled yet). Delayed
   jobs now run on the BullMQ worker with the queue Redis (the earlier
   Upstash QStash plan is dropped). Rate limits are in Redis, not Postgres.
+
+---
+
+## 9. Making it production ready (planned 2026-12-02)
+
+The plan for a **gated staging** and a **public production** before the client
+goes live. Nothing here is built yet. Items marked **Open** wait on a decision;
+the recommended answer is written in, so the rest of the plan reads as if it
+were taken. Do it as part of the move to the client's server (Section 7): the
+Hostinger box expires on 2026-12-15.
+
+### 9.1 Today and the target
+
+| Piece | Today | Target |
+|---|---|---|
+| TLS and the edge | Caddy on ports 80 and 443, Let's Encrypt; DNS at Namecheap | Cloudflare DNS and proxy, a Cloudflare Tunnel, no inbound port; Caddy stays inside the box for the `/api` split |
+| Staging access | Public, `noindex`; API docs open | Cloudflare Access, the team's emails only |
+| Abuse protection | Redis rate limits in the server | Plus a Cloudflare rate-limit rule, Bot Fight Mode and Turnstile on the forms that send codes |
+| Client address | `X-Real-IP`, set by Caddy | `CF-Connecting-IP`, trusted only because nothing reaches the box around Cloudflare |
+| Errors | Logs on the box only | Sentry (EU), projects `terhal-api` and `terhal-web`, scrubbed, tagged `staging` or `production` |
+| Analytics | None | PostHog (EU), cookieless, customer site only; Cloudflare Web Analytics |
+| Uptime and alerts | None | UptimeRobot from outside; a watchdog on the box posting to Discord |
+| Deploys | CI pushes over SSH with a deploy key | The box pulls; production releases are signed off GitHub; images scanned with Trivy |
+| Containers | Default privileges, images by tag | Read-only, no capabilities, memory and CPU limits, base images by digest |
+| SSH and firewall | Root over public SSH, `ufw` only | SSH over Tailscale only, root login off, provider firewall plus `ufw` |
+| Database | One free Neon project; the owner's direct URL in the server's `app.env` | Staging in its own project; production on a paid plan; a least-privilege runtime role |
+| Logs | Docker's JSON files on the box | Shipped off the box |
+
+### 9.2 Host names
+
+Cloudflare's free certificate covers `terhal.co` and one level below it
+(`*.terhal.co`). `dashboard.staging.terhal.co` and `admin.staging.terhal.co`
+are two levels deep, so proxied through Cloudflare they'd have no certificate.
+
+**Open:** rename the staging hosts (free) or keep them with Cloudflare's
+Advanced Certificate Manager (about $10 a month). Recommended: rename.
+
+| Environment | Customer site | Staff dashboard | Admin panel |
+|---|---|---|---|
+| Production | `terhal.co` (`www` redirects) | `dashboard.terhal.co` | `admin.terhal.co` |
+| Staging | `staging.terhal.co` | `staging-dashboard.terhal.co` | `staging-admin.terhal.co` |
+
+The rename touches `apps/web/lib/hosts.ts` (it picks the section by the
+`admin.` and `dashboard.` prefixes), staging's `DASHBOARD_URL` and
+`ADMIN_URL`, staging's R2 CORS origin, `deploy/caddy/staging.caddy`, the
+local development hosts if they follow suit, and this file.
+
+### 9.3 Staging: behind Cloudflare Access
+
+- One Access application (Zero Trust, free up to 50 people) over the three
+  staging hosts. Policy: allow listed emails, sign in with a one-time PIN
+  sent to that email. **Open:** the team only, or the client's staff too for
+  acceptance testing.
+- The browser's `/api` calls go to the same host, so Access's cookie covers
+  them. The web app's own calls to the server stay on the private network.
+- The deploy's outside check of `/api/health/ready` is blocked by Access: give
+  CI an Access service token, or move the check onto the box (it moves there
+  anyway with pull deploys, 9.6).
+- A driver report link on staging only opens for someone on the list.
+- Meta's WhatsApp webhooks, once built, need an Access bypass on their exact
+  path.
+- Keep `X-Robots-Tag: noindex`. The staging API docs become team-only.
+- No PostHog and no uptime checks on staging. Sentry reports with the
+  `staging` environment.
+
+### 9.4 Production: behind Cloudflare's edge
+
+- Point Namecheap's nameservers at Cloudflare and let Cloudflare hold the DNS.
+  Copy the Resend records (DKIM, `send`/`rsend`, DMARC) across first,
+  unproxied. The `api` and `api.staging` records are dropped (Section 8).
+- The three production hosts are proxied. `www` keeps redirecting.
+- A rate-limit rule on the unauthenticated write routes: sign in, sign up,
+  code requests and resends, guest booking, password reset. The server's own
+  Redis limits stay as the second layer.
+- Turnstile on the customer forms that send a WhatsApp or email code: every
+  WhatsApp code costs money.
+- Bot Fight Mode on, then check that driver links still open from WhatsApp's
+  in-app browser and that webhooks (once built) still arrive.
+
+**The client's address.** Through the tunnel Caddy sees `cloudflared`, not the
+visitor, so `header_up X-Real-IP {remote_host}` would rate-limit everyone as
+one address. Switch to `CLIENT_IP_HEADER=cf-connecting-ip`, make sure the web
+app passes that header on when it calls the server, and stop Caddy setting
+`X-Real-IP`. Cloudflare refuses a request that sends its own
+`CF-Connecting-IP`; check that once on staging with a spoofed value before
+production. This is only safe once no port is open on the box.
+
+### 9.5 Errors, analytics and alerts
+
+| What | Watches | Staging | Production |
+|---|---|---|---|
+| Sentry | Server 500s, crashes, jobs failing their last attempt; page render errors; browser errors | On, `staging` | On, `production` |
+| PostHog | Page views and a few named events on the customer site | Off | On |
+| Cloudflare Web Analytics | Every visit, at the edge, including ones blockers hide | Off | On for `terhal.co` |
+| UptimeRobot | `terhal.co` and the dashboard's sign-in page, by keyword, every 5 minutes | Off (behind Access) | On, alerting to the phone app |
+| Watchdog | Disk over 85%, low memory, a container down or restarting, every SSH login, a failed deploy | On | On |
+
+**Sentry.**
+
+- A package, `packages/monitoring`, with Sentry's core client only: no
+  automatic instrumentation, tracing or breadcrumbs, and every collection of
+  user, headers, cookies, query strings, bodies and local variables switched
+  off. A scrubber runs before every send and replaces Egyptian phone numbers,
+  emails and long digit runs with `[phone]`, `[email]`, `[number]`.
+- **It drops the URL's fragment as well as its query string:** the driver
+  report link carries its token after `#` (`terhal.co/report#<token>`).
+- Server: report where `http/errors.ts` logs a 500, in the crash handler
+  (`platform/lifecycle/shutdown.ts`, flushing before exit) and on worker jobs
+  that fail their last attempt. `SENTRY_DSN` is optional in `env.ts`; unset,
+  nothing is sent, so development and tests stay quiet.
+- Web: `onRequestError` in `apps/web/instrumentation.ts`, tagged with the route
+  pattern, never the path; `@sentry/browser` for uncaught errors on all three
+  hosts.
+- Both images get `GIT_COMMIT` at build, sent as the release.
+- In Sentry: an EU organization, **Prevent Storing of IP Addresses** on.
+
+**PostHog.**
+
+- An EU project, **Discard client IP data** on.
+- No cookies or storage (`persistence: "memory"`), no person profiles,
+  autocapture, recordings, surveys or scripts fetched at runtime, so there is
+  nothing to consent to. Events go straight to `eu.i.posthog.com`.
+- Customer site only. **Open:** the staff dashboard too.
+- Named events: quote shown, booking sent, sign-up finished, contact
+  verified.
+- The privacy page names Sentry and PostHog and what each receives.
+
+**Alerts.** `deploy/watchdog.sh` on a systemd timer, every minute, posting to a
+Discord `#alerts` webhook: a problem when it starts, a reminder every 6 hours,
+and when it clears. It never touches Postgres. UptimeRobot calls the public
+pages only, never `/health/ready`, which queries Postgres and would keep Neon
+awake.
+
+**Where the keys go.**
+
+| Value | Where | Secret? |
+|---|---|---|
+| `terhal-api` DSN | `SENTRY_DSN` in each environment's server env file | No, but kept on the box |
+| `terhal-web` DSN | `SENTRY_DSN` in the web env file (server errors) and the repository variable `SENTRY_WEB_DSN` (browser errors, baked in at build) | No: it ships in the page |
+| PostHog project key | The repository variable `POSTHOG_KEY`, baked into production's web image only | No: it ships in the page |
+| Discord webhook | `ALERT_WEBHOOK_URL` in the box's deploy config | **Yes**: anyone with it can post to the channel |
+
+**Open:** whose Sentry and PostHog accounts these are, ours or the client's
+(created under the client, they own them at handoff).
+
+### 9.6 Deploys: the box pulls
+
+With no open port, CI can't SSH in. **Open:** pull deploys with signed
+production releases (recommended), or keep pushing from CI over Tailscale
+(Tailscale's GitHub Action with an ephemeral key: less to build, but GitHub
+still holds a way onto the box).
+
+The recommended shape:
+
+- **CI** builds on `staging` and `main`, scans both images with Trivy (a
+  fixable critical vulnerability stops it) and pushes them tagged by commit.
+  It holds no secret beyond its own token.
+- **Staging** follows a `:staging` tag that CI moves after a green build, so a
+  merge into `staging` still deploys by itself.
+- **Production** follows `:production`, moved only by a release script run on
+  a maintainer's machine. It signs the digests CI scanned with a key that never
+  touches GitHub (cosign, a key pair, password-protected, a copy in the
+  password manager). Running it is the approval.
+- **The box**, every minute: has the tag moved? Verify the signature, pull by
+  digest, run migrations in the one-off container, switch, check
+  `/health/ready` once and that it's still up 30 seconds later. If not, roll
+  back to the previous digests and alert.
+- Afterwards the deploy key and `VPS_*` secrets are deleted from GitHub.
+
+The repo is public, so keyless signing in CI would publish nothing new, but
+anyone with write access to GitHub could then release to production.
+
+Unchanged: `dev → staging → main` with PRs, CI, `sync-dev`, migrations before
+the switch (expand-and-contract), per-environment web images, a few seconds of
+downtime per deploy.
+
+### 9.7 The box
+
+**Open:** one box per environment (recommended, at least production on its
+own) or both on one, as today.
+
+- Rebuilt from `deploy/`, never repaired by hand: cloud-init for first boot
+  and a configure script that writes the env files and generates the secrets
+  on the box.
+- No inbound port: `cloudflared` (one tunnel per environment) connects out.
+  SSH over Tailscale only; `PermitRootLogin no`, keys only, one admin user.
+- Two firewalls denying all inbound: the provider's panel and `ufw`.
+- Unattended security upgrades with a night-time reboot window, Cairo time.
+- Every service read-only with `tmpfs` where needed, `cap_drop: [ALL]`,
+  `no-new-privileges`, memory and CPU limits; base images pinned by digest;
+  Dependabot on.
+- Redis with a password, and an ACL user that can't run `CONFIG`,
+  `FLUSHALL`, `FLUSHDB`, `DEBUG` or `KEYS`.
+- Env files owned by root, mode 600, fresh values per environment.
+- Logs shipped off the box as they're written.
+
+**Database.**
+
+- Staging in its own Neon project: the free allowance is per project.
+- Production on a paid plan: the worker's schedules keep it awake once real
+  trips flow.
+- The server and worker connect with a least-privilege role; only the migrate
+  container sees the owner's direct URL (today `DATABASE_URL_UNPOOLED` sits in
+  the `app.env` the server reads).
+- `sslmode=verify-full` on every URL.
+
+**Keeping it that way.**
+
+| When | What |
+|---|---|
+| Every deploy | Trivy passes; the box's signature check passes |
+| Weekly | Read the alerts and SSH logins; merge Dependabot updates |
+| Monthly | Unattended upgrades ran and the box rebooted onto the latest kernel; scan the box from outside (expect no open port) |
+| Every 3 months | Rotate the release key, registry token, Redis and database passwords; rebuild a box from `deploy/`; restore a Neon branch to a point in time |
+| Someone leaves | Remove their Tailscale device and SSH key that day; rotate every secret they could have seen |
+
+**If the box may be compromised:** stop its tunnel in Cloudflare and remove it
+from Tailscale; snapshot the disk, then destroy it; rotate every secret, the
+release key and the registry token (rotating the session secrets signs
+everyone out, which is intended); rebuild from `deploy/`; restore the
+database to before the intrusion if data changed; write down what happened.
+
+### 9.8 The order
+
+Before the client goes live:
+
+1. Choose the client's server(s) before 2026-12-15.
+2. Move DNS to Cloudflare; rename the staging hosts (9.2).
+3. Build the box from `deploy/` with the tunnel, Tailscale and both firewalls;
+   switch to `cf-connecting-ip` and run the spoof check.
+4. Cloudflare Access on staging.
+5. The open items in Section 8: secrets, WhatsApp, R2 and CORS, wiping both
+   databases (confirmed right before), seeding the first admin and the
+   governorates.
+6. Sentry, UptimeRobot and the watchdog.
+
+Soon after:
+
+7. Turnstile and the Cloudflare rate-limit rule.
+8. Pull deploys with signed releases and Trivy.
+9. Hardened containers and Redis.
+10. Neon: staging's own project, a paid plan for production, the runtime role.
+11. PostHog and Cloudflare Web Analytics on the customer site.
+12. Logs shipped off the box.
+13. An incident runbook and one restore drill.
+14. Rewrite Sections 0 to 7 of this file for the new setup.
