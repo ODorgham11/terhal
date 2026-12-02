@@ -154,9 +154,9 @@ brand. The brand belongs to the trip, not to each message, so a booker never get
 
 ## Code
 
-### A modular monolith shaped like Hagz (2026-11-02)
+### A modular monolith (2026-11-02)
 
-The server follows the team's reference codebase: modules with `domain`/`application`/`http` layers, a shared
+The server is a modular monolith: modules with `domain`/`application`/`http` layers, a shared
 `platform`, contracts in `packages/contracts`, layer rules enforced by ESLint. Details in
 [architecture.md](architecture.md#the-server-a-modular-monolith).
 
