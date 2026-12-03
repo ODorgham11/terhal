@@ -2,6 +2,7 @@
 
 pnpm workspace + Turborepo. Read [docs/architecture.md](docs/architecture.md) before adding a module, a job or a
 migration, and [docs/decisions.md](docs/decisions.md) before changing something that looks odd.
+[docs/performance.md](docs/performance.md) lists what makes it slow and the plan to fix it.
 
 | Path                 | What                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------- |
