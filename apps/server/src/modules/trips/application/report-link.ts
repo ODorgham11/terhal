@@ -4,7 +4,11 @@ import { env } from "../../../platform/config/env";
 import { generateToken, hashToken, keyedToken } from "../../../platform/crypto/tokens";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
+import { logger } from "../../../platform/logger/logger";
+import { DRIVER_REPORT_LINK } from "../../../platform/whatsapp/templates";
+import { sendWhatsAppTemplate } from "../../../platform/whatsapp/whatsapp";
 import {
+  pickupWhen,
   reportLinkExpiry,
   reportLinkMessage,
   reportTokenMessage,
@@ -55,8 +59,8 @@ export const linkUnavailable = () =>
     detail: "This trip has no driver, so it has no report link.",
   });
 
-// The link as staff send it: to copy, or as a WhatsApp chat with the driver with the message prefilled.
-export const readReportLink = async (tripId: string, locale: Locale): Promise<ReportLink> => {
+// The trip's current link, checked: a link made for another driver can't be shown as this one's.
+const currentLink = async (tripId: string) => {
   const trip = await prisma.trip.findUnique({
     where: { id: tripId },
     select: {
@@ -67,7 +71,7 @@ export const readReportLink = async (tripId: string, locale: Locale): Promise<Re
       reportTokenSalt: true,
       reportTokenExpiresAt: true,
       driver: { select: { id: true, firstName: true, lastName: true, phone: true } },
-      brand: { select: { nameEn: true, nameAr: true, phone: true } },
+      brand: { select: { nameEn: true, nameAr: true, phone: true, whatsappPhoneNumberId: true } },
     },
   });
   if (!trip) throw tripNotFound();
@@ -75,10 +79,13 @@ export const readReportLink = async (tripId: string, locale: Locale): Promise<Re
   if (!driver || !salt || !expiresAt) throw linkUnavailable();
 
   const token = tokenFor(trip.id, driver.id, salt);
-  // A link made for another driver can't be shown as this one's.
   if (hashToken(token) !== trip.reportTokenHash) throw linkUnavailable();
+  return { trip, driver, expiresAt, url: reportUrl(env.SITE_URL, token) };
+};
 
-  const url = reportUrl(env.SITE_URL, token);
+// The link as staff send it: to copy, or as a WhatsApp chat with the driver with the message prefilled.
+export const readReportLink = async (tripId: string, locale: Locale): Promise<ReportLink> => {
+  const { trip, driver, expiresAt, url } = await currentLink(tripId);
   const message = reportLinkMessage(
     {
       firstName: driver.firstName,
@@ -98,6 +105,38 @@ export const readReportLink = async (tripId: string, locale: Locale): Promise<Re
   };
 };
 
+const unsent = () =>
+  new AppError({
+    code: "SERVICE_UNAVAILABLE",
+    status: 503,
+    detail: "We couldn't send the link on WhatsApp. Please try again, or send it from your phone.",
+  });
+
+// Sends the link to the driver on WhatsApp, as the approved template, from the brand's number (Terhal's when it has
+// none). Sending again sends the same link again.
+export const sendReportLink = async (tripId: string, locale: Locale) => {
+  const { trip, driver, url } = await currentLink(tripId);
+  const brand = trip.brand ?? { nameEn: "Terhal", nameAr: "ترحال", whatsappPhoneNumberId: null };
+  try {
+    await sendWhatsAppTemplate({
+      to: driver.phone,
+      template: DRIVER_REPORT_LINK,
+      locale,
+      parameters: {
+        name: driver.firstName,
+        brand: locale === "ar" ? brand.nameAr : brand.nameEn,
+        code: trip.code,
+        time: pickupWhen(trip.pickupDate, locale),
+        link: url,
+      },
+      from: brand.whatsappPhoneNumberId,
+    });
+  } catch (error) {
+    logger.error({ err: error, tripId }, "failed to send a report link on WhatsApp");
+    throw unsent();
+  }
+};
+
 // --- The driver's side: the token from the link's fragment ---
 
 export const linkInvalid = () =>
@@ -107,13 +146,15 @@ export const linkInvalid = () =>
     detail: "This report link doesn't work. It may have been replaced by a newer one.",
   });
 
-// The trip a token opens, checked: it matches a trip that still has its driver, and hasn't expired.
+// The trip a token opens, checked: it matches a trip that still has its driver, isn't cancelled (however it was
+// cancelled, the driver has no more need of the passenger's details), and hasn't expired.
 export const checkReportToken = (
   trip: Trip | null,
   token: string,
   now = new Date(),
 ): Trip & { driverId: string } => {
   if (!trip?.driverId || trip.reportTokenHash !== hashToken(token)) throw linkInvalid();
+  if (trip.status === "CANCELLED") throw linkInvalid();
   if (!trip.reportTokenExpiresAt || trip.reportTokenExpiresAt.getTime() <= now.getTime()) {
     throw new AppError({
       code: "REPORT_LINK_EXPIRED",

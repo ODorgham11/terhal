@@ -5,7 +5,8 @@ import { Email, LinkToken, Name, Password, Phone } from "./fields";
 import { DEFAULT_LOCALE, Locale } from "./locale";
 
 // Customers (accounts on the customer site) and guests (booking without one). Both confirm their contact details with a
-// 6-digit code that's emailed to them for now.
+// 6-digit code: a customer by email or WhatsApp, whichever they choose at sign up (the other later, from their account),
+// a guest by WhatsApp.
 
 // The language their emails are sent in. The API can't read the site's locale cookie (it's on another host), so the site
 // sends the visitor's language with sign up and guest start.
@@ -21,6 +22,12 @@ const VerificationCode = z
 
 export const CustomerStatus = z.enum(["UNVERIFIED", "ACTIVE", "SUSPENDED", "DELETED"]);
 
+// Where a code goes: the email, or the phone on WhatsApp.
+export const ContactChannel = z
+  .enum(["EMAIL", "WHATSAPP"], { error: "Choose email or WhatsApp." })
+  .meta({ id: "ContactChannel" });
+export type ContactChannel = z.infer<typeof ContactChannel>;
+
 export const Customer = z
   .object({
     id: z.string(),
@@ -30,6 +37,10 @@ export const Customer = z
     email: z.string(),
     status: CustomerStatus,
     locale: Locale,
+    emailVerified: z
+      .boolean()
+      .meta({ description: "Only a verified email gets password reset links." }),
+    phoneVerified: z.boolean(),
   })
   .meta({ id: "Customer" });
 
@@ -43,14 +54,14 @@ export const CustomerSignUp = z
     email: Email,
     password: Password,
     locale: AccountLocale,
+    verifyBy: ContactChannel.default("EMAIL").meta({
+      description:
+        "Where the code goes: the email, or the phone on WhatsApp. That contact is verified; the other can be verified later from the account.",
+    }),
   })
   .meta({ id: "CustomerSignUp" });
 
 export type CustomerSignUp = z.output<typeof CustomerSignUp>;
-
-export const CustomerVerify = z
-  .object({ email: Email, code: VerificationCode })
-  .meta({ id: "CustomerVerify" });
 
 export const CustomerEmail = z.object({ email: Email }).meta({ id: "CustomerEmail" });
 
@@ -67,6 +78,15 @@ export const CustomerIdentifier = z
     return z.NEVER;
   })
   .meta({ description: "The customer's email or phone number.", example: "01001234567" });
+
+// The email or the phone the sign up's code went to, with the code.
+export const CustomerVerify = z
+  .object({ identifier: CustomerIdentifier, code: VerificationCode })
+  .meta({ id: "CustomerVerify" });
+
+export const CustomerResendCode = z
+  .object({ identifier: CustomerIdentifier })
+  .meta({ id: "CustomerResendCode" });
 
 // Only checks the password is there: rule changes must never lock out passwords set under the old rules.
 export const CustomerSignIn = z
@@ -122,7 +142,8 @@ export const UpdateCustomerAccount = z
 export type UpdateCustomerAccount = z.output<typeof UpdateCustomerAccount>;
 
 // A new email or phone takes the current password, so an open session alone can't take the account, and only replaces
-// the current one once the emailed code is confirmed.
+// the current one once the code sent to it (by email, or on WhatsApp for a phone) is confirmed. Sending the current,
+// unverified one verifies it the same way.
 export const ChangeCustomerEmail = z
   .object({ email: Email, password: CurrentPassword })
   .meta({ id: "ChangeCustomerEmail" });
@@ -175,6 +196,8 @@ export type ListCustomers = z.output<typeof ListCustomers>;
 
 export const CustomerSummary = Customer.extend({
   verifiedAt: z.iso.datetime().nullable(),
+  emailVerifiedAt: z.iso.datetime().nullable(),
+  phoneVerifiedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   tripCount: z.int().meta({ description: "Every trip they booked, in any status." }),
   completedCount: z.int(),
@@ -234,10 +257,8 @@ export const CustomerStatusChange = z
 
 export const ContactChangeSent = z
   .object({
-    sentTo: z.string().meta({
-      description:
-        "Where the code went: the new email for an email change, the current one for a phone change.",
-    }),
+    sentTo: z.string().meta({ description: "The email or phone the code went to." }),
+    via: ContactChannel,
     expiresAt: z.iso.datetime(),
   })
   .meta({ id: "ContactChangeSent" });

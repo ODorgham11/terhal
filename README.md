@@ -2,6 +2,7 @@
 
 pnpm workspace + Turborepo. Read [docs/architecture.md](docs/architecture.md) before adding a module, a job or a
 migration, and [docs/decisions.md](docs/decisions.md) before changing something that looks odd.
+[docs/performance.md](docs/performance.md) lists what makes it slow and the plan to fix it.
 
 | Path                 | What                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------- |
@@ -143,8 +144,8 @@ One Ubuntu 24.04 box, ideally in Frankfurt next to Neon's AWS Frankfurt region, 
 /opt/terhal/main      the same, for production
 ```
 
-Caddy reaches each environment's server and web app over the shared `edge` Docker network (as `staging-server`,
-`main-web` and so on). Each environment keeps its own Redis containers; the cache may evict (`allkeys-lru`), the queue
+Caddy reaches each environment's server and web app over that environment's own Docker network, `edge-staging` or
+`edge-main` (as `staging-server`, `main-web` and so on). Caddy is on both; neither environment is on the other's. Each environment keeps its own Redis containers; the cache may evict (`allkeys-lru`), the queue
 never does (`noeviction`, AOF on a volume). `DATABASE_URL` is the Neon branch's pooled URL and `DATABASE_URL_UNPOOLED`
 its direct URL, used only for migrations.
 

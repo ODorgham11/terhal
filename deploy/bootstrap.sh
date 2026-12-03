@@ -68,6 +68,9 @@ fi
 
 install -d -o deploy -g deploy /opt/terhal /opt/terhal/edge /opt/terhal/edge/sites /opt/terhal/staging /opt/terhal/main \
   /opt/terhal/incoming
-docker network inspect edge &> /dev/null || docker network create edge
+# One edge network per environment: Caddy joins both, each environment only its own.
+for network in edge-staging edge-main; do
+  docker network inspect "$network" &> /dev/null || docker network create "$network"
+done
 
 echo "Bootstrapped. Next: set up the edge and each environment's app.env (see the README)."

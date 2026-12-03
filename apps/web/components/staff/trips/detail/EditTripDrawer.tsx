@@ -80,6 +80,8 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const classes = useQuery(tripClassesQuery);
   const details = trip.status === "PENDING" || trip.status === "CONFIRMED";
   const staffBooking = trip.source === "STAFF";
+  // A pending site booking's new price goes to the booker as a proposal (Change the price), never straight in.
+  const priceLocked = trip.status === "PENDING" && !staffBooking;
   const start = cairoParts(new Date(trip.pickupDate));
 
   const [pickup, setPickup] = useState<Place | null>(placeOf(trip.pickup));
@@ -132,7 +134,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
       if ((notes.trim() || null) !== trip.notes) update.notes = notes.trim() || null;
     }
     const typed = toLatinDigits(price).replace(/,/g, "").trim();
-    if (typed && typed !== trip.totalPrice) {
+    if (!priceLocked && typed && typed !== trip.totalPrice) {
       if (!PRICE.test(typed)) return setError(t("badPrice"));
       if (Number(typed).toFixed(2) !== trip.totalPrice)
         update.totalPrice = Number(typed).toFixed(2);
@@ -251,8 +253,15 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
       )}
 
       <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
-        <Field label={t("price")} hint={trip.totalPrice ? undefined : t("priceHint")}>
-          <MoneyInput value={price} onChange={(event) => setPrice(event.target.value)} />
+        <Field
+          label={t("price")}
+          hint={priceLocked ? t("priceProposed") : trip.totalPrice ? undefined : t("priceHint")}
+        >
+          <MoneyInput
+            value={price}
+            disabled={priceLocked}
+            onChange={(event) => setPrice(event.target.value)}
+          />
         </Field>
         <Field label={t("payment")}>
           <Select value={payment} onChange={(event) => setPayment(event.target.value)}>

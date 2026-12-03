@@ -34,14 +34,14 @@ const order = [
 // --- On the site ---
 
 // A customer sees the trips they booked (staff bookings for them included); a verified guest, every guest trip booked
-// with the same verified email (B11 b), from any session.
+// with the same verified phone (B11 b), from any session.
 export const visibleTo = async (booker: Booker): Promise<Prisma.TripWhereInput> => {
   if ("customerId" in booker) return { customerId: booker.customerId };
-  const { email } = await prisma.guestSession.findUniqueOrThrow({
+  const { phone } = await prisma.guestSession.findUniqueOrThrow({
     where: { id: booker.guestSessionId },
-    select: { email: true },
+    select: { phone: true },
   });
-  return { guestSession: { email, verifiedAt: { not: null } } };
+  return { guestSession: { phone, verifiedAt: { not: null } } };
 };
 
 export const listSiteTrips = async (booker: Booker, { status, cursor, limit }: ListSiteTrips) => {

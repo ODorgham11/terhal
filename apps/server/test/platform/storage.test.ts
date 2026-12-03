@@ -195,6 +195,12 @@ describe("configuration", () => {
     }
   });
 
+  it("needs WhatsApp outside local development", () => {
+    const result = start({ APP_ENV: "staging", RESEND_KEY: "re_x", RESEND_EMAIL: "x@terhal.co" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("WHATSAPP_PHONE_NUMBER_ID");
+  });
+
   it("starts outside local development with the s3 driver and its keys", () => {
     const result = start({
       APP_ENV: "staging",
@@ -205,6 +211,8 @@ describe("configuration", () => {
       S3_BUCKET: "terhal-staging",
       S3_ACCESS_KEY_ID: "key",
       S3_SECRET_ACCESS_KEY: "secret",
+      WHATSAPP_PHONE_NUMBER_ID: "123456789",
+      WHATSAPP_ACCESS_TOKEN: "token",
     });
     expect(result.stderr).toBe("");
     expect(result.stdout.trim()).toBe("ok");

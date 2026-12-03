@@ -1,6 +1,8 @@
 import { auditActions } from "@terhal/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../../src/platform/db/prisma";
+import { createRateLimitKey } from "../../../src/platform/rate-limit/rate-limit";
+import { cache } from "../../../src/platform/redis/connections";
 import { resetDatabase } from "../../support/database";
 import { ADMIN_PASSWORD, createAdmin, createInvitation, totpCode } from "../../support/factories";
 import { createAgent } from "../../support/http";
@@ -127,6 +129,25 @@ describe("signing in", () => {
       expect(response.status).toBe(401);
       expect(await response.json()).toMatchObject({ code: "INVALID_CREDENTIALS" });
     }
+  });
+
+  it("caps an admin's code guesses at 30 a day, on top of 5 every 5 minutes", async () => {
+    const { admin, secret } = await createAdmin();
+    const agent = createAgent();
+    await agent.request("/v1/admin/auth/sign-in", {
+      method: "POST",
+      json: { email: "admin@terhal.co", password: ADMIN_PASSWORD },
+    });
+    // As if 30 guesses had been spread over the day.
+    const key = createRateLimitKey("admin:verify:day", "user", admin.id);
+    await cache.set(`ratelimit:${key}`, 30, "PX", 60 * 60 * 1000);
+
+    const response = await agent.request("/v1/admin/auth/verify", {
+      method: "POST",
+      json: { code: totpCode(secret) },
+    });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ code: "RATE_LIMITED" });
   });
 
   it("refuses a code that was already used", async () => {

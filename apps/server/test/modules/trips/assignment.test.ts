@@ -11,6 +11,7 @@ import {
   signedInCustomer,
   tripWorld,
   tripsStaff,
+  verifiedGuest,
   type Agent,
   type TripBody,
   type TripWorld,
@@ -304,5 +305,23 @@ describe("linking trips", () => {
     expect((await problem(await link(trip.id, earlier.id))).code).toBe("TRIP_LINK_INVALID");
     expect((await problem(await link(trip.id, trip.id))).code).toBe("TRIP_LINK_INVALID");
     expect((await link(trip.id, "missing")).status).toBe(404);
+  });
+
+  it("refuses linking trips of two different bookers, who could then act on each other's trip", async () => {
+    const { trip } = await bookedTrip(site, world);
+    const other = (await signedInCustomer()).agent;
+    const { trip: theirs } = await bookedTrip(other, world, {
+      pickupDate: pickupIn(72).toISOString(),
+    });
+    const guest = (await verifiedGuest()).agent;
+    const { trip: guests } = await bookedTrip(guest, world, {
+      pickupDate: pickupIn(96).toISOString(),
+    });
+
+    expect((await problem(await link(trip.id, theirs.id))).code).toBe("TRIP_LINK_INVALID");
+    expect((await problem(await link(trip.id, guests.id))).code).toBe("TRIP_LINK_INVALID");
+    expect(
+      (await prisma.trip.findUniqueOrThrow({ where: { id: theirs.id } })).previousTripId,
+    ).toBeNull();
   });
 });

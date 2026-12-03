@@ -159,6 +159,20 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
             detail: "This trip's price is requested or proposed: propose a price instead.",
           });
         }
+        // The booker saw and booked at the current price, so a new one goes to them as a proposal they accept before
+        // the trip can be confirmed. Staff's own bookings (agreed on the phone) are edited directly.
+        if (
+          input.totalPrice !== undefined &&
+          current.status === "PENDING" &&
+          current.source === "CUSTOMER" &&
+          !current.totalPrice?.equals(input.totalPrice)
+        ) {
+          throw new AppError({
+            code: "PRICE_NEEDS_PROPOSAL",
+            status: 409,
+            detail: "The booker hasn't seen this price: propose it to them instead.",
+          });
+        }
       },
       set,
     }),

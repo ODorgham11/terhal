@@ -38,12 +38,13 @@ const resetEmail = (link: string, locale: Locale) =>
         ].join("\n"),
       };
 
-// Emails a reset link, replacing any earlier one so only the newest works. Does nothing for an email without an account
-// (or a suspended or deleted one), and the caller answers the same either way, so this doesn't reveal which emails have
-// accounts. For the same reason a failed email is only logged.
+// Emails a reset link, replacing any earlier one so only the newest works. Does nothing for an email that isn't an
+// account's verified one (or is a suspended or deleted account's), and the caller answers the same either way, so this doesn't reveal which emails have
+// accounts. For the same reason the email is sent in the background (a failure is only logged), so how long the request
+// takes doesn't reveal it either.
 export const requestPasswordReset = async (email: string) => {
-  const customer = await prisma.customer.findUnique({
-    where: { email },
+  const customer = await prisma.customer.findFirst({
+    where: { email, emailVerifiedAt: { not: null } },
     select: { id: true, status: true, locale: true },
   });
   if (!customer || customer.status === "SUSPENDED" || customer.status === "DELETED") return;
@@ -61,11 +62,9 @@ export const requestPasswordReset = async (email: string) => {
     `${origins.site}/reset-password?token=${token}`,
     customer.locale,
   );
-  try {
-    await sendEmail(email, subject, text);
-  } catch (error) {
+  sendEmail(email, subject, text).catch((error: unknown) => {
     logger.error({ err: error }, "failed to send a password reset link");
-  }
+  });
 };
 
 // Sets the new password and signs the customer out everywhere, since the reset may be because someone else got in.

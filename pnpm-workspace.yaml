@@ -6,7 +6,7 @@ packages:
 # Shared versions for anything that crosses the server/web boundary. Hono in particular must be the same
 # copy everywhere, otherwise the frontends can't type check the RPC client against the server's routes.
 catalog:
-  hono: ^4.13.12
+  hono: ^4.13.16
   zod: ^4.6.5
   "@types/node": ^26.5.1
 

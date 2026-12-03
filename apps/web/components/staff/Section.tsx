@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// A titled block on a settings page (as on Hagz's account page): the title, a muted line under it, then what it holds.
+// A titled block on a settings page: the title, a muted line under it, then what it holds.
 // Sections after the first sit below a hairline, 32px down; siblings only, so the `[&+&]` rule can see them.
 export function Section({
   title,

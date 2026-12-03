@@ -9,9 +9,10 @@ import type { AssignmentDetails, NoticeData } from "../domain/templates";
 
 export type Db = Prisma.TransactionClient;
 
+// `phone` is set only once verified: WhatsApp messages go to a number its owner confirmed, never to a typo.
 export type Recipient =
-  | { customerId: string; email: string; locale: Locale; name: string }
-  | { guestSessionId: string; email: string; locale: Locale; name: string };
+  | { customerId: string; email: string; phone: string | null; locale: Locale; name: string }
+  | { guestSessionId: string; email: string; phone: string | null; locale: Locale; name: string };
 
 export interface NotifiableTrip {
   id: string;
@@ -37,8 +38,19 @@ const select = {
   driverId: true,
   vehicleId: true,
   officeId: true,
-  customer: { select: { id: true, email: true, firstName: true, locale: true } },
-  guestSession: { select: { id: true, email: true, firstName: true, locale: true } },
+  customer: {
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      phoneVerifiedAt: true,
+      firstName: true,
+      locale: true,
+    },
+  },
+  guestSession: {
+    select: { id: true, email: true, phone: true, verifiedAt: true, firstName: true, locale: true },
+  },
   driver: { select: { firstName: true, phone: true } },
   vehicle: { select: { make: true, model: true, color: true, plateNumber: true } },
   brand: {
@@ -49,6 +61,7 @@ const select = {
       replyTo: true,
       phone: true,
       website: true,
+      whatsappPhoneNumberId: true,
     },
   },
 } satisfies Prisma.TripSelect;
@@ -75,17 +88,26 @@ const assignment = (trip: Row): AssignmentDetails | null => {
 
 const bookerOf = (trip: Row): Recipient | null => {
   if (trip.customer) {
-    const { id, email, firstName, locale } = trip.customer;
-    return { customerId: id, email, locale, name: firstName };
+    const { id, email, phone, phoneVerifiedAt, firstName, locale } = trip.customer;
+    return {
+      customerId: id,
+      email,
+      phone: phoneVerifiedAt ? phone : null,
+      locale,
+      name: firstName,
+    };
   }
   if (trip.guestSession) {
-    const { id, email, firstName, locale } = trip.guestSession;
-    return { guestSessionId: id, email, locale, name: firstName };
+    const { id, email, phone, verifiedAt, firstName, locale } = trip.guestSession;
+    return { guestSessionId: id, email, phone: verifiedAt ? phone : null, locale, name: firstName };
   }
   return null;
 };
 
 export const tripLink = (tripId: string) => `${env.SITE_URL}/trips/${tripId}`;
+
+// The trip in the staff dashboard, for staff's WhatsApp messages.
+export const dashboardTripLink = (tripId: string) => `${env.DASHBOARD_URL}/trips/${tripId}`;
 
 export const loadTrip = async (db: Db, tripId: string): Promise<NotifiableTrip | null> => {
   const trip = await db.trip.findUnique({ where: { id: tripId }, select });

@@ -20,8 +20,10 @@ services:
       # Certificates and ACME accounts. Losing this means re-issuing every certificate, which Let's Encrypt rate limits.
       - data:/data
       - config:/config
+    # One network per environment, so the environments can't reach each other; Caddy is on both.
     networks:
-      - edge
+      - edge-staging
+      - edge-main
     logging:
       driver: json-file
       options:
@@ -29,7 +31,9 @@ services:
         max-file: "5"
 
 networks:
-  edge:
+  edge-staging:
+    external: true
+  edge-main:
     external: true
 
 volumes:

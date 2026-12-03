@@ -28,6 +28,7 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
   const client = useQueryClient();
   const changed = useTripChanged();
   const [regenerating, setRegenerating] = useState(false);
+  const [sending, setSending] = useState(false);
   const key = ["staff", "trip", trip.id, "report-link", locale];
 
   const link = useQuery({
@@ -53,6 +54,24 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
       toast.error(errorMessage(failure));
     } finally {
       setRegenerating(false);
+    }
+  };
+
+  // From the trip's brand's WhatsApp number, as the approved template.
+  const send = async () => {
+    setSending(true);
+    try {
+      await call(
+        staffApi.trips[":id"]["report-link"].whatsapp.$post({
+          param: { id: trip.id },
+          query: { locale },
+        }),
+      );
+      toast.success(t("sent", { driver: trip.driver?.firstName ?? "" }));
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -82,6 +101,10 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
                 onFocus={(event) => event.target.select()}
               />
             </Field>
+            <Button onClick={send} loading={sending}>
+              {!sending && <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />}
+              {t("whatsapp")}
+            </Button>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button
                 variant="secondary"
@@ -94,10 +117,11 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
                 <IconCopy aria-hidden className="size-5" stroke={1.75} />
                 {t("copy")}
               </Button>
-              <Button asChild>
+              {/* Or from the staff member's own phone, with the message prefilled. */}
+              <Button variant="secondary" asChild>
                 <a href={link.data.whatsappUrl} target="_blank" rel="noreferrer">
                   <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />
-                  {t("whatsapp")}
+                  {t("whatsappChat")}
                 </a>
               </Button>
             </div>

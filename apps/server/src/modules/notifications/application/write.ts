@@ -1,10 +1,12 @@
 import type { Prisma } from "../../../../generated/prisma/client";
 import type { Planned } from "../domain/rules";
 import { renderNotification, type NoticeData } from "../domain/templates";
+import { hasWhatsApp } from "./whatsapp";
 import type { Db, NotifiableTrip, Recipient } from "./trips";
 
 // Writes planned notifications: the booker's as a Notification with a pending EMAIL delivery (the outbox the worker
-// sends from, N3 a: customers get email only), staff's as inbox entries, each in its recipient's locale (N5 a).
+// sends from), staff's as inbox entries, each in its recipient's locale (N5 a). Kinds with a WhatsApp template also get
+// a pending WHATSAPP delivery: the booker's when their phone is verified, and each staff member's with a phone on file.
 
 const recipientKey = (recipient: Recipient | { staffId: string }) =>
   "customerId" in recipient
@@ -21,7 +23,7 @@ const tripsStaff = (db: Db, exceptStaffId: string | null) =>
       permissions: { array_contains: ["trips"] },
       ...(exceptStaffId && { id: { not: exceptStaffId } }),
     },
-    select: { id: true, locale: true },
+    select: { id: true, locale: true, phone: true },
   });
 
 export interface Write {
@@ -61,11 +63,22 @@ export const writeNotifications = async (db: Db, write: Write): Promise<string[]
       select: { id: true },
     });
     if (created) {
-      const delivery = await db.notificationDelivery.create({
-        data: { notificationId: created.id, channel: "EMAIL", recipient: booker.email },
+      const rows = await db.notificationDelivery.createManyAndReturn({
+        data: [
+          { notificationId: created.id, channel: "EMAIL" as const, recipient: booker.email },
+          ...(booker.phone && hasWhatsApp(kind)
+            ? [
+                {
+                  notificationId: created.id,
+                  channel: "WHATSAPP" as const,
+                  recipient: booker.phone,
+                },
+              ]
+            : []),
+        ],
         select: { id: true },
       });
-      deliveries.push(delivery.id);
+      deliveries.push(...rows.map((row) => row.id));
     }
   }
 
@@ -73,7 +86,7 @@ export const writeNotifications = async (db: Db, write: Write): Promise<string[]
     const kind = planned.staff;
     const staff = await tripsStaff(db, write.exceptStaffId ?? null);
     if (staff.length > 0) {
-      await db.notification.createMany({
+      const created = await db.notification.createManyAndReturn({
         data: staff.map((member) => {
           const { title, body } = renderNotification(kind, member.locale, data);
           return {
@@ -84,11 +97,26 @@ export const writeNotifications = async (db: Db, write: Write): Promise<string[]
             dedupeKey: `${write.cause(kind)}.${recipientKey({ staffId: member.id })}`,
             title,
             body,
-            data: { tripId: trip.id, code: data.code },
+            // All of it, so a WhatsApp message sent later can be filled in; the inbox reads the trip and its code.
+            data: data as unknown as Prisma.InputJsonValue,
           };
         }),
         skipDuplicates: true,
+        select: { id: true, staffId: true },
       });
+      if (hasWhatsApp(kind)) {
+        const phones = new Map(staff.map((member) => [member.id, member.phone]));
+        const rows = await db.notificationDelivery.createManyAndReturn({
+          data: created.flatMap(({ id, staffId }) => {
+            const phone = staffId ? phones.get(staffId) : null;
+            return phone
+              ? [{ notificationId: id, channel: "WHATSAPP" as const, recipient: phone }]
+              : [];
+          }),
+          select: { id: true },
+        });
+        deliveries.push(...rows.map((row) => row.id));
+      }
     }
   }
 

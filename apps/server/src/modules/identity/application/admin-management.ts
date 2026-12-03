@@ -73,7 +73,17 @@ export const deactivateAdmin = async (
 
     if (!activeIds.includes(targetId)) return;
 
-    await tx.admin.update({ where: { id: targetId }, data: { status: "INACTIVE" } });
+    // Any reset link they hold stops working too, so reactivating them later doesn't bring one back to life.
+    await tx.admin.update({
+      where: { id: targetId },
+      data: {
+        status: "INACTIVE",
+        passwordResetHash: null,
+        passwordResetExpiresAt: null,
+        twoFactorResetHash: null,
+        twoFactorResetExpiresAt: null,
+      },
+    });
 
     await revokeAdminSessions(tx, targetId, {
       reason: "account_deactivated",
@@ -96,23 +106,27 @@ export const deactivateAdmin = async (
   });
 };
 
-// Lets an inactive admin sign in again. Reactivating an active admin changes nothing.
+// Lets an inactive admin sign in again, confirmed with the acting admin's current code like deactivating: a stolen
+// session alone mustn't be enough to bring back an admin who was deactivated (after a compromise, say). Reactivating an
+// active admin changes nothing.
 export const reactivateAdmin = async (
   targetId: string,
+  code: string,
   actorId: string,
   ipAddress: string | null,
 ) => {
+  const target = await prisma.admin.findUnique({ where: { id: targetId }, select: { id: true } });
+  if (!target) throw adminNotFound();
+
+  await requireCurrentCode(actorId, code, "reactivate_admin", ipAddress);
+
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.admin.updateMany({
       where: { id: targetId, status: "INACTIVE" },
       data: { status: "ACTIVE" },
     });
 
-    if (count === 0) {
-      const exists = await tx.admin.findUnique({ where: { id: targetId }, select: { id: true } });
-      if (!exists) throw adminNotFound();
-      return;
-    }
+    if (count === 0) return;
 
     await recordAudit(
       {

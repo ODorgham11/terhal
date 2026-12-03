@@ -4,8 +4,12 @@ import { resetDatabase } from "../../support/database";
 import { emailsTo, lastCodeTo } from "../../support/emails";
 import { SITE_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { lastWhatsAppCodeTo, whatsAppCodesTo } from "../../support/whatsapp";
 
 vi.mock("../../../src/platform/email/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("../../../src/platform/whatsapp/whatsapp", () => ({
+  sendWhatsAppCode: vi.fn(() => Promise.resolve()),
+}));
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -37,7 +41,7 @@ const verifiedCustomer = async (email = EMAIL, phone = "01001234567", locale = "
   });
   await agent.request("/v1/site/auth/verify", {
     method: "POST",
-    json: { email, code: lastCodeTo(email) },
+    json: { identifier: email, code: lastCodeTo(email) },
   });
   return agent;
 };
@@ -85,7 +89,7 @@ describe("changing your email", () => {
       password: PASSWORD,
     });
     expect(requested.status).toBe(202);
-    expect(await requested.json()).toMatchObject({ sentTo: NEW_EMAIL });
+    expect(await requested.json()).toMatchObject({ sentTo: NEW_EMAIL, via: "EMAIL" });
 
     // The code went to the new address, in the customer's language.
     const [email] = emailsTo(NEW_EMAIL);
@@ -111,7 +115,7 @@ describe("changing your email", () => {
     // The code is used up.
     const reused = await post(agent, "/email/confirm", { code });
     expect(await reused.json()).toMatchObject({ code: "VERIFICATION_CODE_INVALID" });
-    expect(await prisma.customer.findUniqueOrThrow({ where: { email: NEW_EMAIL } })).toMatchObject({
+    expect(await prisma.customer.findFirstOrThrow({ where: { email: NEW_EMAIL } })).toMatchObject({
       pendingEmail: null,
       verificationHash: null,
     });
@@ -161,20 +165,58 @@ describe("changing your email", () => {
 });
 
 describe("changing your phone", () => {
-  it("emails the code to your current address and changes it once confirmed", async () => {
+  it("sends the code to the new number on WhatsApp and changes it once confirmed", async () => {
     const agent = await verifiedCustomer();
 
     const requested = await post(agent, "/phone", { phone: "01112345678", password: PASSWORD });
     expect(requested.status).toBe(202);
-    expect(await requested.json()).toMatchObject({ sentTo: EMAIL });
+    expect(await requested.json()).toMatchObject({ sentTo: "+201112345678", via: "WHATSAPP" });
     expect(await (await agent.request("/v1/site/account")).json()).toMatchObject({
       phone: "+201001234567",
     });
 
-    const confirmed = await post(agent, "/phone/confirm", { code: lastCodeTo(EMAIL) });
+    const confirmed = await post(agent, "/phone/confirm", {
+      code: lastWhatsAppCodeTo("+201112345678"),
+    });
     expect(confirmed.status).toBe(200);
-    expect(await confirmed.json()).toMatchObject({ phone: "+201112345678" });
+    expect(await confirmed.json()).toMatchObject({
+      phone: "+201112345678",
+      phoneVerified: true,
+      emailVerified: true,
+    });
     expect((await signIn("01112345678")).response.status).toBe(200);
+  });
+
+  it("verifies your current number when it isn't yet, and refuses it once it is", async () => {
+    const agent = await verifiedCustomer();
+    expect(await (await agent.request("/v1/site/account")).json()).toMatchObject({
+      phoneVerified: false,
+    });
+
+    const requested = await post(agent, "/phone", { phone: "01001234567", password: PASSWORD });
+    expect(requested.status).toBe(202);
+    expect(whatsAppCodesTo("+201001234567")).toHaveLength(1);
+    const confirmed = await post(agent, "/phone/confirm", {
+      code: lastWhatsAppCodeTo("+201001234567"),
+    });
+    expect(await confirmed.json()).toMatchObject({ phone: "+201001234567", phoneVerified: true });
+
+    const again = await post(agent, "/phone", { phone: "01001234567", password: PASSWORD });
+    expect(again.status).toBe(400);
+    expect(await again.json()).toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("isn't blocked by another account's unverified number", async () => {
+    const agent = await verifiedCustomer();
+    // Karim signed up with this number but only verified his email.
+    await verifiedCustomer("karim@example.com", "01112345678");
+
+    const requested = await post(agent, "/phone", { phone: "01112345678", password: PASSWORD });
+    expect(requested.status).toBe(202);
+    const confirmed = await post(agent, "/phone/confirm", {
+      code: lastWhatsAppCodeTo("+201112345678"),
+    });
+    expect(confirmed.status).toBe(200);
   });
 
   it("replaces a pending email change, so its code no longer works", async () => {
@@ -187,9 +229,10 @@ describe("changing your phone", () => {
     expect(await response.json()).toMatchObject({ code: "VERIFICATION_CODE_INVALID" });
 
     // The phone's code can't confirm an email change either.
-    const crossed = await post(agent, "/email/confirm", { code: lastCodeTo(EMAIL) });
+    const phoneCode = lastWhatsAppCodeTo("+201112345678");
+    const crossed = await post(agent, "/email/confirm", { code: phoneCode });
     expect(await crossed.json()).toMatchObject({ code: "VERIFICATION_CODE_INVALID" });
-    expect((await post(agent, "/phone/confirm", { code: lastCodeTo(EMAIL) })).status).toBe(200);
+    expect((await post(agent, "/phone/confirm", { code: phoneCode })).status).toBe(200);
   });
 });
 

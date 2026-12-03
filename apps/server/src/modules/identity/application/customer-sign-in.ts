@@ -1,8 +1,12 @@
 import { compare, compareAgainstNothing } from "../../../platform/crypto/passwords";
-import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { sendCustomerCode } from "./customer-sign-up";
-import { customerInactive, verificationRequired } from "./customers";
+import {
+  customerInactive,
+  findByVerifiedContact,
+  findPendingSignUp,
+  verificationRequired,
+} from "./customers";
 
 const wrongCredentials = () =>
   new AppError({
@@ -11,12 +15,12 @@ const wrongCredentials = () =>
     detail: "The email, phone number or password is incorrect.",
   });
 
-// Checks the password of the customer with this email or phone number (already normalized by the contract). The caller
-// then starts a session.
+// Checks the password of the customer with this email or phone number (already normalized by the contract). Only a
+// verified contact signs in, or the one an unfinished sign up is waiting on (to send it a fresh code). The caller then
+// starts a session.
 export const signInCustomer = async (identifier: string, password: string) => {
-  const customer = await prisma.customer.findUnique({
-    where: identifier.includes("@") ? { email: identifier } : { phone: identifier },
-  });
+  const customer =
+    (await findByVerifiedContact(identifier)) ?? (await findPendingSignUp(identifier));
 
   // Use the same error for both cases, taking as long, so the response doesn't reveal which accounts exist.
   if (!customer) {

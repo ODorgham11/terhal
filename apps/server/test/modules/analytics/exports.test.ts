@@ -170,6 +170,7 @@ describe("the other CSVs", () => {
         email: "mona@example.com",
         passwordHash: "x",
         status: "ACTIVE",
+        emailVerifiedAt: new Date(),
       },
     });
     await prisma.customer.create({

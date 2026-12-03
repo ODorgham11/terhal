@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TripBrand } from "./brands";
 import { CarBody } from "./cars";
 import { Phone } from "./fields";
-import { TripPin } from "./locations";
+import { Pin, TripPin } from "./locations";
 import { Price } from "./pricing";
 import { TripEventAction } from "./trip-events";
 
@@ -122,11 +122,12 @@ export const IdempotencyHeader = z.object({
 
 // --- Booking ---
 
-const bookingFields = {
+// The site books plain pins; only staff may name a flexible governorate as an end (see SiteQuoteRequest).
+const bookingFields = (pin: typeof Pin | typeof TripPin) => ({
   classId: Id("Class"),
   car: CarBody,
-  pickup: TripPin,
-  dropoff: TripPin,
+  pickup: pin,
+  dropoff: pin,
   pickupDate: PickupDate,
   ...Load,
   clientName: PassengerName.optional().meta({
@@ -136,25 +137,25 @@ const bookingFields = {
     description: "The passenger's phone. Defaults to the booker's.",
   }),
   notes: Notes.optional(),
-};
+});
 
-const ReturnLeg = {
+const returnLeg = (pin: typeof Pin | typeof TripPin) => ({
   pickupDate: PickupDate,
-  pickup: TripPin.optional().meta({ description: "Defaults to the outbound's drop-off." }),
-  dropoff: TripPin.optional().meta({ description: "Defaults to the outbound's pickup." }),
-};
+  pickup: pin.optional().meta({ description: "Defaults to the outbound's drop-off." }),
+  dropoff: pin.optional().meta({ description: "Defaults to the outbound's pickup." }),
+});
 
 // A customer or a verified guest booking on the site (B1). `expectedPrice` is the price the quote showed: required for a
 // priced option and left out for one without a price (booked on request).
 export const BookTrip = z
   .object({
-    ...bookingFields,
+    ...bookingFields(Pin),
     expectedPrice: Price.optional().meta({
       description: "The quoted price. Leave it out for an option the quote showed without a price.",
     }),
     return: z
       .object({
-        ...ReturnLeg,
+        ...returnLeg(Pin),
         expectedPrice: Price.optional().meta({ description: "The quote's `returnPrice`." }),
       })
       .optional()
@@ -170,7 +171,7 @@ export type BookTrip = z.output<typeof BookTrip>;
 // staff member is the booker, and the trip must have a price). Staff set the price themselves or take the price list's.
 export const StaffBookTrip = z
   .object({
-    ...bookingFields,
+    ...bookingFields(TripPin),
     customerId: Id("Customer").optional().meta({
       description:
         "Book for this customer (found by phone or email in the customer list). Left out, the staff member is the booker.",
@@ -187,7 +188,7 @@ export const StaffBookTrip = z
       description: "Needed for a pickup time in the past (recording a trip that already happened).",
     }),
     return: z
-      .object({ ...ReturnLeg, totalPrice: Price.optional() })
+      .object({ ...returnLeg(TripPin), totalPrice: Price.optional() })
       .optional()
       .meta({ description: "Also book the way back, linked to this one." }),
   })

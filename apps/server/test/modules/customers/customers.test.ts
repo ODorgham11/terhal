@@ -38,6 +38,7 @@ const createCustomer = async (
       phone: `+2010000000${String(customerCount).padStart(2, "0")}`,
       passwordHash: await hash(PASSWORD),
       verifiedAt: status === "ACTIVE" ? new Date() : null,
+      emailVerifiedAt: status === "ACTIVE" ? new Date() : null,
       ...overrides,
       status,
     },

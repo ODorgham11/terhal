@@ -27,6 +27,7 @@ const BrandForm = z.object({
   replyTo: z.string().trim(),
   phone: z.string().trim(),
   website: z.string().trim(),
+  whatsappPhoneNumberId: z.string().trim(),
   isDefault: z.boolean(),
 });
 type BrandForm = z.infer<typeof BrandForm>;
@@ -69,6 +70,7 @@ function BrandFields({ brand, onDone }: { brand?: Brand; onDone: () => void }) {
       replyTo: brand?.replyTo ?? "",
       phone: brand?.phone ?? "",
       website: brand?.website ?? "",
+      whatsappPhoneNumberId: brand?.whatsappPhoneNumberId ?? "",
       isDefault: brand?.isDefault ?? false,
     },
   });
@@ -95,6 +97,7 @@ function BrandFields({ brand, onDone }: { brand?: Brand; onDone: () => void }) {
           replyTo: submitted.replyTo || null,
           phone: submitted.phone || null,
           website: submitted.website || null,
+          whatsappPhoneNumberId: submitted.whatsappPhoneNumberId || null,
         };
         if (brand) await call(staffApi.brands[":id"].$patch({ param: { id: brand.id }, json }));
         else await call(staffApi.brands.$post({ json }));
@@ -130,6 +133,20 @@ function BrandFields({ brand, onDone }: { brand?: Brand; onDone: () => void }) {
             autoComplete="off"
             placeholder="alexlimousine.com"
             {...form.register("website")}
+          />
+        </FormField>
+        <FormField
+          name="whatsappPhoneNumberId"
+          label={t("whatsappSender")}
+          optional
+          hint={t("whatsappSenderHint")}
+          className="sm:col-span-2"
+        >
+          <Input
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="off"
+            {...form.register("whatsappPhoneNumberId")}
           />
         </FormField>
       </div>

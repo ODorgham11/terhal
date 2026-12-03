@@ -4,9 +4,16 @@ import { resetDatabase } from "../../support/database";
 import { emailsTo, lastCodeTo, lastResetTokenTo } from "../../support/emails";
 import { SITE_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { lastWhatsAppCodeTo, whatsAppCodesTo } from "../../support/whatsapp";
 
-// Codes and links are emailed, so the tests read them from the captured emails instead of sending any.
-vi.mock("../../../src/platform/email/email", () => ({ sendEmail: vi.fn() }));
+// Codes and links are emailed or sent on WhatsApp, so the tests read them from the captured messages instead of sending
+// any.
+vi.mock("../../../src/platform/email/email", () => ({
+  sendEmail: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("../../../src/platform/whatsapp/whatsapp", () => ({
+  sendWhatsAppCode: vi.fn(() => Promise.resolve()),
+}));
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -32,8 +39,13 @@ const signUp = (agent: Agent, overrides: Record<string, string> = {}) =>
     },
   });
 
-const verify = (agent: Agent, code: string, email = EMAIL) =>
-  agent.request("/v1/site/auth/verify", { method: "POST", json: { email, code } });
+const verify = (agent: Agent, code: string, identifier = EMAIL) =>
+  agent.request("/v1/site/auth/verify", { method: "POST", json: { identifier, code } });
+
+const resend = (agent: Agent, identifier = EMAIL) =>
+  agent.request("/v1/site/auth/verify/resend", { method: "POST", json: { identifier } });
+
+const customer = () => prisma.customer.findFirstOrThrow({ where: { email: EMAIL } });
 
 const signIn = (agent: Agent, identifier: string, password = PASSWORD) =>
   agent.request("/v1/site/auth/sign-in", { method: "POST", json: { identifier, password } });
@@ -72,19 +84,55 @@ describe("signing up", () => {
 
     const verified = await verify(agent, lastCodeTo(EMAIL));
     expect(verified.status).toBe(200);
-    expect(await verified.json()).toMatchObject({ email: EMAIL, status: "ACTIVE" });
+    expect(await verified.json()).toMatchObject({
+      email: EMAIL,
+      status: "ACTIVE",
+      emailVerified: true,
+      phoneVerified: false,
+    });
 
     const session = await agent.request("/v1/site/auth/session");
     expect(await session.json()).toMatchObject({ email: EMAIL, status: "ACTIVE" });
 
-    const customer = await prisma.customer.findUniqueOrThrow({ where: { email: EMAIL } });
-    expect(customer).toMatchObject({ verifiedVia: "EMAIL", verificationHash: null });
-    expect(customer.verifiedAt).not.toBeNull();
+    const account = await customer();
+    expect(account).toMatchObject({ verifiedVia: "EMAIL", verificationHash: null });
+    expect(account.verifiedAt).not.toBeNull();
+    // Only the email: the phone can be verified later, from the account.
+    expect(account.emailVerifiedAt).not.toBeNull();
+    expect(account.phoneVerifiedAt).toBeNull();
   });
 
-  it("refuses an email or a phone number that's already taken", async () => {
+  it("can verify the phone on WhatsApp instead", async () => {
+    const agent = createAgent(SITE_ORIGIN);
+    expect((await signUp(agent, { verifyBy: "WHATSAPP" })).status).toBe(201);
+    expect(emailsTo(EMAIL)).toHaveLength(0);
+    expect(whatsAppCodesTo(PHONE)).toHaveLength(1);
+
+    const verified = await verify(agent, lastWhatsAppCodeTo(PHONE), "01001234567");
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({
+      status: "ACTIVE",
+      emailVerified: false,
+      phoneVerified: true,
+    });
+    expect(await customer()).toMatchObject({ verifiedVia: "WHATSAPP", emailVerifiedAt: null });
+
+    // The unverified email doesn't sign in, and gets no reset links.
+    expect((await signIn(createAgent(SITE_ORIGIN), EMAIL)).status).toBe(401);
+    expect((await signIn(createAgent(SITE_ORIGIN), PHONE)).status).toBe(200);
+    await agent.request("/v1/site/auth/password/reset/request", {
+      method: "POST",
+      json: { email: EMAIL },
+    });
+    expect(emailsTo(EMAIL)).toHaveLength(0);
+  });
+
+  it("refuses an email or a phone number another account verified", async () => {
     const agent = createAgent(SITE_ORIGIN);
     await signUp(agent);
+    await verify(agent, lastCodeTo(EMAIL));
+    // Verified from the account later.
+    await prisma.customer.updateMany({ data: { phoneVerifiedAt: new Date() } });
 
     const sameEmail = await signUp(agent, { phone: "+201009999999" });
     expect(sameEmail.status).toBe(409);
@@ -99,6 +147,33 @@ describe("signing up", () => {
     expect(await samePhone.json()).toMatchObject({ code: "ACCOUNT_ALREADY_EXISTS" });
 
     expect(await prisma.customer.count()).toBe(1);
+  });
+
+  it("isn't blocked by an unverified contact on another account", async () => {
+    // Someone signed up with Mona's phone by mistake, and verified their own email.
+    const other = createAgent(SITE_ORIGIN);
+    await signUp(other, { email: "other@example.com" });
+    await verify(other, lastCodeTo("other@example.com"), "other@example.com");
+
+    const agent = createAgent(SITE_ORIGIN);
+    expect((await signUp(agent, { verifyBy: "WHATSAPP" })).status).toBe(201);
+    expect((await verify(agent, lastWhatsAppCodeTo(PHONE), PHONE)).status).toBe(200);
+    expect(await prisma.customer.count({ where: { phone: PHONE } })).toBe(2);
+
+    // The phone signs in to the account that verified it.
+    expect(await (await signIn(createAgent(SITE_ORIGIN), PHONE)).json()).toMatchObject({
+      email: EMAIL,
+    });
+  });
+
+  it("replaces an earlier sign up still waiting on the same contact", async () => {
+    const agent = createAgent(SITE_ORIGIN);
+    await signUp(agent, { firstName: "Typo" });
+    expect((await signUp(agent)).status).toBe(201);
+
+    expect(await prisma.customer.count()).toBe(1);
+    expect(await customer()).toMatchObject({ firstName: "Mona" });
+    expect((await verify(agent, lastCodeTo(EMAIL))).status).toBe(200);
   });
 
   it("only takes calls from the customer site", async () => {
@@ -163,7 +238,7 @@ describe("verification codes", () => {
   it("refuses an expired code", async () => {
     const agent = createAgent(SITE_ORIGIN);
     await signUp(agent);
-    await prisma.customer.update({
+    await prisma.customer.updateMany({
       where: { email: EMAIL },
       data: { verificationExpiresAt: new Date(Date.now() - 1000) },
     });
@@ -195,10 +270,7 @@ describe("verification codes", () => {
     // Use up some tries on the first code; a new one starts afresh.
     for (let i = 0; i < 4; i++) await verify(agent, wrongCodeFor(first));
 
-    const resent = await agent.request("/v1/site/auth/verify/resend", {
-      method: "POST",
-      json: { email: EMAIL },
-    });
+    const resent = await resend(agent);
     expect(resent.status).toBe(202);
     expect(emailsTo(EMAIL)).toHaveLength(2);
 
@@ -213,10 +285,7 @@ describe("verification codes", () => {
 
   it("answers a resend the same for an email without an unverified account", async () => {
     const agent = createAgent(SITE_ORIGIN);
-    const response = await agent.request("/v1/site/auth/verify/resend", {
-      method: "POST",
-      json: { email: "nobody@example.com" },
-    });
+    const response = await resend(agent, "nobody@example.com");
     expect(response.status).toBe(202);
     expect(emailsTo("nobody@example.com")).toHaveLength(0);
   });
@@ -227,10 +296,7 @@ describe("verification codes", () => {
 
     const statuses: number[] = [];
     for (let i = 0; i < 4; i++) {
-      const response = await agent.request("/v1/site/auth/verify/resend", {
-        method: "POST",
-        json: { email: EMAIL },
-      });
+      const response = await resend(agent);
       statuses.push(response.status);
     }
     expect(statuses).toEqual([202, 202, 202, 429]);
@@ -238,8 +304,19 @@ describe("verification codes", () => {
 });
 
 describe("signing in", () => {
-  it("takes an email or a phone number, written either way", async () => {
-    await verifiedCustomer();
+  it("takes a verified email or phone number, written either way", async () => {
+    const signedIn = await verifiedCustomer();
+
+    // The phone signs in once it's verified too.
+    expect((await signIn(createAgent(SITE_ORIGIN), PHONE)).status).toBe(401);
+    await signedIn.request("/v1/site/account/phone", {
+      method: "POST",
+      json: { phone: PHONE, password: PASSWORD },
+    });
+    await signedIn.request("/v1/site/account/phone/confirm", {
+      method: "POST",
+      json: { code: lastWhatsAppCodeTo(PHONE) },
+    });
 
     for (const identifier of ["MONA@example.com", PHONE, "01001234567", "0100-123-4567"]) {
       const agent = createAgent(SITE_ORIGIN);
@@ -279,7 +356,7 @@ describe("signing in", () => {
 
   it("refuses a suspended customer", async () => {
     await verifiedCustomer();
-    await prisma.customer.update({ where: { email: EMAIL }, data: { status: "SUSPENDED" } });
+    await prisma.customer.updateMany({ where: { email: EMAIL }, data: { status: "SUSPENDED" } });
 
     const response = await signIn(createAgent(SITE_ORIGIN), EMAIL);
     expect(response.status).toBe(403);
@@ -332,7 +409,7 @@ describe("sessions", () => {
 
   it("stops refreshing a customer who was suspended", async () => {
     const agent = await verifiedCustomer();
-    await prisma.customer.update({ where: { email: EMAIL }, data: { status: "SUSPENDED" } });
+    await prisma.customer.updateMany({ where: { email: EMAIL }, data: { status: "SUSPENDED" } });
 
     expect(
       await (await agent.request("/v1/site/auth/refresh", { method: "POST" })).json(),
@@ -379,7 +456,7 @@ describe("resetting a password", () => {
     await verifiedCustomer();
     const agent = createAgent(SITE_ORIGIN);
     await requestReset(agent);
-    await prisma.customer.update({
+    await prisma.customer.updateMany({
       where: { email: EMAIL },
       data: { passwordResetExpiresAt: new Date(Date.now() - 1000) },
     });
