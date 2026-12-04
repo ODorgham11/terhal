@@ -39,7 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/Table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { toast } from "@/components/ui/Toast";
 import { useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -68,9 +68,9 @@ export function AdminsScreen() {
   });
   const count = (value: number | undefined) =>
     value !== undefined && (
-      <span className="ms-1.5 text-xs text-muted tabular-nums">
+      <TabCount>
         <FadeText value={value} />
-      </span>
+      </TabCount>
     );
 
   return (
