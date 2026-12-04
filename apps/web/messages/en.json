@@ -1774,11 +1774,76 @@
       "firstTitle": "No staff yet",
       "firstBody": "Invite the first staff member with team access. They can then invite everyone else from the dashboard's Team page."
     },
+    "admins": {
+      "title": "Admins",
+      "description": "Who can use the admin panel. Inviting, deactivating and resetting two-factor each ask for a code from your authenticator.",
+      "inviteAdmin": "Invite admin",
+      "admins": "Admins",
+      "invitations": "Invitations",
+      "you": "(you)",
+      "never": "Never",
+      "seeded": "First admin setup",
+      "menu": "Actions for {name}",
+      "twoFactorOn": "On",
+      "twoFactorPending": "Reset, not set up",
+      "statuses": {
+        "ACTIVE": "Active",
+        "INACTIVE": "Deactivated"
+      },
+      "columns": {
+        "admin": "Admin",
+        "twoFactor": "Two-factor",
+        "lastActive": "Last active",
+        "status": "Status",
+        "email": "Email",
+        "invitedBy": "Invited by",
+        "expires": "Expires"
+      },
+      "deactivate": {
+        "action": "Deactivate",
+        "title": "Deactivate {name}?",
+        "description": "They're signed out everywhere and can't sign in until an admin reactivates them.",
+        "submit": "Deactivate",
+        "done": "{name} was deactivated."
+      },
+      "reactivate": {
+        "action": "Reactivate",
+        "title": "Reactivate {name}?",
+        "description": "They can sign in to the admin panel again.",
+        "submit": "Reactivate",
+        "done": "{name} was reactivated."
+      },
+      "resetTwoFactor": {
+        "action": "Reset two-factor",
+        "title": "Reset two-factor for {name}?",
+        "description": "They're signed out, and set up a new authenticator the next time they sign in. Use this when they lose their phone.",
+        "submit": "Reset two-factor",
+        "done": "Two-factor was reset for {name}."
+      },
+      "noInvitations": "No open invitations",
+      "noInvitationsHint": "Invitations that haven't been accepted yet show here.",
+      "resend": "Send a new link",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke this invitation?",
+      "revokeDescription": "The link sent to {email} stops working.",
+      "revoked": "Invitation revoked.",
+      "invite": {
+        "title": "Invite an admin",
+        "description": "They get an email with a link to create their admin account.",
+        "to": "Sending the invitation to <email></email>.",
+        "submit": "Send invitation",
+        "sent": "Invitation sent to {email}.",
+        "changeEmail": "Use a different email",
+        "cancel": "Cancel",
+        "next": "Next"
+      }
+    },
     "nav": {
       "label": "Admin menu",
       "home": "Terhal admin home",
       "openMenu": "Open the menu",
       "staff": "Staff",
+      "admins": "Admins",
       "badge": "Admin panel"
     }
   }
