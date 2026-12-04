@@ -30,16 +30,24 @@ const workers = (Object.entries(all) as [QueueName, Processor][]).map(([name, pr
   return worker;
 });
 
+// A scheduled run leaves nothing behind once it's done: BullMQ keeps finished jobs by default, and the 5-second
+// notification sweep alone adds about 17,000 a day to a queue Redis that never evicts. Failures are kept a week (age is
+// in seconds) to look into, and at most 1,000, in case a sweep fails every 5 seconds.
+const scheduled = {
+  removeOnComplete: true,
+  removeOnFail: { age: 7 * 24 * 60 * 60, count: 1000 },
+};
+
 // Repeatable jobs. The scheduler id is the job's name, so every start replaces the schedule instead of adding one.
 await Promise.all([
   ...Object.entries(tripJobs).map(([name, { every }]) =>
-    queues.trips.upsertJobScheduler(name, { every }, { name, data: {} }),
+    queues.trips.upsertJobScheduler(name, { every }, { name, data: {}, opts: scheduled }),
   ),
   ...Object.entries(fleetJobs).map(([name, { every }]) =>
-    queues.fleet.upsertJobScheduler(name, { every }, { name, data: {} }),
+    queues.fleet.upsertJobScheduler(name, { every }, { name, data: {}, opts: scheduled }),
   ),
   ...Object.entries(notificationJobs).map(([name, { every }]) =>
-    queues.notifications.upsertJobScheduler(name, { every }, { name, data: {} }),
+    queues.notifications.upsertJobScheduler(name, { every }, { name, data: {}, opts: scheduled }),
   ),
 ]);
 // The monthly report, on a cron in Cairo time.

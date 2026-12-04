@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { FadeText, Swap, fade } from "@/components/ui/Motion";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { toast } from "@/components/ui/Toast";
 import { call, staffApi, useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -85,9 +85,9 @@ function Inbox() {
           <TabsTrigger value="true">
             {t("unread")}
             {count > 0 && (
-              <span className="ms-1.5 text-xs text-muted tabular-nums">
+              <TabCount>
                 <FadeText value={count} />
-              </span>
+              </TabCount>
             )}
           </TabsTrigger>
         </TabsList>

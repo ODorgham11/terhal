@@ -52,4 +52,8 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  .finally(() => prisma.$disconnect());
+  // Exit once done: the app modules it imports open Redis connections that would keep the process waiting.
+  .finally(async () => {
+    await prisma.$disconnect();
+    process.exit();
+  });

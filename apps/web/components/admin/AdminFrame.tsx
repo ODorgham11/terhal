@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { Dialog } from "radix-ui";
-import { IconLogout, IconMenu2, IconUsers } from "@tabler/icons-react";
+import { IconLogout, IconMenu2, IconShieldLock, IconUsers } from "@tabler/icons-react";
 import type { Admin } from "@terhal/contracts";
 import logo from "@/assets/logo.png";
 import logoMark from "@/assets/logo-mark.png";
@@ -22,7 +22,10 @@ import { useSeededSession } from "@/lib/session/sessions";
 import { useSignOut } from "@/lib/session/useSignOut";
 
 // The admin panel's menu. One page for now; more go here as they're built.
-const items = [{ key: "staff", href: "/", icon: IconUsers }] as const;
+const items = [
+  { key: "staff", href: "/", icon: IconUsers },
+  { key: "admins", href: "/admins", icon: IconShieldLock },
+] as const;
 
 // The signed-in admin panel, in the staff dashboard's frame: the sidebar on the inline start (full on desktops, an
 // icon rail on tablets, a slide-in menu on phones), the top bar, then the page. Starts from the admin the layout's server
