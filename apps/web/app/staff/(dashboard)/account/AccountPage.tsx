@@ -31,7 +31,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { toast } from "@/components/ui/Toast";
 import { locales, type Locale } from "@/i18n/locales";
 import { setLocaleCookie } from "@/i18n/set-locale";
@@ -74,9 +74,9 @@ function Account({ staff }: { staff: Staff }) {
           <TabsTrigger value="devices">
             {t("tabs.devices")}
             {devices !== undefined && (
-              <span className="ms-1.5 text-xs text-muted tabular-nums">
+              <TabCount>
                 <FadeText value={devices} />
-              </span>
+              </TabCount>
             )}
           </TabsTrigger>
         </TabsList>

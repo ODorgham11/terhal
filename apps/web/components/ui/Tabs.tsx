@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Tabs as Primitive } from "radix-ui";
 import { cn } from "@/lib/cn";
 
@@ -9,7 +9,10 @@ import { cn } from "@/lib/cn";
 //   <Tabs defaultValue="active">
 //     <TabsList aria-label={t("filter")}>
 //       <TabsTrigger value="active">{t("active")}</TabsTrigger>
-//       <TabsTrigger value="archived">{t("archived")}</TabsTrigger>
+//       <TabsTrigger value="archived">
+//         {t("archived")}
+//         <TabCount><FadeText value={archived} /></TabCount>
+//       </TabsTrigger>
 //     </TabsList>
 //     <TabsContent value="active">…</TabsContent>
 //     <TabsContent value="archived">…</TabsContent>
@@ -31,11 +34,20 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof Primi
   return (
     <Primitive.Trigger
       className={cn(
-        "-mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted transition-colors outline-none hover:text-foreground focus-visible:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary",
+        "group -mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted transition-colors outline-none hover:text-foreground focus-visible:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary",
         className,
       )}
       {...props}
     />
+  );
+}
+
+// A tab's count, in a pill that stands out from the page: gray on a tab, maroon on the selected one, like its underline.
+export function TabCount({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-input px-1.5 text-xs leading-none font-medium text-foreground tabular-nums transition-colors group-data-[state=active]:bg-primary group-data-[state=active]:text-primary-foreground">
+      {children}
+    </span>
   );
 }
 

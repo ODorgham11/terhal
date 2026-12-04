@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/Table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { TabCount, Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { call, staffApi, useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
@@ -59,9 +59,9 @@ function TripClasses() {
 
   const count = (query: typeof active) =>
     query.data && (
-      <span className="ms-1.5 text-xs text-muted tabular-nums">
+      <TabCount>
         <FadeText value={query.data.data.length} />
-      </span>
+      </TabCount>
     );
 
   return (
