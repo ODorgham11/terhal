@@ -45,7 +45,7 @@
   --chart-1: #a8384c;
   --chart-2: #c97a5f;
 
-  /* The customer site and the admin panel use IBM Plex Sans Arabic (app/layout.tsx); the staff dashboard below. */
+  /* The customer site uses IBM Plex Sans Arabic (app/site/layout.tsx); the staff dashboard and the admin panel below. */
   --font-host: var(--font-plex);
 
   color-scheme: light;

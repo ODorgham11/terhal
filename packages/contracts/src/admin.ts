@@ -95,6 +95,8 @@ export const AdminInvitation = z
     description: "A pending invitation: not accepted, revoked or expired.",
   });
 
+export type AdminInvitation = z.infer<typeof AdminInvitation>;
+
 // Passwords
 
 export const RequestAdminPasswordReset = z
@@ -147,6 +149,8 @@ export const AdminAccount = z
     createdAt: z.iso.datetime(),
   })
   .meta({ id: "AdminAccount" });
+
+export type AdminAccount = z.infer<typeof AdminAccount>;
 
 // Two-factor resets
 

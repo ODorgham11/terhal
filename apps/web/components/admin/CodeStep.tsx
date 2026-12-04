@@ -8,10 +8,15 @@ import { CodeInput } from "@/components/ui/CodeInput";
 import { Field } from "@/components/ui/Field";
 import { useErrorMessage } from "@/lib/api";
 
-type Props = { submitLabel: string; onSubmit: (code: string) => Promise<void> };
+type Props = {
+  submitLabel: string;
+  onSubmit: (code: string) => Promise<void>;
+  // Danger for a step that takes something away (deactivating an admin).
+  tone?: "primary" | "danger";
+};
 
 // Six digits from the authenticator app, sent as soon as the last one is typed.
-export function CodeStep({ submitLabel, onSubmit }: Props) {
+export function CodeStep({ submitLabel, onSubmit, tone = "primary" }: Props) {
   const t = useTranslations("admin.auth");
   const errorMessage = useErrorMessage();
   const [code, setCode] = useState("");
@@ -46,6 +51,7 @@ export function CodeStep({ submitLabel, onSubmit }: Props) {
       </Field>
       <Button
         className="w-full"
+        variant={tone}
         loading={busy}
         disabled={code.length !== 6}
         onClick={() => void send(code)}

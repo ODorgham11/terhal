@@ -39,11 +39,17 @@ export function StaffShellSkeleton({
           {tools && <Skeleton className="size-10 rounded-lg" />}
         </header>
         <main className="flex flex-1 flex-col gap-6 p-4 md:p-6 xl:p-8">
-          {pathname === "/" && tools ? <OverviewSkeleton /> : <PageSkeleton />}
+          <ContentSkeleton overview={pathname === "/" && tools} />
         </main>
       </div>
     </div>
   );
+}
+
+// A page's content in gray: the overview's own layout, or any other page's header and a table-sized card. The shell
+// above shows it while the session is checked, and loading.tsx while the next page renders on the server.
+export function ContentSkeleton({ overview = false }: { overview?: boolean }) {
+  return overview ? <OverviewSkeleton /> : <PageSkeleton />;
 }
 
 // Four groups of links, roughly the size of a full menu; the real one may have fewer.

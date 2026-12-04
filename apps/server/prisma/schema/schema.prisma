@@ -4,9 +4,12 @@
 // Optional relations use onDelete: Restrict, so deleting a row that others still point at fails instead of silently
 // nulling their reference.
 
+// relationJoins loads a query's relations in one SQL statement (LATERAL joins) instead of one query per relation, since
+// every round trip to Neon costs a few milliseconds. With it on, "join" is the default load strategy.
 generator client {
-  provider = "prisma-client"
-  output   = "../../generated/prisma"
+  provider        = "prisma-client"
+  output          = "../../generated/prisma"
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
