@@ -101,6 +101,7 @@
               "PLATE_NUMBER_TAKEN",
               "OFFICE_NAME_TAKEN",
               "OFFICE_REQUIRES_EXTERNAL",
+              "LICENSE_REQUIRED",
               "OFFICE_NOT_AVAILABLE",
               "LOCATION_NOT_AVAILABLE",
               "IMAGE_TYPE_NOT_ALLOWED",
@@ -2037,12 +2038,18 @@
             "example": "+201001234567"
           },
           "licenseNumber": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1,
             "maxLength": 50
           },
           "licenseExpiresAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "nationalId": {
@@ -2075,9 +2082,7 @@
         "required": [
           "firstName",
           "lastName",
-          "phone",
-          "licenseNumber",
-          "licenseExpiresAt"
+          "phone"
         ]
       },
       "UpdateDriver": {
@@ -2098,12 +2103,18 @@
             "example": "+201001234567"
           },
           "licenseNumber": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1,
             "maxLength": 50
           },
           "licenseExpiresAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "nationalId": {
@@ -14786,7 +14797,7 @@
             }
           },
           "422": {
-            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office.",
+            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office. LICENSE_REQUIRED: an internal driver needs a licence number and expiry.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14957,7 +14968,7 @@
             }
           },
           "422": {
-            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office.",
+            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office. LICENSE_REQUIRED: an internal driver needs a licence number and expiry.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -189,7 +189,7 @@ describe("the other CSVs", () => {
       "id,firstName,lastName,phone,isExternal,office,licenseNumber,licenseExpiresAt,nationalId,amountOwed,archivedAt,createdAt",
     );
     expect(drivers.lines[1]).toContain(
-      `${driver.id},${driver.firstName},Test,'${driver.phone},false,,,,,-40.00,,`,
+      `${driver.id},${driver.firstName},Test,'${driver.phone},false,,${driver.licenseNumber},2030-01-01,,-40.00,,`,
     );
 
     const vehicles = await download(agent, "/v1/staff/exports/vehicles.csv");

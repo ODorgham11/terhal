@@ -149,21 +149,33 @@ describe("the location tree", () => {
   });
 });
 
-const driver = (data: { isExternal?: boolean; officeId?: string } = {}) =>
-  prisma.driver.create({
+const driver = (
+  data: { isExternal?: boolean; officeId?: string; licenseExpiresAt?: null } = {},
+) => {
+  const digits = Math.random().toString().slice(2, 10);
+  return prisma.driver.create({
     data: {
       firstName: "D",
       lastName: "R",
-      phone: `+2010${Math.random().toString().slice(2, 10)}`,
+      phone: `+2010${digits}`,
+      licenseNumber: `LIC-${digits}`,
+      licenseExpiresAt: new Date("2030-01-01"),
       ...data,
     },
   });
+};
 
 describe("a driver's identity", () => {
   it("has a 14-digit national ID, and no national ID or licence twice", async () => {
     await expect(
       prisma.driver.create({
-        data: { firstName: "D", lastName: "R", phone: "+201011111111", nationalId: "123" },
+        data: {
+          firstName: "D",
+          lastName: "R",
+          phone: "+201011111111",
+          nationalId: "123",
+          isExternal: true,
+        },
       }),
     ).rejects.toThrow(/Driver_national_id_format/);
     await prisma.driver.create({
@@ -171,6 +183,7 @@ describe("a driver's identity", () => {
         firstName: "D",
         lastName: "R",
         phone: "+201011111112",
+        isExternal: true,
         nationalId: "29801011234567",
         licenseNumber: "Ab-1",
       },
@@ -181,15 +194,42 @@ describe("a driver's identity", () => {
           firstName: "D",
           lastName: "R",
           phone: "+201011111113",
+          isExternal: true,
           nationalId: "29801011234567",
         },
       }),
     ).rejects.toThrow(/nationalId/);
     await expect(
       prisma.driver.create({
-        data: { firstName: "D", lastName: "R", phone: "+201011111114", licenseNumber: "AB-1" },
+        data: {
+          firstName: "D",
+          lastName: "R",
+          phone: "+201011111114",
+          isExternal: true,
+          licenseNumber: "AB-1",
+        },
       }),
     ).rejects.toThrow(/Driver_licenseNumber_key|Unique constraint/);
+  });
+
+  it("has a licence number and expiry while internal", async () => {
+    await expect(
+      prisma.driver.create({ data: { firstName: "D", lastName: "R", phone: "+201011111115" } }),
+    ).rejects.toThrow(/Driver_internal_license/);
+    await expect(
+      prisma.driver.create({
+        data: {
+          firstName: "D",
+          lastName: "R",
+          phone: "+201011111116",
+          licenseExpiresAt: new Date("2030-01-01"),
+        },
+      }),
+    ).rejects.toThrow(/Driver_internal_license/);
+    const external = await driver({ isExternal: true, licenseExpiresAt: null });
+    await expect(
+      prisma.driver.update({ where: { id: external.id }, data: { isExternal: false } }),
+    ).rejects.toThrow(/Driver_internal_license/);
   });
 });
 
@@ -211,7 +251,13 @@ describe("the driver ledger", () => {
     ).rejects.toThrow(/Driver_amount_owed_from_ledger/);
     await expect(
       prisma.driver.create({
-        data: { firstName: "D", lastName: "R", phone: "+201099999999", amountOwed: "10" },
+        data: {
+          firstName: "D",
+          lastName: "R",
+          phone: "+201099999999",
+          isExternal: true,
+          amountOwed: "10",
+        },
       }),
     ).rejects.toThrow(/Driver_amount_owed_from_ledger/);
   });

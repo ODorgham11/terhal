@@ -206,6 +206,8 @@ export const fleet = async ({
       phone: `+20122000${n}`,
       isExternal: external,
       officeId,
+      // An internal driver needs a licence (Driver_internal_license).
+      ...(external ? {} : { licenseNumber: `LIC-${n}`, licenseExpiresAt: new Date("2030-01-01") }),
     },
   });
   const vehicle = await prisma.vehicle.create({

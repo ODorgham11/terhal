@@ -110,6 +110,7 @@
       "PLATE_NUMBER_TAKEN": "Another vehicle has this plate number.",
       "OFFICE_NAME_TAKEN": "Another office has this name.",
       "OFFICE_REQUIRES_EXTERNAL": "Only an external driver or vehicle can come through an office.",
+      "LICENSE_REQUIRED": "An internal driver needs a licence number and expiry.",
       "OFFICE_NOT_AVAILABLE": "That office doesn't exist or is archived.",
       "LOCATION_NOT_AVAILABLE": "That place doesn't exist or has been deleted.",
       "LOCATION_NOT_FLEXIBLE": "That place can't be booked as a whole. Pick a district or an area in it.",

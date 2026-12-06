@@ -96,8 +96,9 @@ const DriverFields = {
   firstName: Name("First name"),
   lastName: Name("Last name"),
   phone: Phone,
-  licenseNumber: Text("Licence number", 50),
-  licenseExpiresAt: z.iso.date({ error: "Licence expiry must be a date (YYYY-MM-DD)." }),
+  // Both required for an internal driver, optional for an external one (Driver_internal_license).
+  licenseNumber: Text("Licence number", 50).nullable(),
+  licenseExpiresAt: z.iso.date({ error: "Licence expiry must be a date (YYYY-MM-DD)." }).nullable(),
   // Unique across drivers, like the licence number and the phone (Driver_nationalId_key, Driver_licenseNumber_key).
   nationalId: NationalId.nullable(),
   isExternal: z.boolean({ error: "External must be true or false." }),
@@ -109,10 +110,29 @@ const DriverFields = {
 export const CreateDriver = z
   .object({
     ...DriverFields,
+    licenseNumber: DriverFields.licenseNumber.optional(),
+    licenseExpiresAt: DriverFields.licenseExpiresAt.optional(),
     nationalId: DriverFields.nationalId.optional(),
     isExternal: DriverFields.isExternal.default(false),
     officeId: DriverFields.officeId.optional(),
     notes: DriverFields.notes.optional(),
+  })
+  .superRefine((driver, context) => {
+    if (driver.isExternal) return;
+    if (!driver.licenseNumber) {
+      context.addIssue({
+        code: "custom",
+        path: ["licenseNumber"],
+        message: "An internal driver needs a licence number.",
+      });
+    }
+    if (!driver.licenseExpiresAt) {
+      context.addIssue({
+        code: "custom",
+        path: ["licenseExpiresAt"],
+        message: "An internal driver needs a licence expiry.",
+      });
+    }
   })
   .meta({ id: "CreateDriver" });
 

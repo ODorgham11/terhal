@@ -61,6 +61,8 @@ export const errorCodes = [
   "OFFICE_NAME_TAKEN",
   // Only an external driver or vehicle can come through an office.
   "OFFICE_REQUIRES_EXTERNAL",
+  // An internal driver needs a licence number and expiry; only an external one can go without.
+  "LICENSE_REQUIRED",
   // The office named in the request doesn't exist or is archived.
   "OFFICE_NOT_AVAILABLE",
   // The location named in the request doesn't exist or is deleted.

@@ -66,14 +66,15 @@ const findDriver = async (id: string) => {
 
 export const getDriver = async (id: string) => toDriver(await findDriver(id));
 
-// The licence expiry is a date (YYYY-MM-DD), stored as a date column.
-const expiry = (date: string | undefined) => (date ? new Date(date) : undefined);
+// The licence expiry is a date (YYYY-MM-DD), stored as a date column. Null clears it (external drivers only).
+const expiry = (date: string | null | undefined) =>
+  date === undefined ? undefined : date === null ? null : new Date(date);
 
 export const createDriver = async (input: CreateDriver, actor: StaffActor) => {
   const id = await prisma
     .$transaction(async (tx) => {
       await assertOfficeAvailable(tx, input.officeId);
-      const data = { ...input, licenseExpiresAt: new Date(input.licenseExpiresAt) };
+      const data = { ...input, licenseExpiresAt: expiry(input.licenseExpiresAt) };
       const driver = await tx.driver.create({ data, select: { id: true } });
       await recordAudit(
         {

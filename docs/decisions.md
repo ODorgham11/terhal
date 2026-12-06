@@ -359,8 +359,10 @@ How the fleet and office routes ([domains.md](domains.md), F and O) settle what 
   (signed, never zero, note required). Reading the ledger needs `fleet`, as the route table says, not `trips`. Archived
   drivers can still be paid. The response carries the new balance read back after the trigger ran.
 - **Licences:** `licenseExpiresSoon` is true for a licence that has expired or expires within 30 days, by Cairo's date;
-  `licenseExpiring=true` filters on the same. The columns stay nullable in the database (rows from before); the API
-  requires both on create and never clears them.
+  `licenseExpiring=true` filters on the same. The number and the expiry are required only for internal drivers
+  (2026-12-06): an external driver can be added without them or have them cleared, and the `Driver_internal_license`
+  check (added `NOT VALID`, so older rows aren't checked until they're changed) answers `422 LICENSE_REQUIRED` when an
+  internal driver would be left without either.
 - **Search:** drivers, vehicles and offices have no search column, so what's typed is normalized (`normalizeSearch`)
   and each word must be contained, case-insensitively, in one of the fields. Typing "احمد" finds "احمد" and so does
   "أحمد", but "احمد" doesn't find a stored "أحمد"; add search columns if that matters.
