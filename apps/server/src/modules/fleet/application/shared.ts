@@ -111,6 +111,14 @@ export const fleetWriteError = (error: unknown): never => {
       cause: error,
     });
   }
+  if (check === "Driver_internal_license") {
+    throw new AppError({
+      code: "LICENSE_REQUIRED",
+      status: 422,
+      detail: "An internal driver needs a licence number and expiry.",
+      cause: error,
+    });
+  }
   throw error;
 };
 

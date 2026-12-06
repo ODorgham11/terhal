@@ -117,7 +117,7 @@ const update = createRoute({
   tags,
   summary: "Change a price",
   description:
-    "Only the price changes; a different route, class or body is another row. Needs `pricing`.",
+    "The price, and the link with the same route the other way: `bothWays` true links them (adding that row if it's missing), false unlinks them. While linked, the way back costs the way there times `multiplier`, and changing either price changes the other. A different route, class or body is another row. Needs `pricing`.",
   middleware: write,
   security,
   request: { params: IdParam, ...body(UpdatePricing) },
@@ -126,6 +126,9 @@ const update = createRoute({
     400: problemResponse("VALIDATION_FAILED"),
     ...signedIn,
     404: notFound,
+    409: problemResponse(
+      "PRICING_EXISTS: another change priced the other direction meanwhile; send it again.",
+    ),
     429: problemResponse("RATE_LIMITED"),
   },
 });
@@ -163,10 +166,7 @@ export const pricingRoutes = createRouter()
   )
   .openapi(bulk, async (c) => c.json(await bulkPricing(c.req.valid("json"), staffActor(c)), 200))
   .openapi(update, async (c) =>
-    c.json(
-      await updatePricing(c.req.valid("param").id, c.req.valid("json").price, staffActor(c)),
-      200,
-    ),
+    c.json(await updatePricing(c.req.valid("param").id, c.req.valid("json"), staffActor(c)), 200),
   )
   .openapi(remove, async (c) => {
     await deletePricing(c.req.valid("param").id, staffActor(c));

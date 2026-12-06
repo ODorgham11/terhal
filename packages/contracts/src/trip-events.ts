@@ -29,6 +29,10 @@ export const tripEventActions = {
 
   PAYMENT_RECORDED: "trip.payment_recorded",
 
+  // The trip joined or left a run (done with others in one outing).
+  RUN_JOINED: "trip.run_joined",
+  RUN_LEFT: "trip.run_left",
+
   // A return trip linked to or unlinked from this one.
   LINKED: "trip.linked",
   UNLINKED: "trip.unlinked",

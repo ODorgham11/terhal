@@ -236,6 +236,8 @@ const eventKeys: Record<string, string> = {
   "trip.payment_recorded": "paymentRecorded",
   "trip.linked": "linked",
   "trip.unlinked": "unlinked",
+  "trip.run_joined": "runJoined",
+  "trip.run_left": "runLeft",
 };
 
 export function ActivityCard({ events }: { events: TripEvent[] }) {

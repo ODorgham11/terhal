@@ -55,6 +55,7 @@ describe("adding prices", () => {
         class: { id: economy.id, nameEn: "Economy", nameAr: "اقتصادي", archived: false },
         car: "SEDAN",
         price: "1250.00",
+        link: null,
         active: true,
         updatedAt: expect.any(String) as unknown,
       },
@@ -265,7 +266,7 @@ describe("bulk upload", () => {
       },
     });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ created: 1, updated: 1, unchanged: 1 });
+    expect(await response.json()).toEqual({ created: 1, updated: 1, followed: 0, unchanged: 1 });
 
     const prices = await prisma.pricing.findMany({ orderBy: { price: "asc" } });
     expect(prices.map((row) => row.price.toFixed(2))).toEqual(["1100.00", "1200.00", "1500.00"]);
@@ -335,6 +336,208 @@ describe("bulk upload", () => {
       json: { rows: [row] },
     });
     expect(refused.status).toBe(403);
+  });
+});
+
+describe("linked return prices", () => {
+  interface Linked {
+    id: string;
+    from: { id: string };
+    price: string;
+    link: { partnerId: string; direction: "there" | "back"; multiplier: string } | null;
+  }
+  const patch = (agent: Agent, id: string, json: Record<string, unknown>) =>
+    agent.request(`/v1/staff/pricing/${id}`, { method: "PATCH", json });
+  const priceOf = async (id: string) =>
+    (await prisma.pricing.findUniqueOrThrow({ where: { id } })).price.toFixed(2);
+
+  const linkedPair = async (agent: Agent, multiplier?: string) => {
+    const { cairo, alexandria, economy } = await world();
+    const response = await post(agent, {
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "SEDAN",
+      price: "10000",
+      bothWays: true,
+      ...(multiplier && { multiplier }),
+    });
+    expect(response.status).toBe(201);
+    const { data } = (await response.json()) as { data: Linked[] };
+    const [there, back] = data as [Linked, Linked];
+    return { there, back, cairo, alexandria, economy };
+  };
+
+  it("adds the way back at the way there times the multiplier, linked", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { there, back } = await linkedPair(agent, "0.7");
+    expect(there).toMatchObject({
+      price: "10000.00",
+      link: { partnerId: back.id, direction: "there", multiplier: "0.70" },
+    });
+    expect(back).toMatchObject({
+      price: "7000.00",
+      link: { partnerId: there.id, direction: "back", multiplier: "0.70" },
+    });
+  });
+
+  it("links at ×1 when no multiplier is given", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { back } = await linkedPair(agent);
+    expect(back).toMatchObject({ price: "10000.00", link: { multiplier: "1.00" } });
+  });
+
+  it("changes the other direction with either price until unlinked", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { there, back } = await linkedPair(agent, "0.7");
+
+    expect((await patch(agent, there.id, { price: "12000" })).status).toBe(200);
+    expect(await priceOf(back.id)).toBe("8400.00");
+
+    // From the way back, the way there is its price divided by the multiplier.
+    expect((await patch(agent, back.id, { price: "7000" })).status).toBe(200);
+    expect(await priceOf(there.id)).toBe("10000.00");
+
+    // A new multiplier reworks the other direction from the price sent.
+    expect((await patch(agent, there.id, { price: "10000", multiplier: "0.5" })).status).toBe(200);
+    expect(await priceOf(back.id)).toBe("5000.00");
+
+    const unlinked = await patch(agent, back.id, { price: "6000", bothWays: false });
+    expect(await unlinked.json()).toMatchObject({ price: "6000.00", link: null });
+    expect(await priceOf(there.id)).toBe("10000.00");
+    expect((await patch(agent, there.id, { price: "11000" })).status).toBe(200);
+    expect(await priceOf(back.id)).toBe("6000.00");
+
+    const followed = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: back.id, action: auditActions.PRICING_UPDATED },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(followed).toMatchObject({
+      before: { price: "7000.00" },
+      after: { price: "8400.00" },
+    });
+  });
+
+  it("links an existing row, adding the other direction or linking the one there is", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const there = await prisma.pricing.create({
+      data: {
+        fromId: cairo.id,
+        toId: alexandria.id,
+        classId: economy.id,
+        car: "SUV",
+        price: "800",
+      },
+    });
+
+    const added = await patch(agent, there.id, {
+      price: "800",
+      bothWays: true,
+      multiplier: "1.25",
+    });
+    expect(await added.json()).toMatchObject({ link: { direction: "there", multiplier: "1.25" } });
+    const back = await prisma.pricing.findFirstOrThrow({ where: { returnOfId: there.id } });
+    expect(back).toMatchObject({ fromId: alexandria.id, toId: cairo.id, car: "SUV" });
+    expect(back.price.toFixed(2)).toBe("1000.00");
+
+    // Priced both ways but unlinked: linking from the way back makes the edited row the way there.
+    expect((await patch(agent, there.id, { price: "800", bothWays: false })).status).toBe(200);
+    const relinked = await patch(agent, back.id, { price: "1000", bothWays: true });
+    expect(await relinked.json()).toMatchObject({
+      link: { partnerId: there.id, direction: "there", multiplier: "1.00" },
+    });
+    expect(await priceOf(there.id)).toBe("1000.00");
+    expect(await prisma.pricing.count()).toBe(2);
+  });
+
+  it("refuses a worked-out price out of range and a link from a place to itself", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const tooMuch = await post(agent, {
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "VAN",
+      price: "200000",
+      bothWays: true,
+      multiplier: "10",
+    });
+    expect(tooMuch.status).toBe(400);
+    expect(await prisma.pricing.count()).toBe(0);
+
+    for (const multiplier of ["0", "10.5", "abc"]) {
+      const response = await post(agent, {
+        fromId: cairo.id,
+        toId: alexandria.id,
+        classId: economy.id,
+        car: "VAN",
+        price: "100",
+        bothWays: true,
+        multiplier,
+      });
+      expect(response.status).toBe(400);
+    }
+
+    const local = await prisma.pricing.create({
+      data: { fromId: cairo.id, toId: cairo.id, classId: economy.id, car: "VAN", price: "300" },
+    });
+    expect((await patch(agent, local.id, { price: "300", bothWays: true })).status).toBe(400);
+  });
+
+  it("keeps the way back, unlinked, when the way there is removed", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { there, back } = await linkedPair(agent, "0.7");
+    expect(
+      (await agent.request(`/v1/staff/pricing/${there.id}`, { method: "DELETE" })).status,
+    ).toBe(204);
+    expect(await prisma.pricing.findUniqueOrThrow({ where: { id: back.id } })).toMatchObject({
+      returnOfId: null,
+      returnMultiplier: null,
+    });
+    expect(await priceOf(back.id)).toBe("7000.00");
+  });
+
+  it("follows in a bulk upload, and refuses both directions changed apart", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { there, back, cairo, alexandria, economy } = await linkedPair(agent, "0.7");
+    const row = (fromId: string, toId: string, price: string) => ({
+      fromId,
+      toId,
+      classId: economy.id,
+      car: "SEDAN",
+      price,
+    });
+    const upload = (rows: unknown[]) =>
+      agent.request("/v1/staff/pricing", { method: "PUT", json: { rows } });
+
+    // Only the way there in the file: the way back follows.
+    const alone = await upload([row(cairo.id, alexandria.id, "20000")]);
+    expect(await alone.json()).toEqual({ created: 0, updated: 1, followed: 1, unchanged: 0 });
+    expect(await priceOf(back.id)).toBe("14000.00");
+
+    // An edited export: the way back's old price is still in the file, and it follows the change.
+    const edited = await upload([
+      row(cairo.id, alexandria.id, "10000"),
+      row(alexandria.id, cairo.id, "14000"),
+    ]);
+    expect(await edited.json()).toEqual({ created: 0, updated: 1, followed: 1, unchanged: 0 });
+    expect(await priceOf(back.id)).toBe("7000.00");
+
+    // Both changed, but not by the multiplier: nothing is saved.
+    const apart = await upload([
+      row(cairo.id, alexandria.id, "11000"),
+      row(alexandria.id, cairo.id, "9000"),
+    ]);
+    expect(apart.status).toBe(400);
+    expect(await priceOf(there.id)).toBe("10000.00");
+
+    // Both changed in step: saved as sent.
+    const together = await upload([
+      row(cairo.id, alexandria.id, "11000"),
+      row(alexandria.id, cairo.id, "7700"),
+    ]);
+    expect(await together.json()).toEqual({ created: 0, updated: 2, followed: 0, unchanged: 0 });
   });
 });
 

@@ -182,6 +182,20 @@ describe("the report link", () => {
     expect((await problem(await asDriver(token))).code).toBe("REPORT_LINK_INVALID");
   });
 
+  it("is made when it's first opened on a trip whose driver was written without one", async () => {
+    const { trip, driver } = await assignedTrip();
+    await prisma.trip.update({
+      where: { id: trip.id },
+      data: { reportTokenHash: null, reportTokenSalt: null, reportTokenExpiresAt: null },
+    });
+    const response = await getLink(trip.id);
+    expect(response.status).toBe(200);
+    const link = await json<Link>(response);
+    expect(link.driver.id).toBe(driver.id);
+    expect((await json<Link>(await getLink(trip.id))).url).toBe(link.url);
+    expect((await asDriver(tokenOf(link))).status).toBe(200);
+  });
+
   it("isn't there without a driver, and needs `trips`", async () => {
     const { trip } = await bookedTrip(site, world);
     const missing = await getLink(trip.id);
