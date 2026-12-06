@@ -86,6 +86,10 @@ export function Toaster() {
       {current.map((item) => {
         const { icon: Icon, color } = styles[item.tone];
         return (
+          // pointer-events-auto: an open dialog or drawer turns pointer events off on the body, which would leave a
+          // toast raised meanwhile with a close button that can't be clicked. Radix counts the toasts as part of the
+          // open layer, so clicking one doesn't close the dialog. Only the toasts, not the always-there viewport, so
+          // the empty corner never blocks the page.
           <Primitive.Root
             key={item.id}
             type={item.tone === "danger" ? "foreground" : "background"}
@@ -93,7 +97,7 @@ export function Toaster() {
             onOpenChange={(open) => {
               if (!open) dismiss(item.id);
             }}
-            className="animate-pop flex items-start gap-3 rounded-lg border border-border bg-surface p-4 shadow-lg data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=cancel]:translate-x-0 data-[swipe=cancel]:transition-transform"
+            className="animate-pop pointer-events-auto flex items-start gap-3 rounded-lg border border-border bg-surface p-4 shadow-lg data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x) data-[swipe=cancel]:translate-x-0 data-[swipe=cancel]:transition-transform"
           >
             <Icon aria-hidden className={cn("mt-0.5 size-5 shrink-0", color)} />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
