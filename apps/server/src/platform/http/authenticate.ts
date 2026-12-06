@@ -9,6 +9,8 @@ import {
   verifyChallenge,
   type Audience,
 } from "../crypto/jwt";
+import { cached } from "../cache/cache";
+import { SESSION_TAG, SESSION_TTL } from "../cache/sessions";
 import { hashToken } from "../crypto/tokens";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
@@ -135,18 +137,30 @@ const accessToken = async (c: Context, audience: Audience) => {
   return verifyAccessToken(audience, token);
 };
 
-// Every require* middleware loads the token's session and its account on every request, in one query. A token can't
-// reflect what happened after it was issued, so this is what makes signing out, revoking a session, resetting a
-// password, a deactivation or a permission change take effect at once.
-const isLive = (
-  session: { revokedAt: Date | null; expiresAt: Date } | null,
-  ownerId: string | undefined,
-  subject: string,
-) =>
+// Every require* middleware checks the token's session and its account on every request. A token can't reflect what
+// happened after it was issued, so this is what makes signing out, revoking a session, resetting a password, a
+// deactivation or a permission change take effect at once. The check is cached (platform/cache/sessions.ts), and any
+// write to a session or an account forgets the cache, so they still do.
+interface CachedSession {
+  ownerId: string;
+  revoked: boolean;
+  // Milliseconds: the cache holds JSON.
+  expiresAt: number;
+  status: string;
+}
+
+const isLive = <T extends CachedSession>(session: T | null, subject: string): session is T =>
   session !== null &&
-  ownerId === subject &&
-  session.revokedAt === null &&
-  session.expiresAt > new Date();
+  session.ownerId === subject &&
+  !session.revoked &&
+  session.expiresAt > Date.now();
+
+// One session's check, from the cache or Postgres.
+const sessionCheck = <T extends CachedSession>(
+  audience: keyof typeof SESSION_TAG,
+  id: string,
+  load: () => Promise<T | null>,
+) => cached(`session:${audience}:${id}`, { ttl: SESSION_TTL, tags: [SESSION_TAG[audience]] }, load);
 
 export interface AdminActor {
   adminId: string;
@@ -160,18 +174,28 @@ export const currentAdminSessionId = (c: Context) => (c.get("admin") as AdminAct
 export const requireAdmin = createMiddleware<{ Variables: { admin: AdminActor } }>(
   async (c, next) => {
     const { subject, sessionId } = await accessToken(c, "admin");
-    const session = await prisma.adminSession.findUnique({
-      where: { id: sessionId },
-      select: {
-        adminId: true,
-        revokedAt: true,
-        expiresAt: true,
-        admin: { select: { status: true } },
-      },
+    const session = await sessionCheck("admin", sessionId, async () => {
+      const row = await prisma.adminSession.findUnique({
+        where: { id: sessionId },
+        select: {
+          adminId: true,
+          revokedAt: true,
+          expiresAt: true,
+          admin: { select: { status: true } },
+        },
+      });
+      return (
+        row && {
+          ownerId: row.adminId,
+          revoked: row.revokedAt !== null,
+          expiresAt: row.expiresAt.getTime(),
+          status: row.admin.status,
+        }
+      );
     });
 
-    if (!session || !isLive(session, session.adminId, subject)) throw unauthenticated();
-    if (session.admin.status !== "ACTIVE") throw notActive("admin");
+    if (!isLive(session, subject)) throw unauthenticated();
+    if (session.status !== "ACTIVE") throw notActive("admin");
 
     c.set("admin", { adminId: subject, sessionId });
     await next();
@@ -189,21 +213,32 @@ export const currentStaff = (c: Context) => c.get("staff") as StaffActor;
 export const requireStaff = createMiddleware<{ Variables: { staff: StaffActor } }>(
   async (c, next) => {
     const { subject, sessionId } = await accessToken(c, "staff");
-    const session = await prisma.staffSession.findUnique({
-      where: { id: sessionId },
-      select: {
-        staffId: true,
-        revokedAt: true,
-        expiresAt: true,
-        staff: { select: { status: true, permissions: true } },
-      },
+    const session = await sessionCheck("staff", sessionId, async () => {
+      const row = await prisma.staffSession.findUnique({
+        where: { id: sessionId },
+        select: {
+          staffId: true,
+          revokedAt: true,
+          expiresAt: true,
+          staff: { select: { status: true, permissions: true } },
+        },
+      });
+      return (
+        row && {
+          ownerId: row.staffId,
+          revoked: row.revokedAt !== null,
+          expiresAt: row.expiresAt.getTime(),
+          status: row.staff.status,
+          permissions: row.staff.permissions,
+        }
+      );
     });
 
-    if (!session || !isLive(session, session.staffId, subject)) throw unauthenticated();
-    if (session.staff.status !== "ACTIVE") throw notActive("staff");
+    if (!isLive(session, subject)) throw unauthenticated();
+    if (session.status !== "ACTIVE") throw notActive("staff");
 
     // Permissions this version doesn't know (one since removed, say) are dropped rather than failing every request.
-    const stored = Array.isArray(session.staff.permissions) ? session.staff.permissions : [];
+    const stored = Array.isArray(session.permissions) ? session.permissions : [];
     const permissions = stored.filter(
       (value): value is StaffPermission => StaffPermission.safeParse(value).success,
     );
@@ -247,18 +282,28 @@ export const currentCustomerId = (c: Context) => (c.get("customer") as CustomerA
 // The signed in customer behind the access cookie, or a 401 (403 when the account isn't active).
 const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
   const { subject, sessionId } = await accessToken(c, "customer");
-  const session = await prisma.customerSession.findUnique({
-    where: { id: sessionId },
-    select: {
-      customerId: true,
-      revokedAt: true,
-      expiresAt: true,
-      customer: { select: { status: true } },
-    },
+  const session = await sessionCheck("customer", sessionId, async () => {
+    const row = await prisma.customerSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        customerId: true,
+        revokedAt: true,
+        expiresAt: true,
+        customer: { select: { status: true } },
+      },
+    });
+    return (
+      row && {
+        ownerId: row.customerId,
+        revoked: row.revokedAt !== null,
+        expiresAt: row.expiresAt.getTime(),
+        status: row.customer.status,
+      }
+    );
   });
 
-  if (!session || !isLive(session, session.customerId, subject)) throw unauthenticated();
-  if (session.customer.status !== "ACTIVE") throw notActive("customer");
+  if (!isLive(session, subject)) throw unauthenticated();
+  if (session.status !== "ACTIVE") throw notActive("customer");
   return { customerId: subject, sessionId };
 };
 
@@ -282,13 +327,28 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
   const token = guestToken(c);
   if (!token) throw unauthenticated();
 
-  const session = await prisma.guestSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: { id: true, phone: true, verifiedAt: true, expiresAt: true, revokedAt: true },
+  const tokenHash = hashToken(token);
+  const session = await sessionCheck("guest", tokenHash, async () => {
+    const row = await prisma.guestSession.findUnique({
+      where: { tokenHash },
+      select: { id: true, phone: true, verifiedAt: true, expiresAt: true, revokedAt: true },
+    });
+    // A guest's token is its own subject.
+    return (
+      row && {
+        id: row.id,
+        ownerId: tokenHash,
+        phone: row.phone,
+        verified: row.verifiedAt !== null,
+        revoked: row.revokedAt !== null,
+        expiresAt: row.expiresAt.getTime(),
+        status: "ACTIVE",
+      }
+    );
   });
 
-  if (!session || session.revokedAt || session.expiresAt <= new Date()) throw unauthenticated();
-  if (!session.verifiedAt) {
+  if (!isLive(session, tokenHash)) throw unauthenticated();
+  if (!session.verified) {
     throw new AppError({
       code: "VERIFICATION_REQUIRED",
       status: 403,
