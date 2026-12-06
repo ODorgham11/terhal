@@ -27,4 +27,6 @@ model Pricing {
   updatedAt DateTime @updatedAt
 
   @@unique([fromId, toId, classId, car])
+  @@index([toId])
+  @@index([classId])
 }

@@ -16,17 +16,13 @@ type Filter = { driverId: string } | { vehicleId: string } | { officeId: string 
 export function FleetTrips({ filter }: { filter: Filter }) {
   const t = useTranslations("staff.fleet");
   const errorMessage = useErrorMessage();
-  // From the start of today, so a trip under way this morning still shows.
-  const from = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  // From the start of Cairo's day, so a trip under way this morning still shows; the server picks them, soonest first.
   const trips = useQuery({
     queryKey: ["staff", "trips", { ...filter, upcoming: true }],
-    queryFn: () => listTrips({ ...filter, from, limit: "50" }),
+    queryFn: () => listTrips({ ...filter, upcoming: "true", limit: "8" }),
   });
 
-  const upcoming = (trips.data?.data ?? [])
-    .filter((trip) => trip.status !== "CANCELLED" && trip.status !== "COMPLETED")
-    .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate))
-    .slice(0, 8);
+  const upcoming = trips.data?.data ?? [];
   const state = trips.isPending
     ? "loading"
     : trips.isError

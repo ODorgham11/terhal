@@ -183,6 +183,10 @@ model Trip {
   @@index([officeId, pickupDate(sort: Desc), id(sort: Desc)])
   @@index([brandId])
   @@index([runId])
+  @@index([staffId])
+  @@index([classId])
+  @@index([pickupId])
+  @@index([dropoffId])
 }
 
 // One outing of a driver and a car, from taking the car to bringing it back, with two or more trips done back to back:
@@ -218,6 +222,7 @@ model Run {
   updatedAt DateTime @updatedAt
 
   @@index([driverId])
+  @@index([vehicleId])
 }
 
 model RunExpense {
@@ -262,10 +267,12 @@ model TripEvent {
 
   createdAt DateTime @default(now())
 
-  @@index([tripId])
+  // A trip's history in order (getTrip).
+  @@index([tripId, createdAt, id])
   @@index([customerId])
   @@index([guestSessionId])
   @@index([driverId])
+  @@index([staffId])
 }
 
 model TripReport {

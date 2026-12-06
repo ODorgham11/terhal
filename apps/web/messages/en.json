@@ -188,7 +188,8 @@
     }
   },
   "site": {
-    "title": "Terhal"
+    "title": "Terhal",
+    "description": "Book a car with a driver for trips across Egypt, between cities or across town."
   },
   "report": {
     "title": "Trip report",

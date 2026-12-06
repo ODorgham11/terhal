@@ -1,8 +1,8 @@
 # Performance
 
 > Where Terhal spends its time and what to change, from a read-only review of `apps/web`, `apps/server` and the Prisma
-> schema on 2026-12-02. Nothing here is built yet. The counts come from reading the code, not from a live environment;
-> anything marked _(est.)_ is an estimate. Step 1 of [the plan](#the-plan) is to measure them.
+> schema on 2026-12-02. [Progress](#progress) says what's built since. The counts come from reading the code, not from a
+> live environment; anything marked _(est.)_ is an estimate. Step 1 of [the plan](#the-plan) is to measure them.
 
 **The finding:** Terhal is slow in round trips, not in code. A signed-in request pays two database round trips before
 its handler runs, and Prisma loads every relation in its own query. Staff pages only ask for their data after the page's
@@ -185,3 +185,38 @@ they're safe to ship on their own (see architecture.md, Migrations).
 | 7. Lighter payloads          | One overview endpoint, slim list selects, server-side filters, thumbnails, stable photo URLs, lazy libraries | M    |
 | 8. The trip write path       | A booking's 40–50 round trips down to about 20                                                               | L    |
 | 9. Housekeeping              | Nightly prune, report regeneration on the queue, ranged upload confirm                                       | M    |
+
+## Progress
+
+**Built (2026-12-04, PR #43):** relation joins, the pool settings, `removeOnComplete` on the schedulers, and the trip
+list indexes (pickup date, the composite filters, the unassigned and price-request partial indexes).
+
+**Built (2026-12-06, `feature/queries-seo`):**
+
+- **Indexes** (`20261207000000_query_indexes`): customer `createdAt`, `AdminSession(adminId, revokedAt)`, trip
+  history in order, every unindexed foreign key, and `pg_trgm` indexes for searching trips (code, client name and
+  phone), customers and locations.
+- **A cache** (`platform/cache/cache.ts`): read-through, in the cache Redis, failing open to Postgres. Entries depend on
+  tags. The Prisma client forgets a model's tags on any write to it (`platform/cache/tags.ts`), so no write site can be
+  missed; raw SQL writes forget by hand. A write in a transaction forgets before it commits, so it forgets again 35 s
+  later, longer than any transaction runs.
+- **Cached:** session checks (2 min), the classes on offer, booking brands, the trips staff, the location tree's
+  version (1 h), the overview's counts and lists and the unread count (1 min), and analytics per range (10 min, also
+  forgotten by ledger entries, which move balances by a trigger).
+- **Fewer round trips:** a trip's links, report and run load with the trip itself; a guest's phone comes from sign-in;
+  a run's views and report take a few queries, not a few per trip; customer reads select only what they show.
+- **The overview** gets its lists from one endpoint (`GET /staff/overview/trips`), picked on the server, soonest first.
+  Fleet pages ask for `upcoming` trips. Both fix lists that showed the furthest trips instead of the soonest.
+- **The job gate's fallback** runs every 6 hours, not every hour.
+
+**Still open:**
+
+- Frontend 1, 2, 5, 6 (partly), 7, 8: server-side prefetch, thumbnails, lazy libraries.
+- Backend 4, the trip write path: a booking still makes about 40 round trips.
+- Backend 7: analytics' 13 queries could fold into about 6. It's cached now, so a view rarely runs them.
+- Backend 8: confirming an upload still downloads it.
+- Backend 9: `listNotifications` returns each notification's whole `data`; the customer site's trips use the staff
+  view's full select; `Promise.all` on a transaction client runs one query at a time (`joinRun`, pricing); every queue
+  worker runs one job at a time.
+- Database 6: the nightly prune.
+- Frontend 9: trip classes fetch both tabs for their counts, and the pickers cache the same list under another key.
