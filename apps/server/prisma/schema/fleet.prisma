@@ -116,6 +116,7 @@ model DriverTransaction {
 
   @@index([driverId, createdAt])
   @@index([tripId])
+  @@index([staffId])
 }
 
 model Vehicle {
@@ -191,4 +192,5 @@ model VehicleImageUpload {
 
   @@index([vehicleId])
   @@index([expiresAt])
+  @@index([staffId])
 }
