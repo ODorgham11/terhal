@@ -611,9 +611,9 @@ costs shared by the trips) and is reported once.
   piastres that add up (evenly when nothing was driven), and written as the trips' own expenses linked to the shared
   one (`TripExpense.runExpenseId`). So the ledger, analytics and exports read runs with no change. The driver's fee
   and office fees stay per trip.
-- **Not done yet:** the staff dashboard shows each trip's generated report but has no form to fill in or correct the
-  run's report; for now that's the API (`PUT /staff/trips/{id}/run-report`). The dashboard has no single-report form
-  either, so this matches what's there.
+- **Staff corrections:** the trip page fills in or edits a trip's report, or its run's (from the run card), with the
+  driver's form plus office fees, while the trip (every trip of the run) awaits it. The run's report gives each trip's
+  own costs apart from its shares (`trips[].expenses`), so editing it doesn't count the shares twice.
 
 ### Analytics reads across modules (2026-11-21)
 

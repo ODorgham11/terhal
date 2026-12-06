@@ -580,7 +580,11 @@
           "copyCode": "Copy code",
           "cancel": "Cancel trip",
           "reportLink": "Report link",
-          "edit": "Edit trip"
+          "edit": "Edit trip",
+          "fillReport": "Fill in report",
+          "editReport": "Edit report",
+          "fillRunReport": "Fill in the run's report",
+          "editRunReport": "Edit the run's report"
         },
         "done": {
           "confirm": "Trip confirmed",
@@ -811,6 +815,17 @@
           "removeTitle": "Take {code} out of the run?",
           "removeBody": "It'll need a report of its own. A run left with one trip ends.",
           "reportNote": "This trip's report is the run's: the driver sends one report for all its trips."
+        },
+        "reportEdit": {
+          "fillTitle": "Fill in the report for {code}",
+          "editTitle": "Edit the report for {code}",
+          "description": "Everything the driver would send, including office fees. Saving replaces the whole report.",
+          "runFillTitle": "Fill in the run's report",
+          "runEditTitle": "Edit the run's report",
+          "runDescription": "One report for all the run's trips. Each trip's report is made from it, with the shared costs split by distance.",
+          "save": "Save report",
+          "cancel": "Cancel",
+          "saved": "Report saved"
         }
       },
       "edit": {

@@ -9,6 +9,7 @@ import {
   IconChevronRight,
   IconCircleCheck,
   IconCopy,
+  IconFileText,
   IconPencil,
   IconDotsVertical,
   IconLink,
@@ -31,6 +32,7 @@ import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { LinkReturnDialog } from "@/components/staff/trips/detail/LinkReturnDialog";
 import { ProposePriceDialog } from "@/components/staff/trips/detail/ProposePriceDialog";
 import { ReportLinkDialog } from "@/components/staff/trips/detail/ReportLinkDialog";
+import { RunReportDrawer, TripReportDrawer } from "@/components/staff/trips/detail/ReportDrawer";
 import { RunCard, showsRun } from "@/components/staff/trips/detail/RunCard";
 import {
   ActivityCard,
@@ -71,7 +73,9 @@ type DialogName =
   | "cancel"
   | "reportLink"
   | "linkReturn"
-  | "unlink";
+  | "unlink"
+  | "report"
+  | "runReport";
 
 export function TripDetailPage({ id }: { id: string }) {
   return (
@@ -193,6 +197,20 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
     Boolean(trip.driver) &&
     (status === "CONFIRMED" || status === "IN_PROGRESS" || status === "AWAITING_REPORT");
   const linkable = status !== "CANCELLED" && status !== "COMPLETED";
+  // Staff fill in or correct the driver's report while the trip awaits it; a run's trips share the run's report, which
+  // waits for all of them.
+  const reportable = status === "AWAITING_REPORT" && Boolean(trip.driver);
+  const runReady = trip.run?.trips.every((item) => item.status === "AWAITING_REPORT") ?? false;
+  const report = trip.run
+    ? runReady && {
+        label: trip.run.submitted ? t("actions.editRunReport") : t("actions.fillRunReport"),
+        onClick: open("runReport"),
+      }
+    : reportable && {
+        label: trip.report ? t("actions.editReport") : t("actions.fillReport"),
+        onClick: open("report"),
+      };
+  const reportSent = trip.run ? trip.run.submitted : trip.report !== null;
 
   // The one thing to do next, as the page's main button.
   const primary =
@@ -211,7 +229,9 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         : status === "IN_PROGRESS"
           ? { label: t("actions.end"), icon: IconPlayerStop, onClick: open("end") }
           : status === "AWAITING_REPORT"
-            ? { label: t("actions.complete"), icon: IconCircleCheck, onClick: open("complete") }
+            ? report && !reportSent
+              ? { label: report.label, icon: IconFileText, onClick: report.onClick }
+              : { label: t("actions.complete"), icon: IconCircleCheck, onClick: open("complete") }
             : null;
 
   const banner =
@@ -283,6 +303,12 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
                 <DropdownMenuItem onSelect={open("assign")}>
                   <IconUserPlus aria-hidden className="size-4" stroke={1.75} />
                   {t("actions.changeAssignment")}
+                </DropdownMenuItem>
+              )}
+              {report && reportSent && (
+                <DropdownMenuItem onSelect={report.onClick}>
+                  <IconFileText aria-hidden className="size-4" stroke={1.75} />
+                  {report.label}
                 </DropdownMenuItem>
               )}
               {status === "IN_PROGRESS" && (
@@ -357,7 +383,9 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
             onLink={linkable && !trip.previousTrip ? open("linkReturn") : undefined}
             onUnlink={linkable ? open("unlink") : undefined}
           />
-          {showsRun(trip) && <RunCard trip={trip} />}
+          {showsRun(trip) && (
+            <RunCard trip={trip} onReport={trip.run && runReady ? open("runReport") : undefined} />
+          )}
         </div>
       </div>
 
@@ -371,6 +399,8 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
       <EditTripDrawer trip={trip} {...dialogProps("edit")} />
       <ReportLinkDialog trip={trip} {...dialogProps("reportLink")} />
       <LinkReturnDialog trip={trip} {...dialogProps("linkReturn")} />
+      <TripReportDrawer trip={trip} {...dialogProps("report")} />
+      <RunReportDrawer trip={trip} {...dialogProps("runReport")} />
       <ConfirmDialog
         {...dialogProps("confirm")}
         title={t("confirmTrip.title", { code: trip.code })}

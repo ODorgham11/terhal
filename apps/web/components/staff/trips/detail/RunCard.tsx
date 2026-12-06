@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { IconPlus } from "@tabler/icons-react";
+import { IconFileText, IconPlus } from "@tabler/icons-react";
 import { RUN_MAX_TRIPS, type TripDetail } from "@terhal/contracts";
 import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { SectionCard } from "@/components/staff/SectionCard";
@@ -28,8 +28,10 @@ export const showsRun = (trip: TripDetail) =>
   trip.run !== null ||
   (trip.driver !== null && trip.office === null && JOINABLE.has(trip.status) && !trip.report);
 
-export function RunCard({ trip }: { trip: TripDetail }) {
+// `onReport` opens the run's report, once every trip in it awaits the report.
+export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () => void }) {
   const t = useTranslations("staff.trips.detail.run");
+  const actions = useTranslations("staff.trips.detail.actions");
   const route = useRoute();
   const { dateTime } = useTripDates();
   const changed = useTripChanged();
@@ -148,6 +150,13 @@ export function RunCard({ trip }: { trip: TripDetail }) {
             </div>
           )}
         </div>
+      )}
+
+      {onReport && run && (
+        <Button variant="secondary" onClick={onReport}>
+          <IconFileText aria-hidden className="size-5" stroke={1.75} />
+          {actions(run.submitted ? "editRunReport" : "fillRunReport")}
+        </Button>
       )}
 
       <ConfirmDialog
