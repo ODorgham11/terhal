@@ -21,10 +21,15 @@ export function Tabs({ className, ...props }: ComponentProps<typeof Primitive.Ro
   return <Primitive.Root className={cn("flex flex-col gap-4", className)} {...props} />;
 }
 
+// Scrolls sideways when the tabs don't fit, never up and down. The line under the tabs is an inset shadow, not a border,
+// so the selected tab's underline covers it without reaching past the list (which would make it scroll vertically).
 export function TabsList({ className, ...props }: ComponentProps<typeof Primitive.List>) {
   return (
     <Primitive.List
-      className={cn("flex gap-1 overflow-x-auto border-b border-border", className)}
+      className={cn(
+        "flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)]",
+        className,
+      )}
       {...props}
     />
   );
@@ -34,7 +39,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof Primi
   return (
     <Primitive.Trigger
       className={cn(
-        "group -mb-px inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted transition-colors outline-none hover:text-foreground focus-visible:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary",
+        "group inline-flex items-center gap-2 border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-muted transition-colors outline-none hover:text-foreground focus-visible:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary",
         className,
       )}
       {...props}
