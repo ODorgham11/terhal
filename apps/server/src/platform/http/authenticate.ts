@@ -10,7 +10,7 @@ import {
   type Audience,
 } from "../crypto/jwt";
 import { cached } from "../cache/cache";
-import { SESSION_TAG, SESSION_TTL } from "../cache/sessions";
+import { SESSION_TAG, SESSION_TTL } from "../cache/tags";
 import { hashToken } from "../crypto/tokens";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
@@ -139,7 +139,7 @@ const accessToken = async (c: Context, audience: Audience) => {
 
 // Every require* middleware checks the token's session and its account on every request. A token can't reflect what
 // happened after it was issued, so this is what makes signing out, revoking a session, resetting a password, a
-// deactivation or a permission change take effect at once. The check is cached (platform/cache/sessions.ts), and any
+// deactivation or a permission change take effect at once. The check is cached (platform/cache/tags.ts), and any
 // write to a session or an account forgets the cache, so they still do.
 interface CachedSession {
   ownerId: string;

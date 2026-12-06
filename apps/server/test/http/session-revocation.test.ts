@@ -63,7 +63,7 @@ describe("ending a session", () => {
   });
 });
 
-// Session checks are cached (platform/cache/sessions.ts). Each case below makes a request first, so the check is cached
+// Session checks are cached (platform/cache/tags.ts). Each case below makes a request first, so the check is cached
 // when the change lands.
 describe("a change to an account after its session was checked", () => {
   it("takes a permission away at once, also when it's changed in a transaction", async () => {
