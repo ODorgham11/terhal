@@ -11,6 +11,7 @@ import {
   expenseTypes,
   type DriverTrip,
   type ExpenseType,
+  type TripReport,
 } from "@terhal/contracts";
 import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { cairoInstant, cairoParts } from "@/components/staff/booking/cairo";
@@ -25,7 +26,7 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { WholeNumberInput } from "@/components/ui/WholeNumberInput";
 import { toast } from "@/components/ui/Toast";
-import { call, isApiError, siteApi } from "@/lib/api";
+import { call, isApiError, siteApi, useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { reportKey } from "./keys";
 
@@ -33,7 +34,15 @@ import { reportKey } from "./keys";
 // The draft lives in this phone's storage until it's sent (D3 a: the API only takes the finished report).
 
 export type When = { date: string; time: string };
-export type Stop = { key: string; address: string; startedAt: When; endedAt: When; notes: string };
+export type Stop = {
+  key: string;
+  address: string;
+  // A stop sent as a pin (staff see it as its coordinates); typing an address replaces it.
+  pin?: { latitude: number; longitude: number };
+  startedAt: When;
+  endedAt: When;
+  notes: string;
+};
 export type Expense = { key: string; type: ExpenseType | ""; amount: string; notes: string };
 type Draft = {
   startedAt: When;
@@ -56,15 +65,20 @@ export const whenOf = (iso: string | null, fallbackDate: string): When =>
 
 export const instant = (when: When) => cairoInstant(when.date, when.time)?.toISOString() ?? "";
 
-const freshDraft = (trip: DriverTrip): Draft => {
+// A blank report for a trip, its days set to the pickup's and the times the trip was started and ended filled in.
+export const freshDraft = (trip: {
+  pickupDate: string;
+  startedAt?: string | null;
+  endedAt?: string | null;
+}): Draft => {
   const day = cairoParts(new Date(trip.pickupDate)).date;
   return {
-    startedAt: whenOf(trip.startedAt, day),
+    startedAt: whenOf(trip.startedAt ?? null, day),
     vehiclePickup: "",
     startMileage: "",
     pickupAt: { date: day, time: "" },
     dropoffAt: { date: day, time: "" },
-    endedAt: whenOf(trip.endedAt, day),
+    endedAt: whenOf(trip.endedAt ?? null, day),
     vehicleDropoff: "",
     endMileage: "",
     cashCollected: "",
@@ -75,9 +89,9 @@ const freshDraft = (trip: DriverTrip): Draft => {
 
 export const storageKey = (token: string) => `terhal.report.${token.slice(0, 16)}`;
 
-const loadDraft = (token: string): Draft | null => {
+const loadDraft = (key: string): Draft | null => {
   try {
-    const saved = window.localStorage.getItem(storageKey(token));
+    const saved = window.localStorage.getItem(key);
     return saved ? (JSON.parse(saved) as Draft) : null;
   } catch {
     return null;
@@ -102,7 +116,7 @@ const payloadOf = (draft: Draft) => ({
 
 export const stopsPayload = (stops: Stop[]) =>
   stops.map((stop) => ({
-    address: stop.address,
+    ...(stop.pin && stop.address.trim() === "" ? stop.pin : { address: stop.address }),
     startedAt: instant(stop.startedAt),
     endedAt: instant(stop.endedAt),
     ...(stop.notes.trim() && { notes: stop.notes }),
@@ -194,48 +208,33 @@ const errorsOf = (draft: Draft): Errors => {
   return errorsFrom(SubmitReport.safeParse(payload), payload);
 };
 
-export function ReportForm({ trip, token }: { trip: DriverTrip; token: string }) {
-  const t = useTranslations("report.form");
-  const client = useQueryClient();
-  const [draft, setDraft] = useState<Draft>(() => loadDraft(token) ?? freshDraft(trip));
+// Where a report is filled in: the driver's page (a card with its own button, sent after a confirmation, the draft
+// kept on the phone), or a staff drawer (a bare form its footer submits, nothing kept).
+export type Surface = { kind: "driver"; storage: string } | { kind: "staff"; formId: string };
+
+// Checking and sending a report, the same for a trip's and a run's: problems show once a send is tried, the API's own
+// field problems are kept until the next change, and anything else is shown (staff) or left to the confirmation
+// (driver).
+export function useReportSubmit({
+  surface,
+  problems,
+  send,
+}: {
+  surface: Surface;
+  problems: () => Errors;
+  send: () => Promise<void>;
+}) {
+  const errorMessage = useErrorMessage();
   const [tried, setTried] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [serverErrors, setServerErrors] = useState<Errors>({});
-  const errors = tried ? { ...errorsOf(draft), ...serverErrors } : {};
-  const message = (path: string) => (errors[path] ? t(`errors.${errors[path]}`) : undefined);
+  const [failure, setFailure] = useState<string | null>(null);
+  const frameId = useId();
+  const errors = tried ? { ...problems(), ...serverErrors } : {};
 
-  // Kept on the phone as it's typed, so a dropped signal or a closed tab loses nothing.
-  useEffect(() => {
+  const attempt = async () => {
     try {
-      window.localStorage.setItem(storageKey(token), JSON.stringify(draft));
-    } catch {
-      // Private browsing: the draft just isn't kept.
-    }
-  }, [draft, token]);
-
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    setDraft((current) => ({ ...current, [key]: value }));
-    setServerErrors({});
-  };
-
-  const review = () => {
-    setTried(true);
-    if (Object.keys(errorsOf(draft)).length > 0) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    setConfirming(true);
-  };
-
-  const submit = async () => {
-    try {
-      const parsed = SubmitReport.parse(payloadOf(draft));
-      const sent = await call(
-        siteApi.driver.report.$put({ header: { "report-token": token }, json: parsed }),
-      );
-      window.localStorage.removeItem(storageKey(token));
-      client.setQueryData(reportKey(token), sent);
-      toast.success(t("submit"));
+      await send();
     } catch (error) {
       if (isApiError(error) && error.code === "VALIDATION_FAILED") {
         setServerErrors(Object.fromEntries(error.errors.map((issue) => [issue.path, "invalid"])));
@@ -246,22 +245,203 @@ export function ReportForm({ trip, token }: { trip: DriverTrip; token: string })
     }
   };
 
-  const hasErrors = Object.keys(errors).length > 0;
+  const review = () => {
+    setTried(true);
+    setFailure(null);
+    if (Object.keys(problems()).length > 0) {
+      document.getElementById(frameId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (surface.kind === "driver") {
+      setConfirming(true);
+      return;
+    }
+    attempt().catch((error: unknown) => setFailure(errorMessage(error)));
+  };
+
+  return {
+    errors,
+    frameId,
+    review,
+    attempt,
+    confirming,
+    setConfirming,
+    failure,
+    // After any change: the API's problems were about what was there before.
+    changed: () => {
+      setServerErrors({});
+      setFailure(null);
+    },
+  };
+}
+
+// The report's frame on either surface: the title, the problems, the fields, then the driver's button and confirmation.
+export function ReportFrame({
+  surface,
+  submit,
+  title,
+  description,
+  confirmBody,
+  children,
+}: {
+  surface: Surface;
+  submit: ReturnType<typeof useReportSubmit>;
+  title: string;
+  description: string;
+  confirmBody: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations("report.form");
+  const hasErrors = Object.keys(submit.errors).length > 0;
+  const alerts = (
+    <AnimatePresence initial={false}>
+      {hasErrors && (
+        <motion.div key="fix" {...fade}>
+          <Alert tone="danger" title={t("fix")} />
+        </motion.div>
+      )}
+      {submit.failure && (
+        <motion.div key="failure" {...fade}>
+          <Alert tone="danger" title={submit.failure} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  if (surface.kind === "staff") {
+    return (
+      <form
+        id={surface.formId}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit.review();
+        }}
+        className="flex flex-col gap-5"
+      >
+        <div id={submit.frameId} className="flex flex-col gap-3 empty:hidden">
+          {alerts}
+        </div>
+        {children}
+      </form>
+    );
+  }
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-border bg-white p-5 shadow-xs">
+    <section
+      id={submit.frameId}
+      className="flex scroll-mt-20 flex-col gap-5 rounded-2xl border border-border bg-white p-5 shadow-xs"
+    >
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-lg leading-6 font-semibold text-foreground">{t("title")}</h2>
-        <p className="text-sm text-muted">{t("description")}</p>
+        <h2 className="text-lg leading-6 font-semibold text-foreground">{title}</h2>
+        <p className="text-sm text-muted">{description}</p>
       </div>
-      <AnimatePresence initial={false}>
-        {hasErrors && (
-          <motion.div key="fix" {...fade}>
-            <Alert tone="danger" title={t("fix")} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {alerts}
+      {children}
+      <Button size="lg" onClick={submit.review}>
+        {t("submit")}
+      </Button>
+      <ConfirmDialog
+        open={submit.confirming}
+        onOpenChange={submit.setConfirming}
+        title={t("confirmTitle")}
+        description={confirmBody}
+        confirmLabel={t("submit")}
+        onConfirm={submit.attempt}
+      />
+    </section>
+  );
+}
 
+// A trip's report as sent, as a draft to correct.
+export const draftFromReport = (report: TripReport): Draft => ({
+  startedAt: whenOf(report.startedAt, ""),
+  vehiclePickup: report.vehiclePickup,
+  startMileage: String(report.startMileage),
+  pickupAt: whenOf(report.pickupAt, ""),
+  dropoffAt: whenOf(report.dropoffAt, ""),
+  endedAt: whenOf(report.endedAt, ""),
+  vehicleDropoff: report.vehicleDropoff,
+  endMileage: String(report.endMileage),
+  cashCollected: Number(report.cashCollected) === 0 ? "" : report.cashCollected,
+  stops: report.stops.map(stopFromReport),
+  expenses: report.expenses.map(expenseFromReport),
+});
+
+export const stopFromReport = (stop: TripReport["stops"][number]): Stop => ({
+  key: stop.id,
+  address: stop.address ?? "",
+  ...(stop.latitude !== null &&
+    stop.longitude !== null && { pin: { latitude: stop.latitude, longitude: stop.longitude } }),
+  startedAt: whenOf(stop.startedAt, ""),
+  endedAt: whenOf(stop.endedAt, ""),
+  notes: stop.notes ?? "",
+});
+
+export const expenseFromReport = (expense: {
+  id: string;
+  type: ExpenseType;
+  amount: string;
+  notes: string | null;
+}): Expense => ({
+  key: expense.id,
+  type: expense.type,
+  amount: expense.amount,
+  notes: expense.notes ?? "",
+});
+
+// A trip's report, on the driver's page or in a staff drawer. `initial` is the draft to start from; `send` sends the
+// checked report.
+export function ReportEditor({
+  surface,
+  initial,
+  types = driverExpenses,
+  send,
+}: {
+  surface: Surface;
+  initial: () => Draft;
+  types?: readonly ExpenseType[];
+  send: (report: SubmitReport) => Promise<void>;
+}) {
+  const t = useTranslations("report.form");
+  const [draft, setDraft] = useState<Draft>(() =>
+    surface.kind === "driver" ? (loadDraft(surface.storage) ?? initial()) : initial(),
+  );
+  const submit = useReportSubmit({
+    surface,
+    problems: () => errorsOf(draft),
+    send: async () => {
+      await send(SubmitReport.parse(payloadOf(draft)));
+      if (surface.kind === "driver") window.localStorage.removeItem(surface.storage);
+    },
+  });
+  const message = (path: string) =>
+    submit.errors[path] ? t(`errors.${submit.errors[path]}`) : undefined;
+
+  // On the driver's phone, kept as it's typed, so a dropped signal or a closed tab loses nothing.
+  const storage = surface.kind === "driver" ? surface.storage : null;
+  useEffect(() => {
+    if (!storage) return;
+    try {
+      window.localStorage.setItem(storage, JSON.stringify(draft));
+    } catch {
+      // Private browsing: the draft just isn't kept.
+    }
+  }, [draft, storage]);
+
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    submit.changed();
+  };
+
+  return (
+    <ReportFrame
+      surface={surface}
+      submit={submit}
+      title={t("title")}
+      description={t("description")}
+      confirmBody={t("confirmBody")}
+    >
       <Group title={t("vehicleOut")}>
         <WhenField
           label={t("startedAt")}
@@ -339,25 +519,32 @@ export function ReportForm({ trip, token }: { trip: DriverTrip; token: string })
           />
         </Field>
         <ExpensesField
+          types={types}
           expenses={draft.expenses}
           onChange={(expenses) => set("expenses", expenses)}
           message={message}
         />
       </Group>
+    </ReportFrame>
+  );
+}
 
-      <Button size="lg" onClick={review}>
-        {t("submit")}
-      </Button>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("confirmTitle")}
-        description={t("confirmBody")}
-        confirmLabel={t("submit")}
-        onConfirm={submit}
-      />
-    </section>
+// The driver's own report, from the link.
+export function ReportForm({ trip, token }: { trip: DriverTrip; token: string }) {
+  const t = useTranslations("report.form");
+  const client = useQueryClient();
+  return (
+    <ReportEditor
+      surface={{ kind: "driver", storage: storageKey(token) }}
+      initial={() => freshDraft(trip)}
+      send={async (report) => {
+        const sent = await call(
+          siteApi.driver.report.$put({ header: { "report-token": token }, json: report }),
+        );
+        client.setQueryData(reportKey(token), sent);
+        toast.success(t("submit"));
+      }}
+    />
   );
 }
 

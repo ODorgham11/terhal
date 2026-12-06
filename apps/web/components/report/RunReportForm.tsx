@@ -3,40 +3,42 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
 import {
   RUN_SHARED_EXPENSES,
   SubmitRunReport,
-  type DriverRunTrip,
   type DriverTrip,
+  type ExpenseType,
+  type RunReport,
 } from "@terhal/contracts";
-import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { cairoParts } from "@/components/staff/booking/cairo";
 import { useRoute } from "@/components/staff/trips/format";
-import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { fade } from "@/components/ui/Motion";
 import { WholeNumberInput } from "@/components/ui/WholeNumberInput";
 import { toast } from "@/components/ui/Toast";
-import { call, isApiError, siteApi } from "@/lib/api";
+import { call, siteApi } from "@/lib/api";
 import { reportKey } from "./keys";
 import {
   ExpensesField,
   Group,
+  ReportFrame,
   StopsField,
   WhenField,
+  driverExpenses,
   errorsFrom,
+  expenseFromReport,
   expensesPayload,
   instant,
+  stopFromReport,
   stopsPayload,
   storageKey,
+  useReportSubmit,
   whenOf,
   type Errors,
   type Expense,
   type Stop,
+  type Surface,
   type When,
 } from "./ReportForm";
 
@@ -53,7 +55,7 @@ type TripDraft = {
   stops: Stop[];
   expenses: Expense[];
 };
-type Draft = {
+export type RunDraft = {
   startedAt: When;
   vehiclePickup: string;
   startMileage: string;
@@ -64,9 +66,19 @@ type Draft = {
   endMileage: string;
 };
 
-const dayOf = (trip: DriverRunTrip) => cairoParts(new Date(trip.pickupDate)).date;
+// A trip of the run as the form needs it: the driver's view or the staff trip page's both have this.
+export type RunTrip = {
+  code: string;
+  pickupDate: string;
+  pickup: { nameEn: string; nameAr: string };
+  dropoff: { nameEn: string; nameAr: string };
+  startedAt?: string | null;
+  endedAt?: string | null;
+};
 
-const freshTrip = (trip: DriverRunTrip): TripDraft => ({
+const dayOf = (trip: RunTrip) => cairoParts(new Date(trip.pickupDate)).date;
+
+const freshTrip = (trip: RunTrip): TripDraft => ({
   code: trip.code,
   pickupAt: { date: dayOf(trip), time: "" },
   dropoffAt: { date: dayOf(trip), time: "" },
@@ -76,7 +88,7 @@ const freshTrip = (trip: DriverRunTrip): TripDraft => ({
   expenses: [],
 });
 
-const freshDraft = (trips: DriverRunTrip[]): Draft => {
+export const freshRunDraft = (trips: RunTrip[]): RunDraft => {
   const first = trips[0];
   const last = trips.at(-1);
   return {
@@ -91,12 +103,32 @@ const freshDraft = (trips: DriverRunTrip[]): Draft => {
   };
 };
 
+// The run's report as sent, as a draft to correct: each trip's own costs, the shared ones apart.
+export const runDraftFromReport = (report: RunReport): RunDraft => ({
+  startedAt: whenOf(report.startedAt, ""),
+  vehiclePickup: report.vehiclePickup,
+  startMileage: String(report.startMileage),
+  trips: report.trips.map((part) => ({
+    code: part.code,
+    pickupAt: whenOf(part.report.pickupAt, ""),
+    dropoffAt: whenOf(part.report.dropoffAt, ""),
+    dropoffMileage: String(part.dropoffMileage),
+    cashCollected: Number(part.report.cashCollected) === 0 ? "" : part.report.cashCollected,
+    stops: part.report.stops.map(stopFromReport),
+    expenses: part.expenses.map(expenseFromReport),
+  })),
+  sharedExpenses: report.sharedExpenses.map(expenseFromReport),
+  vehicleDropoff: report.vehicleDropoff,
+  endedAt: whenOf(report.endedAt, ""),
+  endMileage: String(report.endMileage),
+});
+
 const runStorageKey = (token: string) => `${storageKey(token)}.run`;
 
-const loadDraft = (token: string): Draft | null => {
+const loadDraft = (key: string): RunDraft | null => {
   try {
-    const saved = window.localStorage.getItem(runStorageKey(token));
-    return saved ? (JSON.parse(saved) as Draft) : null;
+    const saved = window.localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as RunDraft) : null;
   } catch {
     return null;
   }
@@ -104,7 +136,7 @@ const loadDraft = (token: string): Draft | null => {
 
 const whole = (value: string) => (value === "" ? Number.NaN : Number(value));
 
-const payloadOf = (draft: Draft) => ({
+const payloadOf = (draft: RunDraft) => ({
   startedAt: instant(draft.startedAt),
   vehiclePickup: draft.vehiclePickup,
   startMileage: whole(draft.startMileage),
@@ -123,7 +155,7 @@ const payloadOf = (draft: Draft) => ({
   endMileage: whole(draft.endMileage),
 });
 
-const errorsOf = (draft: Draft): Errors => {
+const errorsOf = (draft: RunDraft): Errors => {
   const payload = payloadOf(draft);
   return errorsFrom(SubmitRunReport.safeParse(payload), payload, {
     order: { pickupAt: "afterCarTaken", dropoffAt: "afterPickup", endedAt: "afterLastDropoff" },
@@ -131,44 +163,60 @@ const errorsOf = (draft: Draft): Errors => {
   });
 };
 
-export function RunReportForm({
-  run,
-  token,
+// A run's report, on the driver's page or in a staff drawer. `trips` are the run's, in pickup order; `initial` is the
+// draft to start from.
+export function RunReportEditor({
+  surface,
+  trips,
+  initial,
+  types = driverExpenses,
+  send,
 }: {
-  run: NonNullable<DriverTrip["run"]>;
-  token: string;
+  surface: Surface;
+  trips: RunTrip[];
+  initial: () => RunDraft;
+  types?: readonly ExpenseType[];
+  send: (report: SubmitRunReport) => Promise<void>;
 }) {
   const t = useTranslations("report.form");
   const r = useTranslations("report.runForm");
   const route = useRoute();
-  const client = useQueryClient();
-  const [saved, setSaved] = useState<Draft>(() => loadDraft(token) ?? freshDraft(run.trips));
-  const [tried, setTried] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [serverErrors, setServerErrors] = useState<Errors>({});
+  const [saved, setSaved] = useState<RunDraft>(() =>
+    surface.kind === "driver" ? (loadDraft(surface.storage) ?? initial()) : initial(),
+  );
 
   // The run's trips as they are now, in pickup order: a trip added or taken out since the draft was started gets its
   // part added or dropped, and what was typed for the others stays.
-  const draft: Draft = {
+  const draft: RunDraft = {
     ...saved,
-    trips: run.trips.map(
+    trips: trips.map(
       (trip) => saved.trips.find((part) => part.code === trip.code) ?? freshTrip(trip),
     ),
   };
-  const errors = tried ? { ...errorsOf(draft), ...serverErrors } : {};
-  const message = (path: string) => (errors[path] ? t(`errors.${errors[path]}`) : undefined);
+  const submit = useReportSubmit({
+    surface,
+    problems: () => errorsOf(draft),
+    send: async () => {
+      await send(SubmitRunReport.parse(payloadOf(draft)));
+      if (surface.kind === "driver") window.localStorage.removeItem(surface.storage);
+    },
+  });
+  const message = (path: string) =>
+    submit.errors[path] ? t(`errors.${submit.errors[path]}`) : undefined;
 
+  const storage = surface.kind === "driver" ? surface.storage : null;
   useEffect(() => {
+    if (!storage) return;
     try {
-      window.localStorage.setItem(runStorageKey(token), JSON.stringify(saved));
+      window.localStorage.setItem(storage, JSON.stringify(saved));
     } catch {
       // Private browsing: the draft just isn't kept.
     }
-  }, [saved, token]);
+  }, [saved, storage]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+  const set = <K extends keyof RunDraft>(key: K, value: RunDraft[K]) => {
     setSaved({ ...draft, [key]: value });
-    setServerErrors({});
+    submit.changed();
   };
   const setTrip = (code: string, change: Partial<TripDraft>) =>
     set(
@@ -176,51 +224,16 @@ export function RunReportForm({
       draft.trips.map((trip) => (trip.code === code ? { ...trip, ...change } : trip)),
     );
 
-  const review = () => {
-    setTried(true);
-    if (Object.keys(errorsOf(draft)).length > 0) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    setConfirming(true);
-  };
-
-  const submit = async () => {
-    try {
-      const parsed = SubmitRunReport.parse(payloadOf(draft));
-      const sent = await call(
-        siteApi.driver.report.run.$put({ header: { "report-token": token }, json: parsed }),
-      );
-      window.localStorage.removeItem(runStorageKey(token));
-      client.setQueryData(reportKey(token), sent);
-      toast.success(t("submit"));
-    } catch (error) {
-      if (isApiError(error) && error.code === "VALIDATION_FAILED") {
-        setServerErrors(Object.fromEntries(error.errors.map((issue) => [issue.path, "invalid"])));
-        setConfirming(false);
-        return;
-      }
-      throw error;
-    }
-  };
-
-  const hasErrors = Object.keys(errors).length > 0;
   const lastDropoff = draft.trips.at(-1)?.dropoffAt ?? draft.startedAt;
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-border bg-white p-5 shadow-xs">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-lg leading-6 font-semibold text-foreground">{r("title")}</h2>
-        <p className="text-sm text-muted">{t("description")}</p>
-      </div>
-      <AnimatePresence initial={false}>
-        {hasErrors && (
-          <motion.div key="fix" {...fade}>
-            <Alert tone="danger" title={t("fix")} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+    <ReportFrame
+      surface={surface}
+      submit={submit}
+      title={r("title")}
+      description={t("description")}
+      confirmBody={r("confirmBody", { count: draft.trips.length })}
+    >
       <Group title={t("vehicleOut")}>
         <WhenField
           label={t("startedAt")}
@@ -244,7 +257,7 @@ export function RunReportForm({
       </Group>
 
       {draft.trips.map((part, index) => {
-        const trip = run.trips[index];
+        const trip = trips[index];
         const at = `trips.${String(index)}`;
         const before = index === 0 ? draft.startedAt : draft.trips[index - 1]?.dropoffAt;
         return (
@@ -286,6 +299,7 @@ export function RunReportForm({
             </Field>
             <ExpensesField
               title={r("tripExpenses")}
+              types={types}
               expenses={part.expenses}
               onChange={(expenses) => setTrip(part.code, { expenses })}
               message={message}
@@ -329,19 +343,32 @@ export function RunReportForm({
           />
         </Field>
       </Group>
+    </ReportFrame>
+  );
+}
 
-      <Button size="lg" onClick={review}>
-        {t("submit")}
-      </Button>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("confirmTitle")}
-        description={r("confirmBody", { count: draft.trips.length })}
-        confirmLabel={t("submit")}
-        onConfirm={submit}
-      />
-    </section>
+// The driver's report for their run, from the link.
+export function RunReportForm({
+  run,
+  token,
+}: {
+  run: NonNullable<DriverTrip["run"]>;
+  token: string;
+}) {
+  const t = useTranslations("report.form");
+  const client = useQueryClient();
+  return (
+    <RunReportEditor
+      surface={{ kind: "driver", storage: runStorageKey(token) }}
+      trips={run.trips}
+      initial={() => freshRunDraft(run.trips)}
+      send={async (report) => {
+        const sent = await call(
+          siteApi.driver.report.run.$put({ header: { "report-token": token }, json: report }),
+        );
+        client.setQueryData(reportKey(token), sent);
+        toast.success(t("submit"));
+      }}
+    />
   );
 }
