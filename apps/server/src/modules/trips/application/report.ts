@@ -159,27 +159,61 @@ const saveReport = async (tx: Tx, trip: Trip, input: SubmitReport, actor: TripAc
 
 // --- The driver, through the link ---
 
-// One trip as the driver needs it, when it was started and ended (to prefill the report), and its report once there is
-// one. For the link's trip, and for each of its run's.
-export const driverTripView = async (trip: Trip): Promise<DriverRunTrip> => {
-  const [row, report, moves] = await Promise.all([
-    prisma.trip.findUniqueOrThrow({
-      where: { id: trip.id },
+// Trips as the driver needs them, when each was started and ended (to prefill the report), and each report once there
+// is one. For the link's trip, and for each of its run's: three queries however many trips there are.
+export const driverTripViews = async (trips: Trip[]): Promise<DriverRunTrip[]> => {
+  const ids = trips.map((trip) => trip.id);
+  const [people, reports, moves] = await Promise.all([
+    prisma.trip.findMany({
+      where: { id: { in: ids } },
       select: {
+        id: true,
         driver: { select: { firstName: true, lastName: true } },
         vehicle: { select: { make: true, model: true, color: true, plateNumber: true } },
       },
     }),
-    loadReport(prisma, trip.id),
+    prisma.tripReport.findMany({ where: { tripId: { in: ids } }, include: reportInclude }),
     prisma.tripEvent.findMany({
       where: {
-        tripId: trip.id,
+        tripId: { in: ids },
         action: { in: [tripEventActions.STARTED, tripEventActions.ENDED] },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { action: true, createdAt: true },
+      select: { tripId: true, action: true, createdAt: true },
     }),
   ]);
+  const personOf = new Map(people.map((row) => [row.id, row]));
+  const reportOf = new Map(reports.map((row) => [row.tripId, toReport(row)]));
+  return trips.map((trip) =>
+    toDriverTripView(trip, {
+      driver: personOf.get(trip.id)?.driver ?? null,
+      vehicle: personOf.get(trip.id)?.vehicle ?? null,
+      report: reportOf.get(trip.id) ?? null,
+      moves: moves.filter((event) => event.tripId === trip.id),
+    }),
+  );
+};
+
+export const driverTripView = async (trip: Trip): Promise<DriverRunTrip> => {
+  const [view] = await driverTripViews([trip]);
+  if (!view) throw new Error(`No view for trip ${trip.id}.`);
+  return view;
+};
+
+const toDriverTripView = (
+  trip: Trip,
+  {
+    driver,
+    vehicle,
+    report,
+    moves,
+  }: {
+    driver: DriverRunTrip["driver"] | null;
+    vehicle: DriverRunTrip["vehicle"];
+    report: TripReport | null;
+    moves: { action: string; createdAt: Date }[];
+  },
+): DriverRunTrip => {
   const last = (action: string) =>
     moves.find((event) => event.action === action)?.createdAt.toISOString() ?? null;
   const snapshot = trip.classSnapshot as { nameEn?: string; nameAr?: string } | null;
@@ -211,8 +245,8 @@ export const driverTripView = async (trip: Trip): Promise<DriverRunTrip> => {
     car: trip.car,
     class: { nameEn: snapshot?.nameEn ?? "", nameAr: snapshot?.nameAr ?? "" },
     notes: trip.notes,
-    driver: row.driver ?? { firstName: "", lastName: "" },
-    vehicle: row.vehicle,
+    driver: driver ?? { firstName: "", lastName: "" },
+    vehicle,
     startedAt: trip.status === "CONFIRMED" ? null : last(tripEventActions.STARTED),
     endedAt: ["AWAITING_REPORT", "COMPLETED"].includes(trip.status)
       ? last(tripEventActions.ENDED)
@@ -226,11 +260,9 @@ export const driverTripView = async (trip: Trip): Promise<DriverRunTrip> => {
 // in one outing.
 export const driverTrip = async (token: string): Promise<DriverTrip> => {
   const trip = await tripForToken(prisma, token);
-  const [view, run, nextTrips] = await Promise.all([
-    driverTripView(trip),
-    driverRun(trip),
-    runCandidates(trip),
-  ]);
+  const [run, nextTrips] = await Promise.all([driverRun(trip), runCandidates(trip)]);
+  // A run's views include the link's trip.
+  const view = run?.trips.find((item) => item.code === trip.code) ?? (await driverTripView(trip));
   return { ...view, run, nextTrips: nextTrips.map(toCandidate) };
 };
 

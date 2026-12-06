@@ -16,9 +16,10 @@ import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import { changeTrip, recordTripEvent, type TripActor } from "./events";
 import {
-  driverTripView,
-  loadReport,
+  driverTripViews,
   recordCashPayment,
+  reportInclude,
+  toReport,
   writeReport,
   type ReportFields,
 } from "./report";
@@ -276,7 +277,12 @@ export const toRunTripLink = (
 });
 
 // The run's report as sent, with each trip's generated report; null until it's sent.
-const loadRunReport = async (client: Client, runId: string): Promise<RunReport | null> => {
+// The run's trips can be passed in when the caller has them already.
+const loadRunReport = async (
+  client: Client,
+  runId: string,
+  known?: Trip[],
+): Promise<RunReport | null> => {
   const run = await client.run.findUniqueOrThrow({
     where: { id: runId },
     include: { expenses: { orderBy: { id: "asc" } } },
@@ -292,35 +298,31 @@ const loadRunReport = async (client: Client, runId: string): Promise<RunReport |
   ) {
     return null;
   }
-  const trips = await runTrips(client, runId);
-  const reports = await Promise.all(
-    trips.map(async (trip) => {
-      const [report, row] = await Promise.all([
-        loadReport(client, trip.id),
-        client.tripReport.findUnique({
-          where: { tripId: trip.id },
-          select: {
-            dropoffMileage: true,
-            // The trip's own costs, without its shares of the run's.
-            expenses: { where: { runExpenseId: null }, orderBy: { id: "asc" } },
-          },
-        }),
-      ]);
-      return report
-        ? {
-            code: trip.code,
-            dropoffMileage: row?.dropoffMileage ?? 0,
-            expenses: (row?.expenses ?? []).map((expense) => ({
+  const trips = known ?? (await runTrips(client, runId));
+  const rows = await client.tripReport.findMany({
+    where: { tripId: { in: trips.map((trip) => trip.id) } },
+    include: reportInclude,
+  });
+  const rowOf = new Map(rows.map((row) => [row.tripId, row]));
+  const reports = trips.map((trip) => {
+    const row = rowOf.get(trip.id);
+    return row
+      ? {
+          code: trip.code,
+          dropoffMileage: row.dropoffMileage ?? 0,
+          // The trip's own costs, without its shares of the run's.
+          expenses: row.expenses
+            .filter((expense) => expense.runExpenseId === null)
+            .map((expense) => ({
               id: expense.id,
               type: expense.type,
               amount: expense.amount.toFixed(2),
               notes: expense.notes,
             })),
-            report,
-          }
-        : null;
-    }),
-  );
+          report: toReport(row),
+        }
+      : null;
+  });
   return {
     startedAt: run.startedAt.toISOString(),
     vehiclePickup: run.vehiclePickup,
@@ -343,11 +345,12 @@ const loadRunReport = async (client: Client, runId: string): Promise<RunReport |
 // The run as the driver sees it through any of its trips' links.
 export const driverRun = async (trip: Trip): Promise<DriverTrip["run"]> => {
   if (!trip.runId) return null;
-  const [trips, report] = await Promise.all([
-    runTrips(prisma, trip.runId),
-    loadRunReport(prisma, trip.runId),
+  const trips = await runTrips(prisma, trip.runId);
+  const [views, report] = await Promise.all([
+    driverTripViews(trips),
+    loadRunReport(prisma, trip.runId, trips),
   ]);
-  return { trips: await Promise.all(trips.map(driverTripView)), report, open: report === null };
+  return { trips: views, report, open: report === null };
 };
 
 // The run as staff see it beside a trip.
