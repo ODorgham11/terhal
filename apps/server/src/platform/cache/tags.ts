@@ -31,6 +31,11 @@ export const POLLED_TAG = {
 
 export const POLLED_TTL = 60;
 
+// The analytics page for a range: every table it reads forgets it.
+export const ANALYTICS_TAG = "tag:analytics";
+
+export const ANALYTICS_TTL = 10 * 60;
+
 export const MODEL_TAGS: Partial<Record<string, string[]>> = {
   Admin: [SESSION_TAG.admin],
   AdminSession: [SESSION_TAG.admin],
@@ -39,9 +44,15 @@ export const MODEL_TAGS: Partial<Record<string, string[]>> = {
   Customer: [SESSION_TAG.customer],
   CustomerSession: [SESSION_TAG.customer],
   GuestSession: [SESSION_TAG.guest],
-  TripClass: [LOOKUP_TAG.tripClasses],
+  TripClass: [LOOKUP_TAG.tripClasses, ANALYTICS_TAG],
   Brand: [LOOKUP_TAG.brands],
-  Location: [LOOKUP_TAG.locations],
-  Trip: [POLLED_TAG.trips],
+  Location: [LOOKUP_TAG.locations, ANALYTICS_TAG],
+  Trip: [POLLED_TAG.trips, ANALYTICS_TAG],
+  TripReport: [ANALYTICS_TAG],
+  TripExpense: [ANALYTICS_TAG],
+  Driver: [ANALYTICS_TAG],
+  // Driver.amountOwed follows the ledger by a trigger, so a ledger entry changes the balances analytics shows.
+  DriverTransaction: [ANALYTICS_TAG],
+  Vehicle: [ANALYTICS_TAG],
   Notification: [POLLED_TAG.notifications],
 };
