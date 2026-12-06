@@ -15,7 +15,7 @@ import {
   reportUrl,
   whatsappUrl,
 } from "../domain/report";
-import { tripNotFound } from "./shared";
+import { lockTrip, tripNotFound } from "./shared";
 
 // The driver's report link (D1 b, D2 a): `<site>/report#<token>`, one per trip and driver. The token is a keyed HMAC of
 // the trip, the driver and a random salt, so staff can be shown the same link again; the trip keeps only the token's
@@ -59,9 +59,8 @@ export const linkUnavailable = () =>
     detail: "This trip has no driver, so it has no report link.",
   });
 
-// The trip's current link, checked: a link made for another driver can't be shown as this one's.
-const currentLink = async (tripId: string) => {
-  const trip = await prisma.trip.findUnique({
+const linkTrip = (tripId: string) =>
+  prisma.trip.findUnique({
     where: { id: tripId },
     select: {
       id: true,
@@ -74,6 +73,29 @@ const currentLink = async (tripId: string) => {
       brand: { select: { nameEn: true, nameAr: true, phone: true, whatsappPhoneNumberId: true } },
     },
   });
+
+// A trip with a driver but no link at all (written without going through assignment, like the reference seed's) gets
+// its link when it's first asked for.
+const issueMissingLink = (tripId: string) =>
+  prisma.$transaction(async (tx) => {
+    await lockTrip(tx, tripId);
+    const now = await tx.trip.findUniqueOrThrow({
+      where: { id: tripId },
+      select: { driverId: true, reportTokenSalt: true },
+    });
+    // Another request may have made it in the meantime.
+    if (now.driverId && !now.reportTokenSalt) {
+      await issueReportLink(tx, { id: tripId, driverId: now.driverId });
+    }
+  });
+
+// The trip's current link, checked: a link made for another driver can't be shown as this one's.
+const currentLink = async (tripId: string) => {
+  let trip = await linkTrip(tripId);
+  if (trip?.driver && !trip.reportTokenSalt) {
+    await issueMissingLink(tripId);
+    trip = await linkTrip(tripId);
+  }
   if (!trip) throw tripNotFound();
   const { driver, reportTokenSalt: salt, reportTokenExpiresAt: expiresAt } = trip;
   if (!driver || !salt || !expiresAt) throw linkUnavailable();
