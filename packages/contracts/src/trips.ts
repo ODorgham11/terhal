@@ -437,6 +437,10 @@ export const ListTrips = z.object({
     description:
       "Only pending or confirmed trips without an office and without a driver or a vehicle.",
   }),
+  upcoming: Flag("Upcoming").optional().meta({
+    description:
+      "Only trips not completed or cancelled, picking up from the start of today (Cairo) unless `from` says otherwise, soonest first.",
+  }),
   cursor: Cursor.optional(),
   limit: Limit,
 });

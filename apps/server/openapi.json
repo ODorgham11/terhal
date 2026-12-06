@@ -21878,6 +21878,20 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Only trips not completed or cancelled, picking up from the start of today (Cairo) unless `from` says otherwise, soonest first."
+            },
+            "required": false,
+            "description": "Only trips not completed or cancelled, picking up from the start of today (Cairo) unless `from` says otherwise, soonest first.",
+            "name": "upcoming",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 100,
               "description": "The previous page's nextCursor."

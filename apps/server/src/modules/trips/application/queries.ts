@@ -35,6 +35,11 @@ const order = [
   { id: "desc" },
 ] satisfies Prisma.TripOrderByWithRelationInput[];
 
+const soonest = [
+  { pickupDate: "asc" },
+  { id: "asc" },
+] satisfies Prisma.TripOrderByWithRelationInput[];
+
 // --- On the site ---
 
 // A customer sees the trips they booked (staff bookings for them included); a verified guest, every guest trip booked
@@ -79,30 +84,37 @@ const UNASSIGNED: Prisma.TripWhereInput = {
   OR: [{ driverId: null }, { vehicleId: null }],
 };
 
-// Newest pickup first. Every word of `q` must match the code, the passenger's name or their phone.
-export const listTrips = async ({
-  status,
-  from,
-  to,
-  q,
-  driverId,
-  vehicleId,
-  officeId,
-  unassigned,
-  cursor,
-  limit,
-}: ListTrips) => {
+// Newest pickup first, or soonest first for `upcoming`. Every word of `q` must match the code, the passenger's name or
+// their phone.
+export const listTrips = async (
+  {
+    status,
+    from,
+    to,
+    q,
+    driverId,
+    vehicleId,
+    officeId,
+    unassigned,
+    upcoming,
+    cursor,
+    limit,
+  }: ListTrips,
+  now = new Date(),
+) => {
   const words = q ? normalizeSearch(q).split(" ").filter(Boolean) : [];
+  const since = from ? new Date(from) : upcoming ? cairoDayStart(now) : undefined;
   const rows = await prisma.trip.findMany({
     where: {
       status,
       driverId,
       vehicleId,
       officeId,
-      ...((from ?? to) && {
-        pickupDate: { ...(from && { gte: new Date(from) }), ...(to && { lt: new Date(to) }) },
+      ...((since ?? to) && {
+        pickupDate: { ...(since && { gte: since }), ...(to && { lt: new Date(to) }) },
       }),
       AND: [
+        ...(upcoming ? [{ status: { notIn: ["COMPLETED" as const, "CANCELLED" as const] } }] : []),
         ...words.map((word) => ({
           OR: [
             { code: { contains: word, mode: "insensitive" as const } },
@@ -113,7 +125,7 @@ export const listTrips = async ({
         ...(unassigned ? [UNASSIGNED] : []),
       ],
     },
-    orderBy: order,
+    orderBy: upcoming ? soonest : order,
     ...pageArgs(limit, cursor),
     select: tripSelect,
   });
@@ -267,11 +279,6 @@ const countOverview = async (now: Date): Promise<TripOverview> => {
     priceRequests,
   };
 };
-
-const soonest = [
-  { pickupDate: "asc" },
-  { id: "asc" },
-] satisfies Prisma.TripOrderByWithRelationInput[];
 
 // The front page's lists, in one request and cached like its counts.
 export const overviewTrips = (now = new Date()): Promise<TripOverviewTrips> => {

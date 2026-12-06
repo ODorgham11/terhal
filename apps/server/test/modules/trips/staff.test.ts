@@ -451,6 +451,37 @@ describe("the overview's trips", () => {
   });
 });
 
+describe("a driver's upcoming trips", () => {
+  it("lists live trips from the start of today, soonest first", async () => {
+    const world = await tripWorld();
+    const { agent } = await tripsStaff();
+    const { agent: site } = await signedInCustomer();
+    const { driver, vehicle } = await fleet();
+    const now = Date.now();
+    const create = async (offsetDays: number, status: string) => {
+      const { trip } = await bookedTrip(site, world);
+      return prisma.trip.update({
+        where: { id: trip.id },
+        data: {
+          status: status as "CONFIRMED",
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          pickupDate: new Date(now + offsetDays * 24 * 60 * 60 * 1000),
+        },
+      });
+    };
+    const later = await create(3, "CONFIRMED");
+    const sooner = await create(1, "CONFIRMED");
+    await create(2, "CANCELLED");
+    await create(-3, "CONFIRMED");
+
+    const page = await json<{ data: { code: string }[] }>(
+      await agent.request(`/v1/staff/trips?driverId=${driver.id}&upcoming=true&limit=8`),
+    );
+    expect(page.data.map((trip) => trip.code)).toEqual([sooner.code, later.code]);
+  });
+});
+
 describe("lifecycle permissions", () => {
   it("need trips for every action", async () => {
     const world = await tripWorld();
