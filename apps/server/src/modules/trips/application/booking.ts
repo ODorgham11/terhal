@@ -379,8 +379,9 @@ export const bookOnline = async (
   const booked = await create(
     {
       source: "CUSTOMER",
-      booker: booker,
-      actor: booker,
+      // Only the id: a guest booker also carries its phone, which isn't a trip column.
+      booker: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
+      actor: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
       idempotencyKey,
       classId: input.classId,
       car: input.car,

@@ -38,10 +38,14 @@ const order = [
 // with the same verified phone (B11 b), from any session.
 export const visibleTo = async (booker: Booker): Promise<Prisma.TripWhereInput> => {
   if ("customerId" in booker) return { customerId: booker.customerId };
-  const { phone } = await prisma.guestSession.findUniqueOrThrow({
-    where: { id: booker.guestSessionId },
-    select: { phone: true },
-  });
+  const phone =
+    booker.phone ??
+    (
+      await prisma.guestSession.findUniqueOrThrow({
+        where: { id: booker.guestSessionId },
+        select: { phone: true },
+      })
+    ).phone;
   return { guestSession: { phone, verifiedAt: { not: null } } };
 };
 

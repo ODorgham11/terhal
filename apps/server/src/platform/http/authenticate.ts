@@ -271,6 +271,8 @@ export const requireCustomer = createMiddleware<{ Variables: { customer: Custome
 
 export interface GuestActor {
   guestSessionId: string;
+  // The verified phone: a guest sees every trip booked with it (trips/application/queries.ts, visibleTo).
+  phone: string;
 }
 
 export const currentGuestSessionId = (c: Context) => (c.get("guest") as GuestActor).guestSessionId;
@@ -282,7 +284,7 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
 
   const session = await prisma.guestSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    select: { id: true, verifiedAt: true, expiresAt: true, revokedAt: true },
+    select: { id: true, phone: true, verifiedAt: true, expiresAt: true, revokedAt: true },
   });
 
   if (!session || session.revokedAt || session.expiresAt <= new Date()) throw unauthenticated();
@@ -293,7 +295,7 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
       detail: "Please verify your contact details first.",
     });
   }
-  return { guestSessionId: session.id };
+  return { guestSessionId: session.id, phone: session.phone };
 };
 
 export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } }>(
@@ -304,7 +306,8 @@ export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } 
 );
 
 // Who is booking on the customer site: a signed in customer or a verified guest.
-export type Booker = { customerId: string } | { guestSessionId: string };
+// A guest's phone comes along when it's already known (from the session), so it isn't read again.
+export type Booker = { customerId: string } | { guestSessionId: string; phone?: string };
 
 // For routes open to a customer or a verified guest. A customer's access cookie wins when both are there (someone who
 // booked as a guest and then signed in); without one, the guest session is checked.
@@ -321,7 +324,5 @@ export const requireBooker = createMiddleware<{
 
 export const currentBooker = (c: Context): Booker => {
   const customer = c.get("customer") as CustomerActor | undefined;
-  return customer
-    ? { customerId: customer.customerId }
-    : { guestSessionId: currentGuestSessionId(c) };
+  return customer ? { customerId: customer.customerId } : (c.get("guest") as GuestActor);
 };
