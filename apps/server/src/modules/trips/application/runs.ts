@@ -252,7 +252,21 @@ export const toCandidate = (trip: Trip): DriverTrip["nextTrips"][number] => ({
   dropoff: place(trip, "dropoff"),
 });
 
-export const toRunTripLink = (trip: Trip): RunTripLink => ({
+// What a run's trip shows beside another (toRunTripLink).
+export const runLinkSelect = {
+  id: true,
+  code: true,
+  status: true,
+  pickupDate: true,
+  pickupSnapshot: true,
+  pickupSnapshotAr: true,
+  dropoffSnapshot: true,
+  dropoffSnapshotAr: true,
+} satisfies Prisma.TripSelect;
+
+export const toRunTripLink = (
+  trip: Prisma.TripGetPayload<{ select: typeof runLinkSelect }>,
+): RunTripLink => ({
   id: trip.id,
   code: trip.code,
   status: trip.status,

@@ -13,7 +13,7 @@ import type { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
-import { tripRun } from "./runs";
+import { runLinkSelect, toRunTripLink } from "./runs";
 import {
   customerTripSelect,
   fleetTripSelect,
@@ -149,13 +149,30 @@ const linkSelect = { id: true, code: true, status: true, pickupDate: true } as c
 const toLink = (row: Prisma.TripGetPayload<{ select: typeof linkSelect }> | null) =>
   row && { ...row, pickupDate: row.pickupDate.toISOString() };
 
-// The trip with its history (oldest first), its linked trips and the driver's report, if any.
-export const getTrip = async (id: string): Promise<TripDetail> => {
-  const row = await prisma.trip.findUnique({ where: { id }, select: tripSelect });
-  if (!row) throw tripNotFound();
+// The trip with its linked trips, the driver's report and its run, in one statement (relation joins), and its history
+// (oldest first) beside it.
+const detailSelect = {
+  ...tripSelect,
+  previousTrip: { select: linkSelect },
+  subsequentTrip: { select: linkSelect },
+  report: { include: { expenses: true } },
+  run: {
+    select: {
+      id: true,
+      submittedAt: true,
+      trips: {
+        select: runLinkSelect,
+        orderBy: [{ pickupDate: "asc" }, { id: "asc" }],
+      },
+    },
+  },
+} satisfies Prisma.TripSelect;
 
-  const actorName = { select: { firstName: true, lastName: true } };
-  const [events, previousTrip, returnTrip, report, run] = await Promise.all([
+const actorName = { select: { firstName: true, lastName: true } };
+
+export const getTrip = async (id: string): Promise<TripDetail> => {
+  const [row, events] = await Promise.all([
+    prisma.trip.findUnique({ where: { id }, select: detailSelect }),
     prisma.tripEvent.findMany({
       where: { tripId: id },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -166,22 +183,20 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
         driver: actorName,
       },
     }),
-    row.previousTripId
-      ? prisma.trip.findUnique({ where: { id: row.previousTripId }, select: linkSelect })
-      : null,
-    prisma.trip.findUnique({ where: { previousTripId: id }, select: linkSelect }),
-    prisma.tripReport.findUnique({ where: { tripId: id }, include: { expenses: true } }),
-    prisma.trip
-      .findUnique({ where: { id }, select: { runId: true } })
-      .then((trip) => tripRun(prisma, trip?.runId ?? null)),
   ]);
+  if (!row) throw tripNotFound();
+  const { previousTrip, subsequentTrip: returnTrip, report, run } = row;
 
   return {
     ...toTrip(row),
     events: events.map(toEvent),
     previousTrip: toLink(previousTrip),
     returnTrip: toLink(returnTrip),
-    run,
+    run: run && {
+      id: run.id,
+      submitted: run.submittedAt !== null,
+      trips: run.trips.map(toRunTripLink),
+    },
     report: report && {
       startedAt: report.startedAt.toISOString(),
       vehiclePickup: report.vehiclePickup,
