@@ -1229,7 +1229,6 @@
         "chooseClass": "Choose a class",
         "car": "Car",
         "price": "Price",
-        "bothWays": "Same price the other way",
         "bothWaysHint": "Also adds {from} to {to}.",
         "specificity": "If a price already exists for this route, class and car, it's replaced.",
         "cancel": "Cancel",
@@ -1255,7 +1254,21 @@
         "skipped": "{count, plural, one {# row is skipped} other {# rows are skipped}} for a missing id, unknown car or bad price (lines {lines}).",
         "cancel": "Cancel",
         "submit": "Import",
-        "done": "{created} added, {updated} changed, {unchanged} unchanged"
+        "done": "{created} added, {updated} changed, {followed} linked followed, {unchanged} unchanged"
+      },
+      "link": {
+        "label": "Link the price both ways",
+        "note": "While this is on, changing either price changes the other too. Turn it off to price each way on its own.",
+        "multiplier": "Multiplier for the way back",
+        "multiplierBack": "Multiplier from the way there",
+        "hint": "Leave it empty for the same price. ×0.7 makes {there} cost {back} on the way back.",
+        "preview": "{from} to {to} will cost {price}.",
+        "invalid": "Enter a number above 0, up to {max}, with at most 2 decimals.",
+        "outOfRange": "The other way would cost {price}. Change the multiplier.",
+        "linked": "Linked with the way back",
+        "linkedBack": "Linked with the way there",
+        "linkedTimes": "×{multiplier}",
+        "selectionNote": "Linked prices change the other way too."
       }
     },
     "tripClasses": {

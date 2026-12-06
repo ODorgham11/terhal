@@ -79,7 +79,27 @@ export function planImport(text: string): ImportPlan {
   return { entries, skipped, missingColumns };
 }
 
-export const chunks = <T>(items: T[], size = BULK_PRICING_LIMIT) =>
-  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-    items.slice(index * size, (index + 1) * size),
-  );
+type Route = { fromId: string; toId: string; classId: string; car: string };
+
+// Uploads of at most 500 rows, with a route and the same route the other way always in the same one: they may be
+// linked, and the server checks a linked pair's two prices together. Split across uploads, the second would undo the
+// first's change.
+export const chunks = <T extends Route>(items: T[], size = BULK_PRICING_LIMIT) => {
+  const pairs = new Map<string, T[]>();
+  for (const item of items) {
+    const ends = [item.fromId, item.toId].sort().join(">");
+    const key = `${ends}:${item.classId}:${item.car}`;
+    pairs.set(key, [...(pairs.get(key) ?? []), item]);
+  }
+  const result: T[][] = [];
+  let current: T[] = [];
+  for (const pair of pairs.values()) {
+    if (current.length + pair.length > size) {
+      result.push(current);
+      current = [];
+    }
+    current.push(...pair);
+  }
+  if (current.length > 0) result.push(current);
+  return result;
+};
