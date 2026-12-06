@@ -344,10 +344,7 @@ describe("staff and runs", () => {
     expect(corrected.status).toBe(200);
     // Each trip's own costs come back apart from its shares, to edit the report again.
     const sent = await json<{ trips: { expenses: { type: string }[] }[] }>(corrected);
-    expect(sent.trips.map((trip) => trip.expenses.map((row) => row.type))).toEqual([
-      ["OTHER"],
-      [],
-    ]);
+    expect(sent.trips.map((trip) => trip.expenses.map((row) => row.type))).toEqual([["OTHER"], []]);
     expect(
       (
         await prisma.tripExpense.findMany({ where: { type: "FUEL" }, orderBy: { amount: "asc" } })
