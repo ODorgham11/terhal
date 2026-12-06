@@ -4,7 +4,7 @@ import {
   type ListCustomerTrips,
   type ListCustomers,
 } from "@terhal/contracts";
-import type { Customer } from "../../../../generated/prisma/client";
+import type { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { customerTripTotals, customerTrips } from "../../trips/index";
@@ -15,7 +15,22 @@ import { customerTripTotals, customerTrips } from "../../trips/index";
 const customerNotFound = () =>
   new AppError({ code: "NOT_FOUND", status: 404, detail: "There's no customer with this id." });
 
-const toSummary = (customer: Customer) => ({
+// What the summary shows, and nothing else (not the password hash).
+const summarySelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  email: true,
+  status: true,
+  locale: true,
+  verifiedAt: true,
+  emailVerifiedAt: true,
+  phoneVerifiedAt: true,
+  createdAt: true,
+} satisfies Prisma.CustomerSelect;
+
+const toSummary = (customer: Prisma.CustomerGetPayload<{ select: typeof summarySelect }>) => ({
   id: customer.id,
   firstName: customer.firstName,
   lastName: customer.lastName,
@@ -41,6 +56,7 @@ export const listCustomers = async ({ q, status, cursor, limit }: ListCustomers)
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+    select: summarySelect,
   });
 
   const page = rows.slice(0, limit);
@@ -51,10 +67,11 @@ export const listCustomers = async ({ q, status, cursor, limit }: ListCustomers)
 
 // With their trip counts and what their completed trips came to, as on the list.
 export const getCustomer = async (customerId: string): Promise<CustomerDetail> => {
-  const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+  const [customer, totals] = await Promise.all([
+    prisma.customer.findUnique({ where: { id: customerId }, select: summarySelect }),
+    customerTripTotals([customerId]),
+  ]);
   if (!customer) throw customerNotFound();
-
-  const totals = await customerTripTotals([customerId]);
   return { ...toSummary(customer), ...totals(customerId) };
 };
 
@@ -63,9 +80,10 @@ export const listCustomerTrips = async (
   customerId: string,
   { status, cursor, limit }: ListCustomerTrips,
 ) => {
-  if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) {
-    throw customerNotFound();
-  }
-
-  return customerTrips(customerId, { status, cursor, limit });
+  const [customer, trips] = await Promise.all([
+    prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }),
+    customerTrips(customerId, { status, cursor, limit }),
+  ]);
+  if (!customer) throw customerNotFound();
+  return trips;
 };
