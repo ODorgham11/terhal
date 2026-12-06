@@ -8,6 +8,9 @@
 // customers can't sign in. The figures are the same on every run (a seeded random sequence), dated around today.
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "../generated/prisma/client";
+import type { SubmitRunReport } from "@terhal/contracts";
+import { newReportLink } from "../src/modules/trips/application/report-link";
+import { joinRun, putRunReport } from "../src/modules/trips/application/runs";
 import { prisma } from "../src/platform/db/prisma";
 
 type Car = "SEDAN" | "SUV" | "MINIVAN" | "VAN";
@@ -352,6 +355,185 @@ const main = async () => {
     });
   }
 
+  // Runs (docs/decisions.md, Runs): a driver drops off in another city, picks up a passenger there and drives back, in
+  // one outing with one car. Two done and reviewed, one ended and waiting for its report, one booked for tomorrow.
+  const hour = 60 * 60 * 1000;
+  const runTrip = (
+    crew: (typeof internal)[number],
+    from: string,
+    to: string,
+    pickupDate: Date,
+    status: Status,
+    client: readonly [string, string],
+    price: number,
+  ): Prisma.TripCreateManyInput => {
+    const pickup = placeByName.get(from);
+    const dropoff = placeByName.get(to);
+    const [pickupLat, pickupLng] = centres[from] ?? [30, 31];
+    const [dropoffLat, dropoffLng] = centres[to] ?? [30, 31];
+    const tripClass = classes[0];
+    if (!pickup || !dropoff || !tripClass) throw new Error("Missing a place or a class.");
+    return {
+      code: `TRH-${randomBytes(4).toString("hex").slice(0, 6).toUpperCase()}`,
+      source: "STAFF",
+      status,
+      staffId: booker.id,
+      classId: tripClass.id,
+      classSnapshot: { nameEn: tripClass.nameEn, nameAr: tripClass.nameAr },
+      clientName: client[0],
+      clientPhone: client[1],
+      pickupDate,
+      passengers: 2,
+      smallLuggage: 1,
+      mediumLuggage: 1,
+      largeLuggage: 1,
+      car: crew.body,
+      totalPrice: money(price * carFactor[crew.body]),
+      pickupId: pickup.id,
+      pickupSnapshot: pickup.nameEn,
+      pickupSnapshotAr: pickup.nameAr,
+      pickupLatitude: pickupLat.toFixed(6),
+      pickupLongitude: pickupLng.toFixed(6),
+      dropoffId: dropoff.id,
+      dropoffSnapshot: dropoff.nameEn,
+      dropoffSnapshotAr: dropoff.nameAr,
+      dropoffLatitude: dropoffLat.toFixed(6),
+      dropoffLongitude: dropoffLng.toFixed(6),
+      driverId: crew.driver.id,
+      vehicleId: crew.vehicle.id,
+    };
+  };
+  // Pickups at a Cairo hour (UTC+2) `days` from today.
+  const at = (days: number, cairoHour: number) => {
+    const day = new Date(now + days * DAY);
+    day.setUTCHours(cairoHour - 2, 0, 0, 0);
+    return day;
+  };
+  const [mahmoud, karim, ahmed] = internal;
+  if (!mahmoud || !karim || !ahmed) throw new Error("Missing the company's drivers.");
+  const plans: {
+    crew: (typeof internal)[number];
+    trips: Prisma.TripCreateManyInput[];
+    report: boolean;
+    done: boolean;
+  }[] = [
+    {
+      crew: mahmoud,
+      trips: [
+        runTrip(mahmoud, "Cairo", "Alexandria", at(-25, 8), "AWAITING_REPORT", callers[0], 3200),
+        runTrip(mahmoud, "Alexandria", "Cairo", at(-25, 15), "AWAITING_REPORT", callers[1], 3100),
+      ],
+      report: true,
+      done: true,
+    },
+    {
+      crew: karim,
+      trips: [
+        runTrip(karim, "Cairo", "Red Sea", at(-11, 6), "AWAITING_REPORT", callers[2], 6400),
+        runTrip(karim, "Red Sea", "South Sinai", at(-11, 14), "AWAITING_REPORT", callers[3], 2400),
+        runTrip(karim, "South Sinai", "Cairo", at(-10, 5), "AWAITING_REPORT", callers[4], 7200),
+      ],
+      report: true,
+      done: true,
+    },
+    {
+      crew: ahmed,
+      trips: [
+        runTrip(ahmed, "Cairo", "Alexandria", at(-1, 7), "AWAITING_REPORT", callers[1], 3300),
+        runTrip(ahmed, "Alexandria", "Cairo", at(-1, 14), "AWAITING_REPORT", callers[2], 3300),
+      ],
+      report: false,
+      done: false,
+    },
+    {
+      crew: mahmoud,
+      trips: [
+        runTrip(mahmoud, "Cairo", "Giza", at(1, 9), "CONFIRMED", callers[3], 700),
+        runTrip(mahmoud, "Giza", "Alexandria", at(1, 11), "CONFIRMED", callers[4], 3000),
+        runTrip(mahmoud, "Alexandria", "Cairo", at(1, 17), "CONFIRMED", callers[0], 3200),
+      ],
+      report: false,
+      done: false,
+    },
+  ];
+  await prisma.trip.createMany({ data: plans.flatMap((plan) => plan.trips) });
+  for (const plan of plans) {
+    const rows = await prisma.trip.findMany({
+      where: { code: { in: plan.trips.map((trip) => trip.code) } },
+      orderBy: { pickupDate: "asc" },
+    });
+    const [first, ...rest] = rows;
+    if (!first) continue;
+    // The driver puts them together from the link.
+    for (const other of rest) {
+      await prisma.$transaction((tx) =>
+        joinRun(tx, first.id, other.id, { driverId: plan.crew.driver.id }),
+      );
+    }
+    if (!plan.report) continue;
+    // The outing, leg by leg: the car taken half an hour before the first pickup, each drop-off a few hours on, the
+    // next pickup after it, the car back an hour after the last.
+    let mileage = Math.round(between(30_000, 90_000));
+    const startMileage = mileage;
+    const legs = rows.map((trip) => {
+      const intercity = trip.pickupSnapshot !== trip.dropoffSnapshot;
+      const pickupAt = new Date(trip.pickupDate.getTime() + between(0, 0.25) * hour);
+      const dropoffAt = new Date(pickupAt.getTime() + (intercity ? between(2.5, 5) : 1) * hour);
+      mileage += Math.round(intercity ? between(200, 480) : between(15, 40));
+      return {
+        code: trip.code,
+        pickupAt: pickupAt.toISOString(),
+        dropoffAt: dropoffAt.toISOString(),
+        dropoffMileage: mileage,
+        cashCollected: "0",
+        stops: [],
+        expenses: [{ type: "DRIVER_FEE" as const, amount: money(Number(trip.totalPrice) * 0.15) }],
+      };
+    });
+    const lastDropoff = new Date(legs.at(-1)?.dropoffAt ?? first.pickupDate);
+    const endMileage = mileage + Math.round(between(5, 25));
+    const report: SubmitRunReport = {
+      startedAt: new Date(first.pickupDate.getTime() - 0.5 * hour).toISOString(),
+      vehiclePickup: "Garage",
+      startMileage,
+      trips: legs,
+      sharedExpenses: [
+        {
+          type: "FUEL",
+          amount: money((endMileage - startMileage) * between(1.8, 2.3)),
+          notes: "Fuel for the outing",
+        },
+        { type: "INTERCITY_TOLL", amount: money(between(80, 220)) },
+      ],
+      vehicleDropoff: "Garage",
+      endedAt: new Date(lastDropoff.getTime() + hour).toISOString(),
+      endMileage,
+    };
+    await putRunReport(first.id, booker.id, report);
+    // Reviewed and closed, like the other seeded completed trips (no ledger entries).
+    if (plan.done) {
+      await prisma.trip.updateMany({
+        where: { id: { in: rows.map((trip) => trip.id) } },
+        data: { status: "COMPLETED" },
+      });
+    }
+  }
+
+  // The report link a trip gets when its driver is assigned (onDriverChanged), which writing trips straight in skips.
+  const live = await prisma.trip.findMany({
+    where: {
+      driverId: { not: null },
+      status: { in: ["PENDING", "CONFIRMED", "IN_PROGRESS", "AWAITING_REPORT"] },
+    },
+    select: { id: true, pickupDate: true, driverId: true },
+  });
+  for (const trip of live) {
+    if (!trip.driverId) continue;
+    await prisma.trip.update({
+      where: { id: trip.id },
+      data: newReportLink(trip, trip.driverId),
+    });
+  }
   const counts = trips.reduce<Record<string, number>>((all, trip) => {
     all[trip.status ?? ""] = (all[trip.status ?? ""] ?? 0) + 1;
     return all;
@@ -361,7 +543,7 @@ const main = async () => {
       .map(([status, count]) => `${String(count)} ${status.toLowerCase()}`)
       .join(
         ", ",
-      )}), ${String(reports.length)} reports, 5 drivers, 5 vehicles, an office and 4 customers.`,
+      )}), ${String(reports.length)} reports, ${String(plans.length)} runs, 5 drivers, 5 vehicles, an office and 4 customers.`,
   );
 };
 
