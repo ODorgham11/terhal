@@ -817,7 +817,7 @@
           "reportNote": "This trip's report is the run's: the driver sends one report for all its trips."
         },
         "reportEdit": {
-          "fillTitle": "Fill in the report for {code}",
+          "fillTitle": "Fill in {code}",
           "editTitle": "Edit the report for {code}",
           "description": "Everything the driver would send, including office fees. Saving replaces the whole report.",
           "runFillTitle": "Fill in the run's report",
