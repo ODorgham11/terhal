@@ -3,6 +3,8 @@ import type { Planned } from "../domain/rules";
 import { renderNotification, type NoticeData } from "../domain/templates";
 import { hasWhatsApp } from "./whatsapp";
 import type { Db, NotifiableTrip, Recipient } from "./trips";
+import { cached } from "../../../platform/cache/cache";
+import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
 // Writes planned notifications: the booker's as a Notification with a pending EMAIL delivery (the outbox the worker
 // sends from), staff's as inbox entries, each in its recipient's locale (N5 a). Kinds with a WhatsApp template also get
@@ -15,16 +17,18 @@ const recipientKey = (recipient: Recipient | { staffId: string }) =>
       ? `guest.${recipient.guestSessionId}`
       : `staff.${recipient.staffId}`;
 
-// Every active staff member who runs trips (`trips`), except the one who acted: they know.
-const tripsStaff = (db: Db, exceptStaffId: string | null) =>
-  db.staff.findMany({
-    where: {
-      status: "ACTIVE",
-      permissions: { array_contains: ["trips"] },
-      ...(exceptStaffId && { id: { not: exceptStaffId } }),
-    },
-    select: { id: true, locale: true, phone: true },
-  });
+// Every active staff member who runs trips (`trips`), except the one who acted: they know. Cached, and forgotten whenever
+// a staff member is written.
+const tripsStaff = async (db: Db, exceptStaffId: string | null) => {
+  const staff = await cached("staff:trips", { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.staff] }, () =>
+    db.staff.findMany({
+      where: { status: "ACTIVE", permissions: { array_contains: ["trips"] } },
+      select: { id: true, locale: true, phone: true },
+      orderBy: { id: "asc" },
+    }),
+  );
+  return staff.filter((member) => member.id !== exceptStaffId);
+};
 
 export interface Write {
   trip: NotifiableTrip;
