@@ -313,7 +313,11 @@
         "stopWithinTrip": "A stop has to be between the pickup and the drop-off.",
         "stopSequence": "Can't start before the stop above it ends.",
         "stopEnd": "Can't end before the stop starts.",
-        "invalid": "Check this answer."
+        "invalid": "Check this answer.",
+        "afterPreviousTrip": "Has to be after the trip before it is dropped off.",
+        "afterLastDropoff": "Has to be after the last drop-off.",
+        "mileageBefore": "Can't be less than the odometer reading before it.",
+        "sharedType": "This belongs to one trip, not the whole outing."
       }
     },
     "summary": {
@@ -329,6 +333,38 @@
       "stops": "{count, plural, =0 {No stops} one {# stop} other {# stops}}",
       "expenses": "Expenses",
       "noExpenses": "None"
+    },
+    "run": {
+      "joinTitle": "Another trip before returning the car?",
+      "joinBody": "If you'll stay near the drop-off and do one of these next, add it. You'll send one report for both, and the fuel and tolls are split between them by distance.",
+      "add": "Add",
+      "added": "Trip added",
+      "title": "Your trips in this outing",
+      "body": "Start and end each trip as you go. Once the last passenger is dropped off and the car is back, send one report for all of them.",
+      "sentBody": "Report sent for all the trips. The office will review it.",
+      "addMore": "Add another trip",
+      "thisLink": "This link",
+      "start": "Start",
+      "end": "End",
+      "startTitle": "Start {code}?",
+      "endTitle": "End {code}?",
+      "remove": "Take out",
+      "removeTitle": "Take {code} out of this outing?",
+      "removeBody": "It'll need a report of its own.",
+      "removed": "Trip taken out"
+    },
+    "runForm": {
+      "title": "Your report for the outing",
+      "dropoffMileage": "Odometer at drop-off",
+      "tripExpenses": "Expenses for this trip only",
+      "shared": "Costs for the whole outing",
+      "sharedHint": "Fuel, maintenance and tolls. They're split between the trips by distance.",
+      "sharedExpenses": "Shared expenses",
+      "confirmBody": "One report for all {count} trips. Once it's sent you can't change it. The office can still correct it."
+    },
+    "runSummary": {
+      "title": "The outing",
+      "shared": "Shared costs"
     }
   },
   "staff": {

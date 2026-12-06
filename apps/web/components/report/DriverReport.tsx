@@ -18,7 +18,7 @@ import {
   IconWifiOff,
   type Icon,
 } from "@tabler/icons-react";
-import type { DriverTrip } from "@terhal/contracts";
+import type { DriverRunTrip, DriverTrip } from "@terhal/contracts";
 import logo from "@/assets/logo.png";
 import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { TripStatusBadge } from "@/components/staff/trips/TripStatusBadge";
@@ -34,6 +34,8 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { reportKey } from "./keys";
 import { ReportForm } from "./ReportForm";
 import { ReportSummary } from "./ReportSummary";
+import { JoinCard, RunCard, RunSummary } from "./RunPanel";
+import { RunReportForm } from "./RunReportForm";
 
 // The page a driver opens from the link the office sends: /report#<token>. The token sits in the fragment, which never
 // reaches a server (nor a referrer), and goes to the API in the Report-Token header. On a white page, phone first.
@@ -205,6 +207,10 @@ function TripPage({ trip, token }: { trip: DriverTrip; token: string }) {
   const fillsReport = !report && (status === "IN_PROGRESS" || status === "AWAITING_REPORT");
   const beforeEnd = !report && (status === "CONFIRMED" || status === "IN_PROGRESS");
   const outcome = stage === "completed" || stage === "sent" || stage === "cancelled";
+  // Another trip could still be added to this one's outing.
+  const joinable = !report && trip.nextTrips.length > 0;
+
+  if (trip.run) return <RunPage trip={trip} run={trip.run} token={token} />;
 
   const stateCard = {
     completed: <StateCard icon={IconCircleCheck} tone="success" {...copy(t, "completed")} />,
@@ -257,6 +263,11 @@ function TripPage({ trip, token }: { trip: DriverTrip; token: string }) {
         <Swap state={outcome ? "none" : stage}>
           {!outcome && stateCard && <div className="pb-4">{stateCard}</div>}
         </Swap>
+        {joinable && (
+          <div className="pb-4">
+            <JoinCard trip={trip} token={token} />
+          </div>
+        )}
         {fillsReport && <ReportForm trip={trip} token={token} />}
         {report && <ReportSummary report={report} />}
       </div>
@@ -293,8 +304,49 @@ function TripPage({ trip, token }: { trip: DriverTrip; token: string }) {
   );
 }
 
+// A trip in a run: the run's trips and what to do with each, the trips still to drive, then the one report for all of
+// them once every trip has been started (or its summary once sent).
+function RunPage({
+  trip,
+  run,
+  token,
+}: {
+  trip: DriverTrip;
+  run: NonNullable<DriverTrip["run"]>;
+  token: string;
+}) {
+  const t = useTranslations("report");
+  const format = useFormatter();
+  const ahead = run.trips.filter(
+    (item) => item.status === "CONFIRMED" || item.status === "IN_PROGRESS",
+  );
+  const ready =
+    run.open &&
+    run.trips.every((item) => item.status === "IN_PROGRESS" || item.status === "AWAITING_REPORT");
+  return (
+    <motion.div {...fade} className="flex flex-col gap-4">
+      <RunCard trip={trip} run={run} token={token} />
+      {run.open && ahead.map((item) => <TripCard key={item.code} trip={item} contact />)}
+      {ready && <RunReportForm run={run} token={token} />}
+      {run.report && <RunSummary report={run.report} />}
+      <p className="text-center text-xs text-muted">
+        {t("linkExpires", {
+          date: format.dateTime(new Date(trip.linkExpiresAt), {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        })}{" "}
+        {t("help")}
+      </p>
+    </motion.div>
+  );
+}
+
 // What the driver needs on the road: where, when, who, in what.
-function TripCard({ trip, contact = false }: { trip: DriverTrip; contact?: boolean }) {
+function TripCard({ trip, contact = false }: { trip: DriverRunTrip; contact?: boolean }) {
   const t = useTranslations("report.trip");
   const cars = useTranslations("staff.trips.car");
   const name = useLocalName();

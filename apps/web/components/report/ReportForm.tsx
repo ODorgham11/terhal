@@ -32,9 +32,9 @@ import { reportKey } from "./keys";
 // The driver's report: every field the API requires (SubmitReport), checked against the same schema before it's sent.
 // The draft lives in this phone's storage until it's sent (D3 a: the API only takes the finished report).
 
-type When = { date: string; time: string };
-type Stop = { key: string; address: string; startedAt: When; endedAt: When; notes: string };
-type Expense = { key: string; type: ExpenseType | ""; amount: string; notes: string };
+export type When = { date: string; time: string };
+export type Stop = { key: string; address: string; startedAt: When; endedAt: When; notes: string };
+export type Expense = { key: string; type: ExpenseType | ""; amount: string; notes: string };
 type Draft = {
   startedAt: When;
   vehiclePickup: string;
@@ -49,12 +49,12 @@ type Draft = {
   expenses: Expense[];
 };
 
-const driverExpenses = expenseTypes.filter((type) => !STAFF_ONLY_EXPENSES.includes(type));
+export const driverExpenses = expenseTypes.filter((type) => !STAFF_ONLY_EXPENSES.includes(type));
 
-const whenOf = (iso: string | null, fallbackDate: string): When =>
+export const whenOf = (iso: string | null, fallbackDate: string): When =>
   iso ? cairoParts(new Date(iso)) : { date: fallbackDate, time: "" };
 
-const instant = (when: When) => cairoInstant(when.date, when.time)?.toISOString() ?? "";
+export const instant = (when: When) => cairoInstant(when.date, when.time)?.toISOString() ?? "";
 
 const freshDraft = (trip: DriverTrip): Draft => {
   const day = cairoParts(new Date(trip.pickupDate)).date;
@@ -73,7 +73,7 @@ const freshDraft = (trip: DriverTrip): Draft => {
   };
 };
 
-const storageKey = (token: string) => `terhal.report.${token.slice(0, 16)}`;
+export const storageKey = (token: string) => `terhal.report.${token.slice(0, 16)}`;
 
 const loadDraft = (token: string): Draft | null => {
   try {
@@ -96,20 +96,26 @@ const payloadOf = (draft: Draft) => ({
   endMileage: draft.endMileage === "" ? Number.NaN : Number(draft.endMileage),
   // Nothing entered means nothing collected.
   cashCollected: draft.cashCollected.trim() || "0",
-  stops: draft.stops.map((stop) => ({
+  stops: stopsPayload(draft.stops),
+  expenses: expensesPayload(draft.expenses),
+});
+
+export const stopsPayload = (stops: Stop[]) =>
+  stops.map((stop) => ({
     address: stop.address,
     startedAt: instant(stop.startedAt),
     endedAt: instant(stop.endedAt),
     ...(stop.notes.trim() && { notes: stop.notes }),
-  })),
-  expenses: draft.expenses.map((expense) => ({
+  }));
+
+export const expensesPayload = (expenses: Expense[]) =>
+  expenses.map((expense) => ({
     type: expense.type,
     amount: expense.amount,
     ...(expense.notes.trim() && { notes: expense.notes }),
-  })),
-});
+  }));
 
-type ErrorKey =
+export type ErrorKey =
   | "required"
   | "number"
   | "amount"
@@ -120,6 +126,10 @@ type ErrorKey =
   | "stopWithinTrip"
   | "stopSequence"
   | "stopEnd"
+  | "afterPreviousTrip"
+  | "afterLastDropoff"
+  | "mileageBefore"
+  | "sharedType"
   | "invalid";
 
 // Which step each time has to come after, in the form's words.
@@ -129,16 +139,23 @@ const ORDER: Record<string, ErrorKey> = {
   endedAt: "afterDropoff",
 };
 const STOP_RULES = new Set<string>(["stopWithinTrip", "stopSequence", "stopEnd"]);
-type Errors = Record<string, ErrorKey>;
+const RULES = new Set<string>([...STOP_RULES, "afterPreviousTrip", "sharedType"]);
+export type Errors = Record<string, ErrorKey>;
 
-const MILEAGE = new Set(["startMileage", "endMileage"]);
+const MILEAGE = new Set(["startMileage", "endMileage", "dropoffMileage"]);
 
 // Each problem the schema finds, as a key for the field's message: the API's messages are English and for logs.
-const errorsOf = (draft: Draft): Errors => {
-  const result = SubmitReport.safeParse(payloadOf(draft));
+// `order` and `mileage` name the message for a field out of order or an odometer reading that went back.
+export const errorsFrom = (
+  result: { success: true } | { success: false; error: { issues: readonly IssueLike[] } },
+  payload: Record<string, unknown>,
+  {
+    order = ORDER,
+    mileage = "mileage",
+  }: { order?: Record<string, ErrorKey>; mileage?: ErrorKey } = {},
+): Errors => {
   if (result.success) return {};
   const errors: Errors = {};
-  const payload = payloadOf(draft) as Record<string, unknown>;
   for (const issue of result.error.issues) {
     const path = issue.path.join(".");
     if (errors[path]) continue;
@@ -152,11 +169,11 @@ const errorsOf = (draft: Draft): Errors => {
     errors[path] = empty
       ? "required"
       : issue.code === "custom"
-        ? STOP_RULES.has(rule)
+        ? RULES.has(rule)
           ? (rule as ErrorKey)
-          : field === "endMileage"
-            ? "mileage"
-            : (ORDER[field] ?? "invalid")
+          : MILEAGE.has(field)
+            ? mileage
+            : (order[field] ?? "invalid")
         : MILEAGE.has(field)
           ? "number"
           : field === "cashCollected" || field === "amount"
@@ -164,6 +181,17 @@ const errorsOf = (draft: Draft): Errors => {
             : "invalid";
   }
   return errors;
+};
+
+type IssueLike = {
+  path: readonly PropertyKey[];
+  code: string;
+  params?: Record<string, unknown>;
+};
+
+const errorsOf = (draft: Draft): Errors => {
+  const payload = payloadOf(draft);
+  return errorsFrom(SubmitReport.safeParse(payload), payload);
 };
 
 export function ReportForm({ trip, token }: { trip: DriverTrip; token: string }) {
@@ -264,61 +292,11 @@ export function ReportForm({ trip, token }: { trip: DriverTrip; token: string })
           error={message("pickupAt")}
           min={draft.startedAt.date}
         />
-        <Repeated
-          title={t("stops")}
-          addLabel={t("addStop")}
-          items={draft.stops}
-          onAdd={() =>
-            set("stops", [
-              ...draft.stops,
-              {
-                key: crypto.randomUUID(),
-                address: "",
-                startedAt: { date: (draft.stops.at(-1)?.endedAt ?? draft.pickupAt).date, time: "" },
-                endedAt: { date: (draft.stops.at(-1)?.endedAt ?? draft.pickupAt).date, time: "" },
-                notes: "",
-              },
-            ])
-          }
-          onRemove={(key) =>
-            set(
-              "stops",
-              draft.stops.filter((stop) => stop.key !== key),
-            )
-          }
-          label={(index) => t("stop", { number: index + 1 })}
-          render={(stop, index) => {
-            const update = (change: Partial<Stop>) =>
-              set(
-                "stops",
-                draft.stops.map((item) => (item.key === stop.key ? { ...item, ...change } : item)),
-              );
-            return (
-              <>
-                <Field label={t("stopAddress")} error={message(`stops.${index}.address`)}>
-                  <Input
-                    value={stop.address}
-                    onChange={(event) => update({ address: event.target.value })}
-                  />
-                </Field>
-                <WhenField
-                  label={t("stopFrom")}
-                  value={stop.startedAt}
-                  onChange={(startedAt) => update({ startedAt })}
-                  error={message(`stops.${index}.startedAt`)}
-                  min={(draft.stops[index - 1]?.endedAt ?? draft.pickupAt).date}
-                />
-                <WhenField
-                  label={t("stopTo")}
-                  value={stop.endedAt}
-                  onChange={(endedAt) => update({ endedAt })}
-                  error={message(`stops.${index}.endedAt`)}
-                  min={stop.startedAt.date}
-                />
-                <NoteField value={stop.notes} onChange={(notes) => update({ notes })} />
-              </>
-            );
-          }}
+        <StopsField
+          stops={draft.stops}
+          onChange={(stops) => set("stops", stops)}
+          pickupAt={draft.pickupAt}
+          message={message}
         />
         <WhenField
           label={t("dropoffAt")}
@@ -383,7 +361,7 @@ export function ReportForm({ trip, token }: { trip: DriverTrip; token: string })
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-4 border-t border-border pt-5">
       <legend className="float-start mb-4 w-full text-[0.9375rem] font-semibold text-foreground">
@@ -395,7 +373,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // An instant on Cairo time: the day from the calendar, the time from the phone's own picker.
-function WhenField({
+export function WhenField({
   label,
   value,
   onChange,
@@ -508,20 +486,94 @@ function Repeated<Item extends { key: string }>({
   );
 }
 
-function ExpensesField({
+// The stops on the way between the pickup and the drop-off. `path` is where they sit in the report, for its messages.
+export function StopsField({
+  stops,
+  onChange,
+  pickupAt,
+  message,
+  path = "stops",
+}: {
+  stops: Stop[];
+  onChange: (stops: Stop[]) => void;
+  pickupAt: When;
+  message: (path: string) => string | undefined;
+  path?: string;
+}) {
+  const t = useTranslations("report.form");
+  return (
+    <Repeated
+      title={t("stops")}
+      addLabel={t("addStop")}
+      items={stops}
+      onAdd={() =>
+        onChange([
+          ...stops,
+          {
+            key: crypto.randomUUID(),
+            address: "",
+            startedAt: { date: (stops.at(-1)?.endedAt ?? pickupAt).date, time: "" },
+            endedAt: { date: (stops.at(-1)?.endedAt ?? pickupAt).date, time: "" },
+            notes: "",
+          },
+        ])
+      }
+      onRemove={(key) => onChange(stops.filter((stop) => stop.key !== key))}
+      label={(index) => t("stop", { number: index + 1 })}
+      render={(stop, index) => {
+        const update = (change: Partial<Stop>) =>
+          onChange(stops.map((item) => (item.key === stop.key ? { ...item, ...change } : item)));
+        return (
+          <>
+            <Field label={t("stopAddress")} error={message(`${path}.${index}.address`)}>
+              <Input
+                value={stop.address}
+                onChange={(event) => update({ address: event.target.value })}
+              />
+            </Field>
+            <WhenField
+              label={t("stopFrom")}
+              value={stop.startedAt}
+              onChange={(startedAt) => update({ startedAt })}
+              error={message(`${path}.${index}.startedAt`)}
+              min={(stops[index - 1]?.endedAt ?? pickupAt).date}
+            />
+            <WhenField
+              label={t("stopTo")}
+              value={stop.endedAt}
+              onChange={(endedAt) => update({ endedAt })}
+              error={message(`${path}.${index}.endedAt`)}
+              min={stop.startedAt.date}
+            />
+            <NoteField value={stop.notes} onChange={(notes) => update({ notes })} />
+          </>
+        );
+      }}
+    />
+  );
+}
+
+// The expenses paid, of the `types` offered. `path` is where they sit in the report, for its messages.
+export function ExpensesField({
   expenses,
   onChange,
   message,
+  title,
+  types: offered = driverExpenses,
+  path = "expenses",
 }: {
   expenses: Expense[];
   onChange: (expenses: Expense[]) => void;
   message: (path: string) => string | undefined;
+  title?: string;
+  types?: readonly ExpenseType[];
+  path?: string;
 }) {
   const t = useTranslations("report.form");
   const types = useTranslations("staff.trips.detail.report.expenseTypes");
   return (
     <Repeated
-      title={t("expenses")}
+      title={title ?? t("expenses")}
       addLabel={t("addExpense")}
       items={expenses}
       onAdd={() =>
@@ -537,20 +589,20 @@ function ExpensesField({
         return (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={t("expenseType")} error={message(`expenses.${index}.type`)}>
+              <Field label={t("expenseType")} error={message(`${path}.${index}.type`)}>
                 <Select
                   value={expense.type}
                   placeholder="–"
                   onChange={(event) => update({ type: event.target.value as ExpenseType })}
                 >
-                  {driverExpenses.map((type) => (
+                  {offered.map((type) => (
                     <option key={type} value={type}>
                       {types(type)}
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Field label={t("amount")} error={message(`expenses.${index}.amount`)}>
+              <Field label={t("amount")} error={message(`${path}.${index}.amount`)}>
                 <MoneyInput
                   value={expense.amount}
                   onChange={(event) => update({ amount: event.target.value })}
