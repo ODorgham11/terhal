@@ -27,22 +27,27 @@ import { daysUntil, kindOf } from "./format";
 
 const optional = (max: number) => z.string().trim().max(max).optional();
 
-// The form's own shape: one "kind" picks internal, freelance or an office's driver.
+// The form's own shape: one "kind" picks internal or external; an external driver can come through an office and
+// can go without a licence number or expiry ("" while none is given).
 const DriverForm = z
   .object({
     firstName: CreateDriver.shape.firstName,
     lastName: CreateDriver.shape.lastName,
     phone: CreateDriver.shape.phone,
-    licenseNumber: CreateDriver.shape.licenseNumber,
-    licenseExpiresAt: CreateDriver.shape.licenseExpiresAt,
+    licenseNumber: z.string().trim().max(50, "Licence number must contain 50 characters at most."),
+    licenseExpiresAt: z.string(),
     nationalId: CreateDriver.shape.nationalId,
-    kind: z.enum(["internal", "external", "office"]),
+    kind: z.enum(["internal", "external"]),
     officeId: z.string(),
     notes: optional(500),
   })
-  .refine((driver) => driver.kind !== "office" || driver.officeId !== "", {
-    path: ["officeId"],
-    message: "Choose the office.",
+  .refine((driver) => driver.kind === "external" || driver.licenseNumber !== "", {
+    path: ["licenseNumber"],
+    message: "An internal driver needs a licence number.",
+  })
+  .refine((driver) => driver.kind === "external" || driver.licenseExpiresAt !== "", {
+    path: ["licenseExpiresAt"],
+    message: "An internal driver needs a licence expiry.",
   });
 
 const blank = (value: string) => value.trim() || undefined;
@@ -113,7 +118,7 @@ function DriverFields({
       licenseNumber: driver?.licenseNumber ?? "",
       licenseExpiresAt: driver?.licenseExpiresAt ?? "",
       nationalId: driver?.nationalId ?? undefined,
-      kind: driver ? kindOf(driver) : officeId ? "office" : "internal",
+      kind: driver ? kindOf(driver) : officeId ? "external" : "internal",
       officeId: driver?.office?.id ?? officeId ?? "",
       notes: driver?.notes ?? undefined,
     },
@@ -128,13 +133,23 @@ function DriverFields({
       id="driver-form"
       form={form}
       className="gap-6"
-      onSubmit={async ({ kind: chosen, officeId: office, nationalId, notes, ...values }) => {
+      onSubmit={async ({
+        kind: chosen,
+        officeId: office,
+        licenseNumber,
+        licenseExpiresAt,
+        nationalId,
+        notes,
+        ...values
+      }) => {
         const json = {
           ...values,
+          licenseNumber: licenseNumber || null,
+          licenseExpiresAt: licenseExpiresAt || null,
           nationalId: nationalId ?? null,
           notes: notes ?? null,
           isExternal: chosen !== "internal",
-          officeId: chosen === "office" ? office : null,
+          officeId: chosen === "external" && office ? office : null,
         };
         const saved = driver
           ? await call(staffApi.drivers[":id"].$patch({ param: { id: driver.id }, json }))
@@ -165,15 +180,27 @@ function DriverFields({
         />
       </FormField>
       <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
-        <FormField name="licenseNumber" label={fields("licenseNumber")}>
+        <FormField
+          name="licenseNumber"
+          label={fields("licenseNumber")}
+          optional={kind === "external"}
+        >
           <Input autoComplete="off" dir="ltr" {...form.register("licenseNumber")} />
         </FormField>
-        <FormField name="licenseExpiresAt" label={fields("licenseExpiresAt")}>
+        <FormField
+          name="licenseExpiresAt"
+          label={fields("licenseExpiresAt")}
+          optional={kind === "external"}
+        >
           <Controller
             control={form.control}
             name="licenseExpiresAt"
             render={({ field }) => (
-              <DatePicker value={field.value ?? ""} onChange={field.onChange} />
+              <DatePicker
+                value={field.value}
+                onChange={field.onChange}
+                clearable={kind === "external"}
+              />
             )}
           />
         </FormField>
@@ -202,7 +229,7 @@ function DriverFields({
         />
       </FormField>
       <RadioGroup legend={t("kind")}>
-        {(["internal", "external", "office"] as const).map((value) => (
+        {(["internal", "external"] as const).map((value) => (
           <Radio
             key={value}
             value={value}
@@ -212,9 +239,9 @@ function DriverFields({
           />
         ))}
       </RadioGroup>
-      {/* Opens under the choice when it's an office's driver, and closes again when it isn't. */}
+      {/* Opens under the choice when it's an external driver, and closes again when it isn't. */}
       <AnimatePresence initial={false}>
-        {kind === "office" && (
+        {kind === "external" && (
           <motion.div
             key="office"
             initial={{ opacity: 0, height: 0 }}
@@ -224,9 +251,9 @@ function DriverFields({
             className="-mt-6 overflow-hidden"
           >
             <div className="pt-6">
-              <FormField name="officeId" label={fields("office")}>
+              <FormField name="officeId" label={fields("office")} optional>
                 {offices.data ? (
-                  <Select placeholder={t("chooseOffice")} {...form.register("officeId")}>
+                  <Select placeholder={t("noOffice")} {...form.register("officeId")}>
                     {offices.data.data.map((office) => (
                       <option key={office.id} value={office.id}>
                         {office.name}

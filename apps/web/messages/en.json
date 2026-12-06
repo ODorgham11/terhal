@@ -953,8 +953,7 @@
       "noUpcoming": "No trips coming up.",
       "kinds": {
         "internal": "Internal",
-        "external": "Freelance",
-        "office": "Office"
+        "external": "External"
       },
       "balance": {
         "settled": "Settled",
@@ -970,12 +969,11 @@
       },
       "drivers": {
         "title": "Drivers",
-        "description": "Internal drivers, freelancers and partner-office drivers.",
+        "description": "Internal and external drivers, including partner-office drivers.",
         "add": "Add driver",
         "search": "Search name, phone or licence",
         "type": "Type",
         "allTypes": "All types",
-        "externalOrOffice": "Freelance or office",
         "licenceExpiring": "Licence expiring",
         "columns": {
           "driver": "Driver",
@@ -1002,10 +1000,9 @@
         "kind": "Works as",
         "kindHints": {
           "internal": "On the company's payroll.",
-          "external": "A freelancer paid per trip.",
-          "office": "Works through a partner office."
+          "external": "From outside the company, on their own or through a partner office."
         },
-        "chooseOffice": "Choose an office"
+        "noOffice": "No office"
       },
       "payment": {
         "title": "Record a payment",
@@ -1081,14 +1078,13 @@
       },
       "vehicles": {
         "title": "Vehicles",
-        "description": "Company cars, freelancers' cars and partner-office cars.",
+        "description": "Company cars and external cars, including partner-office cars.",
         "add": "Add vehicle",
         "search": "Search make, model or plate",
         "body": "Body",
         "allBodies": "All bodies",
         "type": "Type",
         "allTypes": "All types",
-        "externalOrOffice": "Freelance or office",
         "columns": {
           "vehicle": "Vehicle",
           "body": "Body",
@@ -1114,7 +1110,7 @@
         "added": "Vehicle added",
         "bodyHint": "Decides how many passengers and bags it takes.",
         "kind": "Belongs to",
-        "chooseOffice": "Choose an office"
+        "noOffice": "No office"
       },
       "vehicle": {
         "breadcrumb": "Breadcrumb",

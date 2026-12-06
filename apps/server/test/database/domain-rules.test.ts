@@ -418,12 +418,12 @@ describe("assignment", () => {
       data: { name: "Office", contact: "C", phone: "+201000000009", address: "A" },
     });
     const own = await driver({ isExternal: true, officeId: office.id });
-    const freelance = await driver({ isExternal: true });
+    const unattached = await driver({ isExternal: true });
     const internal = await driver();
 
     await expect(trip({ officeId: office.id })).resolves.toBeDefined();
     await expect(trip({ officeId: office.id, driverId: own.id })).resolves.toBeDefined();
-    await expect(trip({ officeId: office.id, driverId: freelance.id })).rejects.toThrow(
+    await expect(trip({ officeId: office.id, driverId: unattached.id })).rejects.toThrow(
       /Trip_assignment_matches_office/,
     );
     await expect(trip({ driverId: internal.id })).resolves.toBeDefined();
