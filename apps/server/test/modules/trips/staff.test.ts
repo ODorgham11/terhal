@@ -436,8 +436,10 @@ describe("the overview's trips", () => {
     expect(lists.onTheRoad.map((trip) => trip.code)).toEqual([onTheRoad.code]);
 
     // Cached, and forgotten when a trip changes: assigning one takes it off the list at once.
+    const [first] = unassigned;
+    if (!first) throw new Error("No trips were made.");
     await prisma.trip.update({
-      where: { id: unassigned[0]!.id },
+      where: { id: first.id },
       data: { driverId: driver.id, vehicleId: vehicle.id },
     });
     const after = await json<{ needsAction: { code: string }[] }>(
