@@ -19,7 +19,7 @@ import type { Staff, Trip } from "@terhal/contracts";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { RequireStaff } from "@/components/session/RequireSession";
 import { visibleGroups } from "@/components/staff/nav";
-import { overviewQuery } from "@/components/staff/queries";
+import { overviewQuery, overviewTripsQuery } from "@/components/staff/queries";
 import { StatCard } from "@/components/staff/StatCard";
 import { TripStatusBadge } from "@/components/staff/trips/TripStatusBadge";
 import { useRoute, useTripDates } from "@/components/staff/trips/format";
@@ -28,17 +28,8 @@ import { Card } from "@/components/ui/Card";
 import { FadeText, Swap, fade } from "@/components/ui/Motion";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { call, staffApi } from "@/lib/api";
-import { cairoHour, startOfCairoDay } from "@/lib/cairo";
+import { cairoHour } from "@/lib/cairo";
 import { cn } from "@/lib/cn";
-
-type TripQuery = Parameters<typeof staffApi.trips.$get>[0]["query"];
-
-const tripsQuery = (query: TripQuery) => ({
-  queryKey: ["staff", "trips", query],
-  queryFn: () => call(staffApi.trips.$get({ query })),
-  refetchInterval: 60_000,
-});
 
 export function Overview() {
   return (
@@ -153,23 +144,12 @@ const reasonTones: Record<Reason, string> = {
 
 function NeedsAction() {
   const t = useTranslations("staff.overview.needsAction");
-  const pending = useQuery(tripsQuery({ status: "PENDING", limit: "10" }));
-  const unassigned = useQuery(tripsQuery({ unassigned: "true", limit: "10" }));
-  const reports = useQuery(tripsQuery({ status: "AWAITING_REPORT", limit: "10" }));
-  const loading = pending.isPending || unassigned.isPending || reports.isPending;
-
-  const byId = new Map<string, Trip>();
-  for (const trip of [
-    ...(pending.data?.data ?? []),
-    ...(unassigned.data?.data ?? []),
-    ...(reports.data?.data ?? []),
-  ])
-    byId.set(trip.id, trip);
-  const rows = [...byId.values()]
+  // The server picks them, soonest first (GET /staff/overview/trips).
+  const lists = useQuery(overviewTripsQuery);
+  const loading = lists.isPending;
+  const rows = (lists.data?.needsAction ?? [])
     .map((trip) => ({ trip, reason: reasonOf(trip) }))
-    .filter((row): row is { trip: Trip; reason: Reason } => row.reason !== null)
-    .sort((a, b) => a.trip.pickupDate.localeCompare(b.trip.pickupDate))
-    .slice(0, 6);
+    .filter((row): row is { trip: Trip; reason: Reason } => row.reason !== null);
 
   return (
     <Card className="p-5">
@@ -246,16 +226,9 @@ function TodaysPickups() {
   const t = useTranslations("staff.overview.today");
   const route = useRoute();
   const dates = useTripDates();
-  const today = useQuery(
-    tripsQuery({
-      from: startOfCairoDay().toISOString(),
-      to: startOfCairoDay(new Date(), 1).toISOString(),
-      limit: "100",
-    }),
-  );
-  const trips = (today.data?.data ?? [])
-    .filter((trip) => trip.status !== "CANCELLED")
-    .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
+  // Cancelled ones are left out on the server, and the rest come soonest first.
+  const today = useQuery(overviewTripsQuery);
+  const trips = today.data?.today ?? [];
 
   return (
     <Card className="p-5">
@@ -327,21 +300,19 @@ function OnTheRoad() {
   const t = useTranslations("staff.overview.onTheRoad");
   const route = useRoute();
   const dates = useTripDates();
-  const trips = useQuery(tripsQuery({ status: "IN_PROGRESS", limit: "20" }));
+  const lists = useQuery(overviewTripsQuery);
+  const trips = lists.data?.onTheRoad ?? [];
 
   return (
     <Card className="p-5">
       <SectionHeader title={t("title")} />
-      <Swap
-        instant
-        state={trips.isPending ? "loading" : trips.data?.data.length ? "rows" : "empty"}
-      >
-        {trips.isPending ? (
+      <Swap instant state={lists.isPending ? "loading" : trips.length > 0 ? "rows" : "empty"}>
+        {lists.isPending ? (
           <RowsLoading />
-        ) : trips.data?.data.length ? (
+        ) : trips.length > 0 ? (
           <ul className="flex flex-col gap-3">
             <AnimatePresence initial={false}>
-              {trips.data.data.map((trip) => (
+              {trips.map((trip) => (
                 <motion.li key={trip.id} layout="position" {...fade}>
                   <Link href={`/trips/${trip.id}`} className="group flex items-center gap-2.5">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
