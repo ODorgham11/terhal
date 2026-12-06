@@ -7308,6 +7308,36 @@
                 "dropoffMileage": {
                   "type": "integer"
                 },
+                "expenses": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "$ref": "#/components/schemas/ExpenseType"
+                      },
+                      "amount": {
+                        "type": "string",
+                        "example": "120.00"
+                      },
+                      "notes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "amount",
+                      "notes"
+                    ]
+                  }
+                },
                 "report": {
                   "$ref": "#/components/schemas/TripReport"
                 }
@@ -7315,6 +7345,7 @@
               "required": [
                 "code",
                 "dropoffMileage",
+                "expenses",
                 "report"
               ]
             }

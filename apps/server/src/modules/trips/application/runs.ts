@@ -285,10 +285,26 @@ const loadRunReport = async (client: Client, runId: string): Promise<RunReport |
         loadReport(client, trip.id),
         client.tripReport.findUnique({
           where: { tripId: trip.id },
-          select: { dropoffMileage: true },
+          select: {
+            dropoffMileage: true,
+            // The trip's own costs, without its shares of the run's.
+            expenses: { where: { runExpenseId: null }, orderBy: { id: "asc" } },
+          },
         }),
       ]);
-      return report ? { code: trip.code, dropoffMileage: row?.dropoffMileage ?? 0, report } : null;
+      return report
+        ? {
+            code: trip.code,
+            dropoffMileage: row?.dropoffMileage ?? 0,
+            expenses: (row?.expenses ?? []).map((expense) => ({
+              id: expense.id,
+              type: expense.type,
+              amount: expense.amount.toFixed(2),
+              notes: expense.notes,
+            })),
+            report,
+          }
+        : null;
     }),
   );
   return {

@@ -406,6 +406,8 @@ export const RunReport = z
       z.object({
         code: z.string(),
         dropoffMileage: z.int(),
+        // The trip's own costs as entered; `report.expenses` adds its shares of the shared ones.
+        expenses: z.array(ExpenseRow),
         report: TripReport,
       }),
     ),
