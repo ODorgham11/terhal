@@ -16,6 +16,7 @@ import {
   IconPlayerPlay,
   IconPlayerStop,
   IconRotate,
+  IconRouteOff,
   IconTag,
   IconUserPlus,
   IconX,
@@ -75,7 +76,8 @@ type DialogName =
   | "linkReturn"
   | "unlink"
   | "report"
-  | "runReport";
+  | "runReport"
+  | "leaveRun";
 
 export function TripDetailPage({ id }: { id: string }) {
   return (
@@ -158,6 +160,7 @@ function DetailLoading() {
 
 function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
   const t = useTranslations("staff.trips.detail");
+  const runs = useTranslations("staff.trips.detail.run");
   const nav = useTranslations("staff.nav");
   const route = useRoute();
   const { dateTime } = useTripDates();
@@ -211,6 +214,13 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         onClick: open("report"),
       };
   const reportSent = trip.run ? trip.run.submitted : trip.report !== null;
+  // Out of its run, until the run's report is sent; a run left with one trip ends.
+  const leaveRun = async () => {
+    const members = trip.run?.trips.map((item) => item.id) ?? [trip.id];
+    await call(staffApi.trips[":id"].run.$delete({ param: { id: trip.id } }));
+    await Promise.all(members.map((member) => changed(member)));
+    toast.success(runs("removed"));
+  };
 
   // The one thing to do next, as the page's main button.
   const primary =
@@ -309,6 +319,12 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
                 <DropdownMenuItem onSelect={report.onClick}>
                   <IconFileText aria-hidden className="size-4" stroke={1.75} />
                   {report.label}
+                </DropdownMenuItem>
+              )}
+              {trip.run && !trip.run.submitted && (
+                <DropdownMenuItem onSelect={open("leaveRun")}>
+                  <IconRouteOff aria-hidden className="size-4" stroke={1.75} />
+                  {t("actions.leaveRun")}
                 </DropdownMenuItem>
               )}
               {status === "IN_PROGRESS" && (
@@ -445,6 +461,14 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         confirmLabel={t("actions.reopen")}
         tone="danger"
         onConfirm={step("reopen")}
+      />
+      <ConfirmDialog
+        {...dialogProps("leaveRun")}
+        title={runs("removeTitle", { code: trip.code })}
+        description={runs("removeBody")}
+        confirmLabel={t("actions.leaveRun")}
+        tone="danger"
+        onConfirm={leaveRun}
       />
       <ConfirmDialog
         {...dialogProps("unlink")}

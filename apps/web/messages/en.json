@@ -584,7 +584,8 @@
           "fillReport": "Fill in report",
           "editReport": "Edit report",
           "fillRunReport": "Fill in the run's report",
-          "editRunReport": "Edit the run's report"
+          "editRunReport": "Edit the run's report",
+          "leaveRun": "Take out of run"
         },
         "done": {
           "confirm": "Trip confirmed",
@@ -807,7 +808,6 @@
           "add": "Add a trip",
           "pick": "Choose a trip",
           "noCandidates": "No other trips of this driver and car within a day.",
-          "remove": "Take out",
           "submitted": "Report sent",
           "thisTrip": "This trip",
           "added": "Trip added to the run",

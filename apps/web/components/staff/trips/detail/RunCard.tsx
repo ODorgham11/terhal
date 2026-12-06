@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { IconFileText, IconPlus } from "@tabler/icons-react";
 import { RUN_MAX_TRIPS, type TripDetail } from "@terhal/contracts";
-import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { SectionCard } from "@/components/staff/SectionCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,8 +17,8 @@ import { TripStatusBadge } from "../TripStatusBadge";
 import { useTripChanged } from "./cache";
 
 // The run a trip is in (docs/decisions.md, Runs): the trips its driver does in one outing with the same car, reported
-// together. Staff add the driver's other trips to it (also once it's under way) and take trips out, until the run's
-// report is sent.
+// together. Staff add the driver's other trips to it here (also once it's under way), until the run's report is sent; a
+// trip is taken out from its own page's menu.
 
 const JOINABLE = new Set(["CONFIRMED", "IN_PROGRESS", "AWAITING_REPORT"]);
 
@@ -38,7 +37,6 @@ export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () =>
   const errorMessage = useErrorMessage();
   const [picked, setPicked] = useState("");
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<{ id: string; code: string } | null>(null);
 
   const run = trip.run;
   const open = !run?.submitted;
@@ -71,13 +69,6 @@ export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () =>
     }
   };
 
-  const remove = async () => {
-    if (!removing) return;
-    await call(staffApi.trips[":id"].run.$delete({ param: { id: removing.id } }));
-    await reload(members);
-    toast.success(t("removed"));
-  };
-
   return (
     <SectionCard
       title={t("title")}
@@ -87,11 +78,11 @@ export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () =>
       {run ? (
         <ol className="flex flex-col gap-2">
           {run.trips.map((item) => (
-            <li key={item.id} className="flex items-stretch gap-2">
+            <li key={item.id}>
               <Link
                 href={`/trips/${item.id}`}
                 aria-current={item.id === trip.id ? "page" : undefined}
-                className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors duration-200 hover:bg-hover aria-[current=page]:bg-surface-muted"
+                className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg border border-border p-3 transition-colors duration-200 hover:bg-hover aria-[current=page]:bg-surface-muted"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm font-medium text-primary" dir="ltr">
@@ -102,16 +93,6 @@ export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () =>
                 </span>
                 <TripStatusBadge status={item.status} />
               </Link>
-              {open && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setRemoving({ id: item.id, code: item.code })}
-                  className="self-center text-muted hover:text-danger"
-                >
-                  {t("remove")}
-                </Button>
-              )}
             </li>
           ))}
         </ol>
@@ -158,16 +139,6 @@ export function RunCard({ trip, onReport }: { trip: TripDetail; onReport?: () =>
           {actions(run.submitted ? "editRunReport" : "fillRunReport")}
         </Button>
       )}
-
-      <ConfirmDialog
-        open={removing !== null}
-        onOpenChange={(next) => !next && setRemoving(null)}
-        title={t("removeTitle", { code: removing?.code ?? "" })}
-        description={t("removeBody")}
-        confirmLabel={t("remove")}
-        tone="danger"
-        onConfirm={remove}
-      />
     </SectionCard>
   );
 }
