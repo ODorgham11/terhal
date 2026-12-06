@@ -795,6 +795,22 @@
         "unlinkTrip": {
           "title": "Unlink the return trip?",
           "description": "Both trips stay as they are, just no longer paired."
+        },
+        "run": {
+          "title": "Run",
+          "description": "Trips the driver does in one outing with the same car, reported together.",
+          "none": "Not in a run.",
+          "add": "Add a trip",
+          "pick": "Choose a trip",
+          "noCandidates": "No other trips of this driver and car within a day.",
+          "remove": "Take out",
+          "submitted": "Report sent",
+          "thisTrip": "This trip",
+          "added": "Trip added to the run",
+          "removed": "Trip taken out of the run",
+          "removeTitle": "Take {code} out of the run?",
+          "removeBody": "It'll need a report of its own. A run left with one trip ends.",
+          "reportNote": "This trip's report is the run's: the driver sends one report for all its trips."
         }
       },
       "edit": {

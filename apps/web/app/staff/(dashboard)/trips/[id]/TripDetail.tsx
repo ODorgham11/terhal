@@ -31,6 +31,7 @@ import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { LinkReturnDialog } from "@/components/staff/trips/detail/LinkReturnDialog";
 import { ProposePriceDialog } from "@/components/staff/trips/detail/ProposePriceDialog";
 import { ReportLinkDialog } from "@/components/staff/trips/detail/ReportLinkDialog";
+import { RunCard, showsRun } from "@/components/staff/trips/detail/RunCard";
 import {
   ActivityCard,
   AssignmentCard,
@@ -356,6 +357,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
             onLink={linkable && !trip.previousTrip ? open("linkReturn") : undefined}
             onUnlink={linkable ? open("unlink") : undefined}
           />
+          {showsRun(trip) && <RunCard trip={trip} />}
         </div>
       </div>
 
