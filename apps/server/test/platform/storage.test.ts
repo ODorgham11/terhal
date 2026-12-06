@@ -196,7 +196,14 @@ describe("configuration", () => {
   });
 
   it("needs WhatsApp outside local development", () => {
-    const result = start({ APP_ENV: "staging", RESEND_KEY: "re_x", RESEND_EMAIL: "x@terhal.co" });
+    // Blank, so a WhatsApp number in the local .env (which dotenv never lets override these) doesn't satisfy it.
+    const result = start({
+      APP_ENV: "staging",
+      RESEND_KEY: "re_x",
+      RESEND_EMAIL: "x@terhal.co",
+      WHATSAPP_PHONE_NUMBER_ID: "",
+      WHATSAPP_ACCESS_TOKEN: "",
+    });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("WHATSAPP_PHONE_NUMBER_ID");
   });

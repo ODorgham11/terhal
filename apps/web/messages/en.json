@@ -110,6 +110,7 @@
       "PLATE_NUMBER_TAKEN": "Another vehicle has this plate number.",
       "OFFICE_NAME_TAKEN": "Another office has this name.",
       "OFFICE_REQUIRES_EXTERNAL": "Only an external driver or vehicle can come through an office.",
+      "LICENSE_REQUIRED": "An internal driver needs a licence number and expiry.",
       "OFFICE_NOT_AVAILABLE": "That office doesn't exist or is archived.",
       "LOCATION_NOT_AVAILABLE": "That place doesn't exist or has been deleted.",
       "LOCATION_NOT_FLEXIBLE": "That place can't be booked as a whole. Pick a district or an area in it.",
@@ -161,7 +162,9 @@
       "EXPORT_TOO_LARGE": "That's too many trips for one file. Narrow the dates or filters and try again.",
       "REPORT_MONTH_NOT_OVER": "A month's report can only be made once the month is over.",
       "NETWORK_ERROR": "We couldn't reach the server. Check your connection and try again.",
-      "UNEXPECTED_RESPONSE": "Something went wrong. Please try again."
+      "UNEXPECTED_RESPONSE": "Something went wrong. Please try again.",
+      "RUN_REPORT_REQUIRED": "This trip is part of a run: send or change the run's report instead.",
+      "RUN_NOT_JOINABLE": "These trips can't be done in one outing. Check the driver, the car and the pickup times."
     },
     "validation": {
       "required": "This field is required.",
@@ -310,7 +313,11 @@
         "stopWithinTrip": "A stop has to be between the pickup and the drop-off.",
         "stopSequence": "Can't start before the stop above it ends.",
         "stopEnd": "Can't end before the stop starts.",
-        "invalid": "Check this answer."
+        "invalid": "Check this answer.",
+        "afterPreviousTrip": "Has to be after the trip before it is dropped off.",
+        "afterLastDropoff": "Has to be after the last drop-off.",
+        "mileageBefore": "Can't be less than the odometer reading before it.",
+        "sharedType": "This belongs to one trip, not the whole outing."
       }
     },
     "summary": {
@@ -326,6 +333,38 @@
       "stops": "{count, plural, =0 {No stops} one {# stop} other {# stops}}",
       "expenses": "Expenses",
       "noExpenses": "None"
+    },
+    "run": {
+      "joinTitle": "Another trip before returning the car?",
+      "joinBody": "If you'll stay near the drop-off and do one of these next, add it. You'll send one report for both, and the fuel and tolls are split between them by distance.",
+      "add": "Add",
+      "added": "Trip added",
+      "title": "Your trips in this outing",
+      "body": "Start and end each trip as you go. Once the last passenger is dropped off and the car is back, send one report for all of them.",
+      "sentBody": "Report sent for all the trips. The office will review it.",
+      "addMore": "Add another trip",
+      "thisLink": "This link",
+      "start": "Start",
+      "end": "End",
+      "startTitle": "Start {code}?",
+      "endTitle": "End {code}?",
+      "remove": "Take out",
+      "removeTitle": "Take {code} out of this outing?",
+      "removeBody": "It'll need a report of its own.",
+      "removed": "Trip taken out"
+    },
+    "runForm": {
+      "title": "Your report for the outing",
+      "dropoffMileage": "Odometer at drop-off",
+      "tripExpenses": "Expenses for this trip only",
+      "shared": "Costs for the whole outing",
+      "sharedHint": "Fuel, maintenance and tolls. They're split between the trips by distance.",
+      "sharedExpenses": "Shared expenses",
+      "confirmBody": "One report for all {count} trips. Once it's sent you can't change it. The office can still correct it."
+    },
+    "runSummary": {
+      "title": "The outing",
+      "shared": "Shared costs"
     }
   },
   "staff": {
@@ -541,7 +580,12 @@
           "copyCode": "Copy code",
           "cancel": "Cancel trip",
           "reportLink": "Report link",
-          "edit": "Edit trip"
+          "edit": "Edit trip",
+          "fillReport": "Fill in report",
+          "editReport": "Edit report",
+          "fillRunReport": "Fill in the run's report",
+          "editRunReport": "Edit the run's report",
+          "leaveRun": "Take out of run"
         },
         "done": {
           "confirm": "Trip confirmed",
@@ -622,7 +666,9 @@
             "reportEdited": "Report edited",
             "paymentRecorded": "Payment recorded",
             "linked": "Return trip linked",
-            "unlinked": "Return trip unlinked"
+            "unlinked": "Return trip unlinked",
+            "runJoined": "Added to a run",
+            "runLeft": "Taken out of a run"
           }
         },
         "booker": {
@@ -754,6 +800,32 @@
         "unlinkTrip": {
           "title": "Unlink the return trip?",
           "description": "Both trips stay as they are, just no longer paired."
+        },
+        "run": {
+          "title": "Run",
+          "description": "Trips the driver does in one outing with the same car, reported together.",
+          "none": "Not in a run.",
+          "add": "Add a trip",
+          "pick": "Choose a trip",
+          "noCandidates": "No other trips of this driver and car within a day.",
+          "submitted": "Report sent",
+          "thisTrip": "This trip",
+          "added": "Trip added to the run",
+          "removed": "Trip taken out of the run",
+          "removeTitle": "Take {code} out of the run?",
+          "removeBody": "It'll need a report of its own. A run left with one trip ends.",
+          "reportNote": "This trip's report is the run's: the driver sends one report for all its trips."
+        },
+        "reportEdit": {
+          "fillTitle": "Fill in {code}",
+          "editTitle": "Edit the report for {code}",
+          "description": "Everything the driver would send, including office fees. Saving replaces the whole report.",
+          "runFillTitle": "Fill in the run's report",
+          "runEditTitle": "Edit the run's report",
+          "runDescription": "One report for all the run's trips. Each trip's report is made from it, with the shared costs split by distance.",
+          "save": "Save report",
+          "cancel": "Cancel",
+          "saved": "Report saved"
         }
       },
       "edit": {
@@ -952,8 +1024,7 @@
       "noUpcoming": "No trips coming up.",
       "kinds": {
         "internal": "Internal",
-        "external": "Freelance",
-        "office": "Office"
+        "external": "External"
       },
       "balance": {
         "settled": "Settled",
@@ -969,12 +1040,11 @@
       },
       "drivers": {
         "title": "Drivers",
-        "description": "Internal drivers, freelancers and partner-office drivers.",
+        "description": "Internal and external drivers, including partner-office drivers.",
         "add": "Add driver",
         "search": "Search name, phone or licence",
         "type": "Type",
         "allTypes": "All types",
-        "externalOrOffice": "Freelance or office",
         "licenceExpiring": "Licence expiring",
         "columns": {
           "driver": "Driver",
@@ -1001,10 +1071,9 @@
         "kind": "Works as",
         "kindHints": {
           "internal": "On the company's payroll.",
-          "external": "A freelancer paid per trip.",
-          "office": "Works through a partner office."
+          "external": "From outside the company, on their own or through a partner office."
         },
-        "chooseOffice": "Choose an office"
+        "noOffice": "No office"
       },
       "payment": {
         "title": "Record a payment",
@@ -1080,14 +1149,13 @@
       },
       "vehicles": {
         "title": "Vehicles",
-        "description": "Company cars, freelancers' cars and partner-office cars.",
+        "description": "Company cars and external cars, including partner-office cars.",
         "add": "Add vehicle",
         "search": "Search make, model or plate",
         "body": "Body",
         "allBodies": "All bodies",
         "type": "Type",
         "allTypes": "All types",
-        "externalOrOffice": "Freelance or office",
         "columns": {
           "vehicle": "Vehicle",
           "body": "Body",
@@ -1113,7 +1181,7 @@
         "added": "Vehicle added",
         "bodyHint": "Decides how many passengers and bags it takes.",
         "kind": "Belongs to",
-        "chooseOffice": "Choose an office"
+        "noOffice": "No office"
       },
       "vehicle": {
         "breadcrumb": "Breadcrumb",
@@ -1232,7 +1300,6 @@
         "chooseClass": "Choose a class",
         "car": "Car",
         "price": "Price",
-        "bothWays": "Same price the other way",
         "bothWaysHint": "Also adds {from} to {to}.",
         "specificity": "If a price already exists for this route, class and car, it's replaced.",
         "cancel": "Cancel",
@@ -1258,7 +1325,21 @@
         "skipped": "{count, plural, one {# row is skipped} other {# rows are skipped}} for a missing id, unknown car or bad price (lines {lines}).",
         "cancel": "Cancel",
         "submit": "Import",
-        "done": "{created} added, {updated} changed, {unchanged} unchanged"
+        "done": "{created} added, {updated} changed, {followed} linked followed, {unchanged} unchanged"
+      },
+      "link": {
+        "label": "Link the price both ways",
+        "note": "While this is on, changing either price changes the other too. Turn it off to price each way on its own.",
+        "multiplier": "Multiplier for the way back",
+        "multiplierBack": "Multiplier from the way there",
+        "hint": "Leave it empty for the same price. ×0.7 makes {there} cost {back} on the way back.",
+        "preview": "{from} to {to} will cost {price}.",
+        "invalid": "Enter a number above 0, up to {max}, with at most 2 decimals.",
+        "outOfRange": "The other way would cost {price}. Change the multiplier.",
+        "linked": "Linked with the way back",
+        "linkedBack": "Linked with the way there",
+        "linkedTimes": "×{multiplier}",
+        "selectionNote": "Linked prices change the other way too."
       }
     },
     "tripClasses": {

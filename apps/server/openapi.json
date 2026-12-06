@@ -101,6 +101,7 @@
               "PLATE_NUMBER_TAKEN",
               "OFFICE_NAME_TAKEN",
               "OFFICE_REQUIRES_EXTERNAL",
+              "LICENSE_REQUIRED",
               "OFFICE_NOT_AVAILABLE",
               "LOCATION_NOT_AVAILABLE",
               "IMAGE_TYPE_NOT_ALLOWED",
@@ -148,6 +149,8 @@
               "REPORT_LINK_EXPIRED",
               "REPORT_LINK_UNAVAILABLE",
               "REPORT_ALREADY_SUBMITTED",
+              "RUN_REPORT_REQUIRED",
+              "RUN_NOT_JOINABLE",
               "REPORT_REQUIRED",
               "EXPORT_TOO_LARGE",
               "REPORT_MONTH_NOT_OVER"
@@ -2037,12 +2040,18 @@
             "example": "+201001234567"
           },
           "licenseNumber": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1,
             "maxLength": 50
           },
           "licenseExpiresAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "nationalId": {
@@ -2075,9 +2084,7 @@
         "required": [
           "firstName",
           "lastName",
-          "phone",
-          "licenseNumber",
-          "licenseExpiresAt"
+          "phone"
         ]
       },
       "UpdateDriver": {
@@ -2098,12 +2105,18 @@
             "example": "+201001234567"
           },
           "licenseNumber": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1,
             "maxLength": 50
           },
           "licenseExpiresAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date"
           },
           "nationalId": {
@@ -4267,6 +4280,37 @@
             "type": "string",
             "example": "1250.00"
           },
+          "link": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "partnerId": {
+                "type": "string",
+                "description": "The same route reversed."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "there",
+                  "back"
+                ],
+                "description": "Whether this row is the way there, which the way back is worked out from, or the way back."
+              },
+              "multiplier": {
+                "type": "string",
+                "example": "0.70",
+                "description": "Way back = way there × this."
+              }
+            },
+            "required": [
+              "partnerId",
+              "direction",
+              "multiplier"
+            ],
+            "description": "Set while this row and the same route reversed are linked: changing either price changes the other."
+          },
           "active": {
             "type": "boolean",
             "description": "False while its class is archived or either place is deleted: quotes skip it."
@@ -4283,6 +4327,7 @@
           "class",
           "car",
           "price",
+          "link",
           "active",
           "updatedAt"
         ]
@@ -4329,7 +4374,12 @@
           "bothWays": {
             "type": "boolean",
             "default": false,
-            "description": "Also add the reverse direction at the same price."
+            "description": "Also add the reverse direction, linked: its price is this one times `multiplier`, and changing either changes the other."
+          },
+          "multiplier": {
+            "type": "string",
+            "example": "0.70",
+            "description": "With bothWays; 1 when left out."
           }
         },
         "required": [
@@ -4354,6 +4404,10 @@
           "updated": {
             "type": "integer"
           },
+          "followed": {
+            "type": "integer",
+            "description": "Linked prices changed to follow a row the upload changed, whether in the upload or not."
+          },
           "unchanged": {
             "type": "integer"
           }
@@ -4361,6 +4415,7 @@
         "required": [
           "created",
           "updated",
+          "followed",
           "unchanged"
         ]
       },
@@ -4415,6 +4470,18 @@
         "properties": {
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "bothWays": {
+            "type": "boolean",
+            "description": "True links this row with the same route reversed (adding that row if it's missing), false unlinks them; left out keeps the link as it is. A linked partner's price follows this one."
+          },
+          "multiplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "0.70",
+            "description": "The link's multiplier, way back = way there × this; null resets it to 1. Left out keeps it, or 1 for a new link."
           }
         },
         "required": [
@@ -5893,6 +5960,34 @@
           },
           "report": {
             "$ref": "#/components/schemas/TripReportSummary"
+          },
+          "run": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "submitted": {
+                "type": "boolean",
+                "description": "The run's report has been sent."
+              },
+              "trips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RunTripLink"
+                },
+                "description": "In pickup order, this trip among them."
+              }
+            },
+            "required": [
+              "id",
+              "submitted",
+              "trips"
+            ],
+            "description": "Set while the trip is done with others in one outing (a run)."
           }
         },
         "required": [
@@ -5928,7 +6023,8 @@
           "events",
           "previousTrip",
           "returnTrip",
-          "report"
+          "report",
+          "run"
         ]
       },
       "TripEvent": {
@@ -5985,6 +6081,8 @@
           "trip.report_submitted",
           "trip.report_edited",
           "trip.payment_recorded",
+          "trip.run_joined",
+          "trip.run_left",
           "trip.linked",
           "trip.unlinked"
         ]
@@ -6126,6 +6224,62 @@
           "endMileage",
           "expenses",
           "updatedAt"
+        ]
+      },
+      "RunTripLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TripStatus"
+          },
+          "pickupDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickup": {
+            "type": "object",
+            "properties": {
+              "nameEn": {
+                "type": "string"
+              },
+              "nameAr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nameEn",
+              "nameAr"
+            ]
+          },
+          "dropoff": {
+            "type": "object",
+            "properties": {
+              "nameEn": {
+                "type": "string"
+              },
+              "nameAr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nameEn",
+              "nameAr"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "pickupDate",
+          "pickup",
+          "dropoff"
         ]
       },
       "UpdateTrip": {
@@ -6720,6 +6874,348 @@
               "updatedAt"
             ],
             "description": "The submitted report. Once there is one, it can't be changed through the link."
+          },
+          "run": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "trips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DriverRunTrip"
+                },
+                "description": "In pickup order, this link's trip among them."
+              },
+              "report": {
+                "$ref": "#/components/schemas/RunReport"
+              },
+              "open": {
+                "type": "boolean",
+                "description": "Trips can still be added or removed: the run's report hasn't been sent."
+              }
+            },
+            "required": [
+              "trips",
+              "report",
+              "open"
+            ],
+            "description": "Set while this trip is one of a run's; its report is then the run's."
+          },
+          "nextTrips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunCandidate"
+            },
+            "description": "The driver's other trips this one could be done with in one outing."
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "pickupDate",
+          "pickup",
+          "dropoff",
+          "clientName",
+          "clientPhone",
+          "passengers",
+          "largeLuggage",
+          "mediumLuggage",
+          "smallLuggage",
+          "car",
+          "class",
+          "notes",
+          "driver",
+          "vehicle",
+          "startedAt",
+          "endedAt",
+          "linkExpiresAt",
+          "report",
+          "run",
+          "nextTrips"
+        ]
+      },
+      "ExpenseType": {
+        "type": "string",
+        "enum": [
+          "INTERCITY_TOLL",
+          "FUEL",
+          "CAR_MAINTENANCE",
+          "DRIVER_FEE",
+          "OFFICE_FEE",
+          "OTHER"
+        ],
+        "description": "DRIVER_FEE is the driver's fee for the trip, for every driver (paid per trip); OFFICE_FEE is what an office is paid for it (staff only, never reimbursed to the driver)."
+      },
+      "DriverRunTrip": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "TRH-7K3Q9P"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TripStatus"
+          },
+          "pickupDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/TripPlace"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/TripPlace"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "clientPhone": {
+            "type": "string"
+          },
+          "passengers": {
+            "type": "integer"
+          },
+          "largeLuggage": {
+            "type": "integer"
+          },
+          "mediumLuggage": {
+            "type": "integer"
+          },
+          "smallLuggage": {
+            "type": "integer"
+          },
+          "car": {
+            "$ref": "#/components/schemas/CarBody"
+          },
+          "class": {
+            "type": "object",
+            "properties": {
+              "nameEn": {
+                "type": "string"
+              },
+              "nameAr": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nameEn",
+              "nameAr"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "driver": {
+            "type": "object",
+            "properties": {
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "firstName",
+              "lastName"
+            ]
+          },
+          "vehicle": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "make": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "plateNumber": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "make",
+              "model",
+              "color",
+              "plateNumber"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the trip was started (by the driver or staff), to prefill the report."
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the trip was ended, to prefill the report."
+          },
+          "linkExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "report": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "startedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "vehiclePickup": {
+                "type": "string"
+              },
+              "startMileage": {
+                "type": "integer"
+              },
+              "pickupAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "dropoffAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "vehicleDropoff": {
+                "type": "string"
+              },
+              "endedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endMileage": {
+                "type": "integer"
+              },
+              "cashCollected": {
+                "type": "string",
+                "example": "1500.00"
+              },
+              "stops": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "latitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "longitude": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "endedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "address",
+                    "latitude",
+                    "longitude",
+                    "startedAt",
+                    "endedAt",
+                    "notes"
+                  ]
+                }
+              },
+              "expenses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "$ref": "#/components/schemas/ExpenseType"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "example": "120.00"
+                    },
+                    "notes": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "amount",
+                    "notes"
+                  ]
+                }
+              },
+              "submittedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "startedAt",
+              "vehiclePickup",
+              "startMileage",
+              "pickupAt",
+              "dropoffAt",
+              "vehicleDropoff",
+              "endedAt",
+              "endMileage",
+              "cashCollected",
+              "stops",
+              "expenses",
+              "submittedAt",
+              "updatedAt"
+            ],
+            "description": "The submitted report. Once there is one, it can't be changed through the link."
           }
         },
         "required": [
@@ -6745,196 +7241,135 @@
           "report"
         ]
       },
-      "ExpenseType": {
-        "type": "string",
-        "enum": [
-          "INTERCITY_TOLL",
-          "FUEL",
-          "CAR_MAINTENANCE",
-          "DRIVER_FEE",
-          "OFFICE_FEE",
-          "OTHER"
+      "RunReport": {
+        "type": [
+          "object",
+          "null"
         ],
-        "description": "DRIVER_FEE is the driver's fee for the trip, for every driver (paid per trip); OFFICE_FEE is what an office is paid for it (staff only, never reimbursed to the driver)."
-      },
-      "SubmitReport": {
-        "type": "object",
         "properties": {
           "startedAt": {
             "type": "string",
             "format": "date-time"
           },
           "vehiclePickup": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "type": "string"
           },
           "startMileage": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9999999
-          },
-          "pickupAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "dropoffAt": {
-            "type": "string",
-            "format": "date-time"
+            "type": "integer"
           },
           "vehicleDropoff": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "type": "string"
           },
           "endedAt": {
             "type": "string",
             "format": "date-time"
           },
           "endMileage": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9999999
+            "type": "integer"
           },
-          "cashCollected": {
+          "sharedExpenses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/components/schemas/ExpenseType"
+                },
+                "amount": {
+                  "type": "string",
+                  "example": "120.00"
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "amount",
+                "notes"
+              ]
+            }
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "dropoffMileage": {
+                  "type": "integer"
+                },
+                "expenses": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "$ref": "#/components/schemas/ExpenseType"
+                      },
+                      "amount": {
+                        "type": "string",
+                        "example": "120.00"
+                      },
+                      "notes": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "type",
+                      "amount",
+                      "notes"
+                    ]
+                  }
+                },
+                "report": {
+                  "$ref": "#/components/schemas/TripReport"
+                }
+              },
+              "required": [
+                "code",
+                "dropoffMileage",
+                "expenses",
+                "report"
+              ]
+            }
+          },
+          "submittedAt": {
             "type": "string",
-            "example": "1500.00",
-            "description": "EGP collected from the customer; 0 when none."
+            "format": "date-time"
           },
-          "stops": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ReportStop"
-            },
-            "maxItems": 20
-          },
-          "expenses": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ReportExpense"
-            },
-            "maxItems": 30
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "startedAt",
           "vehiclePickup",
           "startMileage",
-          "pickupAt",
-          "dropoffAt",
           "vehicleDropoff",
           "endedAt",
           "endMileage",
-          "cashCollected",
-          "stops",
-          "expenses"
-        ]
-      },
-      "ReportStop": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "latitude": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90
-          },
-          "longitude": {
-            "type": "number",
-            "minimum": -180,
-            "maximum": 180
-          },
-          "startedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "notes": {
-            "type": "string",
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "startedAt",
-          "endedAt"
-        ]
-      },
-      "ReportExpense": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "$ref": "#/components/schemas/ExpenseType"
-          },
-          "amount": {
-            "$ref": "#/components/schemas/Price"
-          },
-          "notes": {
-            "type": "string",
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "type",
-          "amount"
-        ]
-      },
-      "ReportLink": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "description": "The link to copy and send to the driver.",
-            "example": "https://terhal.co/report#3q2-..."
-          },
-          "whatsappUrl": {
-            "type": "string",
-            "description": "A wa.me click-to-chat link to the driver's phone, with the message prefilled."
-          },
-          "message": {
-            "type": "string",
-            "description": "The prefilled message, with the link in it."
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "driver": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "firstName": {
-                "type": "string"
-              },
-              "lastName": {
-                "type": "string"
-              },
-              "phone": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "firstName",
-              "lastName",
-              "phone"
-            ]
-          }
-        },
-        "required": [
-          "url",
-          "whatsappUrl",
-          "message",
-          "expiresAt",
-          "driver"
+          "sharedExpenses",
+          "trips",
+          "submittedAt",
+          "updatedAt"
         ]
       },
       "TripReport": {
@@ -7078,6 +7513,385 @@
           "submittedAt",
           "updatedAt"
         ]
+      },
+      "RunCandidate": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "pickupDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/TripPlace"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/TripPlace"
+          }
+        },
+        "required": [
+          "code",
+          "pickupDate",
+          "pickup",
+          "dropoff"
+        ]
+      },
+      "SubmitReport": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehiclePickup": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "startMileage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dropoffAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicleDropoff": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endMileage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "cashCollected": {
+            "type": "string",
+            "example": "1500.00",
+            "description": "EGP collected from the customer; 0 when none."
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportStop"
+            },
+            "maxItems": 20
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportExpense"
+            },
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "startedAt",
+          "vehiclePickup",
+          "startMileage",
+          "pickupAt",
+          "dropoffAt",
+          "vehicleDropoff",
+          "endedAt",
+          "endMileage",
+          "cashCollected",
+          "stops",
+          "expenses"
+        ]
+      },
+      "ReportStop": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "startedAt",
+          "endedAt"
+        ]
+      },
+      "ReportExpense": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ExpenseType"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Price"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "type",
+          "amount"
+        ]
+      },
+      "RunTripCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "SubmitRunReport": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehiclePickup": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "startMileage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunTripReport"
+            },
+            "minItems": 2,
+            "maxItems": 6
+          },
+          "sharedExpenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportExpense"
+            },
+            "maxItems": 30
+          },
+          "vehicleDropoff": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endMileage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          }
+        },
+        "required": [
+          "startedAt",
+          "vehiclePickup",
+          "startMileage",
+          "trips",
+          "sharedExpenses",
+          "vehicleDropoff",
+          "endedAt",
+          "endMileage"
+        ]
+      },
+      "RunTripReport": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dropoffAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dropoffMileage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "cashCollected": {
+            "type": "string",
+            "example": "1500.00",
+            "description": "EGP collected from the customer; 0 when none."
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportStop"
+            },
+            "maxItems": 20
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportExpense"
+            },
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "code",
+          "pickupAt",
+          "dropoffAt",
+          "dropoffMileage",
+          "cashCollected",
+          "stops",
+          "expenses"
+        ]
+      },
+      "ReportLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The link to copy and send to the driver.",
+            "example": "https://terhal.co/report#3q2-..."
+          },
+          "whatsappUrl": {
+            "type": "string",
+            "description": "A wa.me click-to-chat link to the driver's phone, with the message prefilled."
+          },
+          "message": {
+            "type": "string",
+            "description": "The prefilled message, with the link in it."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driver": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName",
+              "phone"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "whatsappUrl",
+          "message",
+          "expiresAt",
+          "driver"
+        ]
+      },
+      "RunCandidates": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunTripLink"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "description": "Trips that could join this one's run."
+      },
+      "TripRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "submitted": {
+            "type": "boolean",
+            "description": "The run's report has been sent."
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunTripLink"
+            },
+            "description": "In pickup order, this trip among them."
+          }
+        },
+        "required": [
+          "id",
+          "submitted",
+          "trips"
+        ]
+      },
+      "JoinRun": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "tripId"
+        ],
+        "description": "Put that trip in this one's run, starting one if there's none."
       },
       "Analytics": {
         "type": "object",
@@ -14786,7 +15600,7 @@
             }
           },
           "422": {
-            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office.",
+            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office. LICENSE_REQUIRED: an internal driver needs a licence number and expiry.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14957,7 +15771,7 @@
             }
           },
           "422": {
-            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office.",
+            "description": "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office. LICENSE_REQUIRED: an internal driver needs a licence number and expiry.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19855,7 +20669,7 @@
           "Pricing"
         ],
         "summary": "Change a price",
-        "description": "Only the price changes; a different route, class or body is another row. Needs `pricing`.",
+        "description": "The price, and the link with the same route the other way: `bothWays` true links them (adding that row if it's missing), false unlinks them. While linked, the way back costs the way there times `multiplier`, and changing either price changes the other. A different route, class or body is another row. Needs `pricing`.",
         "security": [
           {
             "staffCookie": []
@@ -19925,6 +20739,16 @@
           },
           "404": {
             "description": "NOT_FOUND: no price with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICING_EXISTS: another change priced the other direction meanwhile; send it again.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22622,7 +23446,7 @@
             }
           },
           "409": {
-            "description": "REPORT_ALREADY_SUBMITTED, or TRIP_STATUS_CONFLICT (`tripStatus`).",
+            "description": "REPORT_ALREADY_SUBMITTED, TRIP_STATUS_CONFLICT (`tripStatus`), or RUN_REPORT_REQUIRED: the trip is in a run, whose report is sent as one.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22650,8 +23474,19 @@
           "Driver report"
         ],
         "summary": "Start the trip",
-        "description": "Confirmed to in progress, by the driver. The event names the driver.",
+        "description": "Confirmed to in progress, by the driver. The event names the driver. With `code`, another trip of the link's run.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "One of the run's trips, by code. The link's own trip when left out."
+            },
+            "required": false,
+            "description": "One of the run's trips, by code. The link's own trip when left out.",
+            "name": "code",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",
@@ -22725,8 +23560,19 @@
           "Driver report"
         ],
         "summary": "End the trip",
-        "description": "In progress to awaiting the report, by the driver.",
+        "description": "In progress to awaiting the report, by the driver. With `code`, another trip of the link's run.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "description": "One of the run's trips, by code. The link's own trip when left out."
+            },
+            "required": false,
+            "description": "One of the run's trips, by code. The link's own trip when left out.",
+            "name": "code",
+            "in": "query"
+          },
           {
             "schema": {
               "type": "string",
@@ -22773,6 +23619,269 @@
           },
           "409": {
             "description": "TRIP_STATUS_CONFLICT (`tripStatus`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/site/driver/report/run": {
+      "post": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Add a trip to the run",
+        "description": "Puts another of the driver's trips (by code) in one run with the link's trip, starting the run if there's none: the driver stays near a drop-off and does the next trip before bringing the car back. Same driver and car, picking up within a day, until the run's report is sent.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200,
+              "description": "The token from the report link's fragment, after `#`."
+            },
+            "required": true,
+            "description": "The token from the report link's fragment, after `#`.",
+            "name": "report-token",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunTripCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip, with its run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverTrip"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "REPORT_LINK_INVALID (no such link, or it was replaced), or REPORT_LINK_EXPIRED (7 days after pickup).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RUN_NOT_JOINABLE: the trips can't be done in one outing (another driver or car, an office, more than a day apart, reported already, a full run), or the run's report was sent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Submit the run's report",
+        "description": "One report for the whole outing: the car taken and brought back, each trip's pickup, drop-off (with the mileage there), cash, stops and own expenses, and the costs shared by the trips (fuel, maintenance, tolls), which are split by each trip's kilometres.\n\nEach trip gets its report generated from it. Trips still in progress are ended by it. Locked for the driver once sent.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200,
+              "description": "The token from the report link's fragment, after `#`."
+            },
+            "required": true,
+            "description": "The token from the report link's fragment, after `#`.",
+            "name": "report-token",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRunReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip, with its run's report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverTrip"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "REPORT_LINK_INVALID (no such link, or it was replaced), or REPORT_LINK_EXPIRED (7 days after pickup).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REPORT_ALREADY_SUBMITTED, or TRIP_STATUS_CONFLICT (`tripStatus`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RUN_NOT_JOINABLE: the trips can't be done in one outing (another driver or car, an office, more than a day apart, reported already, a full run), or the run's report was sent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/site/driver/report/run/leave": {
+      "post": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Take a trip out of the run",
+        "description": "A run left with one trip ends. Until the run's report is sent. The trip's own link keeps working for its own report.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200,
+              "description": "The token from the report link's fragment, after `#`."
+            },
+            "required": true,
+            "description": "The token from the report link's fragment, after `#`.",
+            "name": "report-token",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunTripCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverTrip"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "REPORT_LINK_INVALID (no such link, or it was replaced), or REPORT_LINK_EXPIRED (7 days after pickup).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RUN_NOT_JOINABLE: the trips can't be done in one outing (another driver or car, an office, more than a day apart, reported already, a full run), or the run's report was sent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23292,6 +24401,450 @@
           },
           "409": {
             "description": "TRIP_STATUS_CONFLICT (`tripStatus`): the trip isn't awaiting its report.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/trips/{id}/run-candidates": {
+      "get": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Trips that can join this trip's run",
+        "description": "The same driver's trips with the same car, picking up within a day of this one, not reported yet and in no other run. None once the run's report is sent. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trips",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCandidates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip (or not one of yours).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/trips/{id}/run": {
+      "post": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Add a trip to this trip's run",
+        "description": "Starts the run when this trip isn't in one. Also once the run is under way, until its report is sent. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRun"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip (or not one of yours).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RUN_NOT_JOINABLE: the trips can't be done in one outing (another driver or car, an office, more than a day apart, reported already, a full run), or the run's report was sent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Take this trip out of its run",
+        "description": "A run left with one trip ends. Until the run's report is sent. Changing a trip's driver, car or office, or cancelling it, takes it out too. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Taken out"
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip (or not one of yours).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RUN_NOT_JOINABLE: the trips can't be done in one outing (another driver or car, an office, more than a day apart, reported already, a full run), or the run's report was sent.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/trips/{id}/run-report": {
+      "get": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Get the run's report",
+        "description": "The report of the run this trip is in, with each trip's generated report. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run's report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip, it isn't in a run, or the run has no report yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Driver report"
+        ],
+        "summary": "Fill in or correct the run's report",
+        "description": "Replaces the whole run's report and every trip's generated one, while all the run's trips await it (also after reopening). Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitRunReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The run's report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such trip, or it isn't in a run.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TRIP_STATUS_CONFLICT (`tripStatus`): a trip of the run isn't awaiting its report.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -347,7 +347,13 @@ describe("seeing trips on the site", () => {
     const { agent } = await signedInCustomer();
     const { trip } = await bookedTrip(agent, world);
     const driver = await prisma.driver.create({
-      data: { firstName: "Hany", lastName: "Said", phone: "+201220000001" },
+      data: {
+        firstName: "Hany",
+        lastName: "Said",
+        phone: "+201220000001",
+        licenseNumber: "LIC-1",
+        licenseExpiresAt: new Date("2030-01-01"),
+      },
     });
     const vehicle = await prisma.vehicle.create({
       data: { make: "Kia", model: "Cerato", plateNumber: "ABC 1", color: "Blue", body: "SEDAN" },

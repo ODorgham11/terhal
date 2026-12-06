@@ -8,6 +8,7 @@ import {
   IconArrowRight,
   IconDotsVertical,
   IconDownload,
+  IconLink,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -410,7 +411,10 @@ function PriceRow({
       <TableCell>{name(row.class)}</TableCell>
       <TableCell>{cars(row.car)}</TableCell>
       <TableCell className="font-medium whitespace-nowrap tabular-nums">
-        {price(row.price)}
+        <span className="inline-flex items-center gap-2">
+          {price(row.price)}
+          <LinkMark link={row.link} />
+        </span>
       </TableCell>
       <TableCell className="whitespace-nowrap text-muted">
         {row.active ? (
@@ -505,9 +509,30 @@ function PriceCard({
             {row.active ? day(row.updatedAt) : t("inactive")}
           </span>
         </div>
-        <span className="font-medium text-foreground tabular-nums">{price(row.price)}</span>
+        <span className="flex flex-col items-end gap-0.5">
+          <span className="font-medium text-foreground tabular-nums">{price(row.price)}</span>
+          <LinkMark link={row.link} />
+        </span>
       </div>
     </motion.li>
+  );
+}
+
+// Marks a price linked with the same route the other way, with the multiplier when it isn't ×1.
+function LinkMark({ link }: { link: PricingRow["link"] }) {
+  const t = useTranslations("staff.pricing.link");
+  if (!link) return null;
+  const label = t(link.direction === "there" ? "linked" : "linkedBack");
+  return (
+    <span
+      title={label}
+      className="inline-flex items-center gap-1 text-xs font-normal text-muted"
+      dir="ltr"
+    >
+      <IconLink aria-hidden className="size-3.5" stroke={1.75} />
+      <span className="sr-only">{label}</span>
+      {link.multiplier !== "1.00" && t("linkedTimes", { multiplier: Number(link.multiplier) })}
+    </span>
   );
 }
 

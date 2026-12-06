@@ -1,8 +1,9 @@
-import type { Prisma } from "../../../../generated/prisma/client";
+import type { Prisma, Trip } from "../../../../generated/prisma/client";
 import { notifyTripEvent } from "../../notifications/index";
 import type { RecordedTripEvent, TripActor } from "./events";
 import { recordCompletion, reverseCompletion } from "./ledger";
 import { issueReportLink } from "./report-link";
+import { leaveRunIfChanged } from "./runs";
 
 // Where the features built on trips plug in. Each runs inside the transaction of the change that triggered it, so its
 // writes (a notification row, a ledger entry) are saved with the change or not at all. Keep them fast: anything slow
@@ -32,3 +33,12 @@ export const onTripReopened: (tx: Tx, trip: HookTrip, actor: TripActor) => Promi
 // The trip's driver changed (A1, D1 b, D2 a). The old report link is already revoked by then; a new one is issued here
 // for the new driver, if there is one.
 export const onDriverChanged: (tx: Tx, trip: HookTrip) => Promise<void> = issueReportLink;
+
+// Right before a trip changes, with the fields about to change: a new driver, car or office, or a cancellation, takes
+// it out of its run (docs/decisions.md, Runs), since a run's trips share the driver and the car.
+export const beforeTripChange = (
+  tx: Tx,
+  trip: Trip,
+  set: Partial<Record<"driverId" | "vehicleId" | "officeId" | "status", unknown>>,
+  actor: TripActor,
+) => leaveRunIfChanged(tx, trip, set, actor);

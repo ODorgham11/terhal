@@ -27,14 +27,14 @@ export function Phone({ phone, className }: { phone: string; className?: string 
   );
 }
 
-type Kind = "internal" | "external" | "office";
+type Kind = "internal" | "external";
 
 export const kindOf = (item: Pick<Driver | Vehicle, "isExternal" | "office">): Kind =>
-  item.office ? "office" : item.isExternal ? "external" : "internal";
+  item.isExternal ? "external" : "internal";
 
-const kindTones = { internal: "primary", external: "accent", office: "info" } as const;
+const kindTones = { internal: "primary", external: "accent" } as const;
 
-// Ours, a freelancer, or a partner office's.
+// Ours, or from outside (on its own or through a partner office).
 export function KindBadge({ item }: { item: Pick<Driver | Vehicle, "isExternal" | "office"> }) {
   const t = useTranslations("staff.fleet.kinds");
   const kind = kindOf(item);

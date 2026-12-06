@@ -5,8 +5,9 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { TripReport } from "@terhal/contracts";
 import { useTripDates } from "@/components/staff/trips/format";
 
-// The report as it was sent: read only, since a sent report can't change through the link.
-export function ReportSummary({ report }: { report: TripReport }) {
+// The report as it was sent: read only, since a sent report can't change through the link. `title` names it among a
+// run's (its trip's code).
+export function ReportSummary({ report, title }: { report: TripReport; title?: string }) {
   const t = useTranslations("report.summary");
   const types = useTranslations("staff.trips.detail.report.expenseTypes");
   const units = useTranslations("report.form");
@@ -17,7 +18,9 @@ export function ReportSummary({ report }: { report: TripReport }) {
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 shadow-xs">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">{t("title")}</h2>
+        <h2 className="text-lg font-semibold text-foreground" dir={title ? "ltr" : undefined}>
+          {title ?? t("title")}
+        </h2>
         <span className="text-xs text-muted">
           {t("sentAt", { date: dateTime(report.submittedAt) })}
         </span>

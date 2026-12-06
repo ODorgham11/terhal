@@ -369,11 +369,30 @@ export const TripLink = z
   .object({ id: z.string(), code: z.string(), status: TripStatus, pickupDate: z.iso.datetime() })
   .meta({ id: "TripLink" });
 
+// A trip in a run, as staff see it beside the others.
+export const RunTripLink = TripLink.extend({
+  pickup: z.object({ nameEn: z.string(), nameAr: z.string() }),
+  dropoff: z.object({ nameEn: z.string(), nameAr: z.string() }),
+}).meta({ id: "RunTripLink" });
+export type RunTripLink = z.infer<typeof RunTripLink>;
+
+export const TripRun = z
+  .object({
+    id: z.string(),
+    submitted: z.boolean().meta({ description: "The run's report has been sent." }),
+    trips: z.array(RunTripLink).meta({ description: "In pickup order, this trip among them." }),
+  })
+  .meta({ id: "TripRun" });
+export type TripRun = z.infer<typeof TripRun>;
+
 export const TripDetail = Trip.extend({
   events: z.array(TripEvent).meta({ description: "Oldest first." }),
   previousTrip: TripLink.nullable(),
   returnTrip: TripLink.nullable(),
   report: TripReportSummary.nullable(),
+  run: TripRun.nullable().meta({
+    description: "Set while the trip is done with others in one outing (a run).",
+  }),
 }).meta({ id: "TripDetail" });
 export type TripDetail = z.infer<typeof TripDetail>;
 
@@ -580,3 +599,12 @@ export type AssignmentCandidates = z.infer<typeof AssignmentCandidates>;
 export const LinkTrips = z
   .object({ returnTripId: Id("Return trip") })
   .meta({ id: "LinkTrips", description: "Make that trip this one's return." });
+
+export const JoinRun = z.object({ tripId: Id("Trip") }).meta({
+  id: "JoinRun",
+  description: "Put that trip in this one's run, starting one if there's none.",
+});
+
+export const RunCandidates = z
+  .object({ data: z.array(RunTripLink) })
+  .meta({ id: "RunCandidates", description: "Trips that could join this one's run." });

@@ -1,6 +1,7 @@
 import {
   STAFF_ONLY_EXPENSES,
   tripEventActions,
+  type DriverRunTrip,
   type DriverTrip,
   type Locale,
   type SubmitReport,
@@ -19,6 +20,7 @@ import {
   readReportLink,
   tripForToken,
 } from "./report-link";
+import { driverRun, driverTarget, runCandidates, runReportRequired, toCandidate } from "./runs";
 import { lockTrip, statusConflict, tripNotFound } from "./shared";
 
 // The driver report (docs/domains.md, D): what the driver sees and does through the link, and staff reading and
@@ -29,14 +31,14 @@ type Tx = Prisma.TransactionClient;
 
 // --- Responses ---
 
-const reportInclude = {
+export const reportInclude = {
   stops: { orderBy: [{ startedAt: "asc" }, { id: "asc" }] },
   expenses: { orderBy: { id: "asc" } },
 } as const satisfies Prisma.TripReportInclude;
 
 type ReportRow = Prisma.TripReportGetPayload<{ include: typeof reportInclude }>;
 
-const toReport = (row: ReportRow): TripReport => ({
+export const toReport = (row: ReportRow): TripReport => ({
   startedAt: row.startedAt.toISOString(),
   vehiclePickup: row.vehiclePickup,
   startMileage: row.startMileage,
@@ -65,15 +67,24 @@ const toReport = (row: ReportRow): TripReport => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
-const loadReport = async (client: Tx | typeof prisma, tripId: string) => {
+export const loadReport = async (client: Tx | typeof prisma, tripId: string) => {
   const row = await client.tripReport.findUnique({ where: { tripId }, include: reportInclude });
   return row && toReport(row);
 };
 
 // --- Writing a report ---
 
-// Replaces the trip's report with this one (stops and expenses included). Returns whether there was one before.
-const writeReport = async (tx: Tx, tripId: string, input: SubmitReport) => {
+// What a trip's report holds: the driver's report as sent, or a trip's part of a run's report (with the odometer at its
+// drop-off).
+export type ReportFields = Omit<SubmitReport, "stops" | "expenses"> & {
+  stops: SubmitReport["stops"];
+  expenses: SubmitReport["expenses"];
+  dropoffMileage?: number;
+};
+
+// Replaces the trip's report with this one (stops and expenses included). Returns the report's id and whether there was
+// one before.
+export const writeReport = async (tx: Tx, tripId: string, input: ReportFields) => {
   const fields = {
     startedAt: new Date(input.startedAt),
     vehiclePickup: input.vehiclePickup,
@@ -84,6 +95,7 @@ const writeReport = async (tx: Tx, tripId: string, input: SubmitReport) => {
     endedAt: new Date(input.endedAt),
     endMileage: input.endMileage,
     cashCollected: input.cashCollected,
+    dropoffMileage: input.dropoffMileage ?? null,
   };
   const existing = await tx.tripReport.findUnique({ where: { tripId }, select: { id: true } });
   let reportId: string;
@@ -115,11 +127,16 @@ const writeReport = async (tx: Tx, tripId: string, input: SubmitReport) => {
       notes: expense.notes ?? null,
     })),
   });
-  return existing !== null;
+  return { reportId, replaced: existing !== null };
 };
 
 // Cash the driver says they collected settles an unpaid trip (B8 b): paid in cash to the driver, when the trip ended.
-const recordCashPayment = async (tx: Tx, trip: Trip, input: SubmitReport, actor: TripActor) => {
+export const recordCashPayment = async (
+  tx: Tx,
+  trip: Trip,
+  input: { cashCollected: string; endedAt: string },
+  actor: TripActor,
+) => {
   if (trip.paidAt || Number(input.cashCollected) === 0) return;
   await changeTrip(tx, {
     tripId: trip.id,
@@ -131,7 +148,7 @@ const recordCashPayment = async (tx: Tx, trip: Trip, input: SubmitReport, actor:
 
 // The report as a whole: written, its event recorded, and an unpaid trip settled by the cash collected.
 const saveReport = async (tx: Tx, trip: Trip, input: SubmitReport, actor: TripActor) => {
-  const replaced = await writeReport(tx, trip.id, input);
+  const { replaced } = await writeReport(tx, trip.id, input);
   await recordTripEvent(tx, {
     tripId: trip.id,
     actor,
@@ -142,10 +159,9 @@ const saveReport = async (tx: Tx, trip: Trip, input: SubmitReport, actor: TripAc
 
 // --- The driver, through the link ---
 
-// The driver's view: the trip as they need it, when it was started and ended (to prefill the report), and the report
-// once it's submitted.
-export const driverTrip = async (token: string): Promise<DriverTrip> => {
-  const trip = await tripForToken(prisma, token);
+// One trip as the driver needs it, when it was started and ended (to prefill the report), and its report once there is
+// one. For the link's trip, and for each of its run's.
+export const driverTripView = async (trip: Trip): Promise<DriverRunTrip> => {
   const [row, report, moves] = await Promise.all([
     prisma.trip.findUniqueOrThrow({
       where: { id: trip.id },
@@ -206,17 +222,30 @@ export const driverTrip = async (token: string): Promise<DriverTrip> => {
   };
 };
 
+// The driver's view through the link: their trip, its run when it's one of a run's, and the trips they could do with it
+// in one outing.
+export const driverTrip = async (token: string): Promise<DriverTrip> => {
+  const trip = await tripForToken(prisma, token);
+  const [view, run, nextTrips] = await Promise.all([
+    driverTripView(trip),
+    driverRun(trip),
+    runCandidates(trip),
+  ]);
+  return { ...view, run, nextTrips: nextTrips.map(toCandidate) };
+};
+
 // T3 d: the driver starts and ends the trip from the link. The token is checked again on the locked trip, so a link
 // replaced a moment ago can't act.
-export const driverStart = async (token: string) => {
-  const { id, driverId } = await tripForToken(prisma, token);
-  await startTrip(id, { driverId }, (trip) => checkReportToken(trip, token));
+// The link's trip, or (with `code`) another trip of its run: the driver starts and ends each trip of a run as they go.
+export const driverStart = async (token: string, code?: string) => {
+  const { id, driverId, guard } = await driverTarget(token, code);
+  await startTrip(id, { driverId }, guard);
   return driverTrip(token);
 };
 
-export const driverEnd = async (token: string) => {
-  const { id, driverId } = await tripForToken(prisma, token);
-  await endTrip(id, { driverId }, (trip) => checkReportToken(trip, token));
+export const driverEnd = async (token: string, code?: string) => {
+  const { id, driverId, guard } = await driverTarget(token, code);
+  await endTrip(id, { driverId }, guard);
   return driverTrip(token);
 };
 
@@ -241,6 +270,7 @@ export const driverSubmit = async (token: string, input: SubmitReport) => {
   await prisma.$transaction(async (tx) => {
     await lockTrip(tx, id);
     let trip = checkReportToken(await tx.trip.findUnique({ where: { id } }), token);
+    if (trip.runId) throw runReportRequired();
     const actor = { driverId: trip.driverId };
     if (await tx.tripReport.findUnique({ where: { tripId: id }, select: { id: true } })) {
       throw new AppError({
@@ -288,6 +318,7 @@ export const putReport = async (tripId: string, staffId: string, input: SubmitRe
   await prisma.$transaction(async (tx) => {
     if (!(await lockTrip(tx, tripId))) throw tripNotFound();
     const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
+    if (trip.runId) throw runReportRequired();
     if (trip.status !== "AWAITING_REPORT") {
       throw statusConflict(trip.status, "A report can be filled in once the trip has ended.");
     }

@@ -111,6 +111,8 @@ const forEvent = (event: EventNotice, trip: TripFacts): Planned => {
     case tripEventActions.PAYMENT_RECORDED:
     case tripEventActions.LINKED:
     case tripEventActions.UNLINKED:
+    case tripEventActions.RUN_JOINED:
+    case tripEventActions.RUN_LEFT:
       return none;
   }
 };

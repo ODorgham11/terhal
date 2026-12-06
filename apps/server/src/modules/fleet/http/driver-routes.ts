@@ -35,7 +35,7 @@ const tags = ["Drivers"];
 const notFound = problemResponse("NOT_FOUND: there's no such driver.");
 const invalid = problemResponse("VALIDATION_FAILED");
 const officeProblems = problemResponse(
-  "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office.",
+  "OFFICE_NOT_AVAILABLE: the office doesn't exist or is archived. OFFICE_REQUIRES_EXTERNAL: only an external driver can come through an office. LICENSE_REQUIRED: an internal driver needs a licence number and expiry.",
 );
 
 const list = createRoute({

@@ -71,7 +71,7 @@ describe("creating and changing drivers", () => {
     });
   });
 
-  it("requires the licence number and expiry", async () => {
+  it("requires the licence number and expiry of an internal driver", async () => {
     const { agent } = await signedInStaff();
     const response = await agent.request("/v1/staff/drivers", {
       method: "POST",
@@ -80,6 +80,57 @@ describe("creating and changing drivers", () => {
     expect(response.status).toBe(400);
     const paths = (await bodyOf(response)).errors.map((error: { path: string }) => error.path);
     expect(paths).toEqual(expect.arrayContaining(["licenseNumber", "licenseExpiresAt"]));
+  });
+
+  it("lets only an external driver go without a licence", async () => {
+    const { agent } = await signedInStaff();
+
+    const internal = await agent.request("/v1/staff/drivers", {
+      method: "POST",
+      json: driverInput({ licenseNumber: undefined, licenseExpiresAt: undefined }),
+    });
+    expect(internal.status).toBe(400);
+    const paths = (await bodyOf(internal)).errors.map((error: { path: string }) => error.path);
+    expect(paths).toEqual(expect.arrayContaining(["licenseNumber", "licenseExpiresAt"]));
+
+    const external = await addDriver(agent, {
+      isExternal: true,
+      licenseNumber: undefined,
+      licenseExpiresAt: undefined,
+    });
+    expect(external).toMatchObject({
+      isExternal: true,
+      licenseNumber: null,
+      licenseExpiresAt: null,
+    });
+
+    // Turning them internal without a licence is refused by the database check.
+    const turnInternal = await agent.request(`/v1/staff/drivers/${external.id}`, {
+      method: "PATCH",
+      json: { isExternal: false },
+    });
+    expect(turnInternal.status).toBe(422);
+    expect((await bodyOf(turnInternal)).code).toBe("LICENSE_REQUIRED");
+
+    // An internal driver's licence can't be cleared; an external one's can.
+    const ours = await addDriver(agent, { phone: "01009999999" });
+    const clear = await agent.request(`/v1/staff/drivers/${ours.id}`, {
+      method: "PATCH",
+      json: { licenseNumber: null },
+    });
+    expect(clear.status).toBe(422);
+    expect((await bodyOf(clear)).code).toBe("LICENSE_REQUIRED");
+
+    const freed = await agent.request(`/v1/staff/drivers/${ours.id}`, {
+      method: "PATCH",
+      json: { isExternal: true, licenseNumber: null, licenseExpiresAt: null },
+    });
+    expect(freed.status).toBe(200);
+    expect(await bodyOf<Driver>(freed)).toMatchObject({
+      isExternal: true,
+      licenseNumber: null,
+      licenseExpiresAt: null,
+    });
   });
 
   it("refuses a phone another driver has", async () => {
