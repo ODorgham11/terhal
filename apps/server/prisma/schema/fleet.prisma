@@ -76,6 +76,7 @@ model Driver {
   officeId         String?
 
   trips        Trip[]
+  runs         Run[]
   transactions DriverTransaction[]
   tripEvents   TripEvent[]
 
@@ -136,6 +137,7 @@ model Vehicle {
   officeId   String?
 
   trips Trip[]
+  runs  Run[]
 
   archivedAt DateTime?
 

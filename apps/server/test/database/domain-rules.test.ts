@@ -430,6 +430,29 @@ describe("assignment", () => {
   });
 });
 
+describe("runs", () => {
+  it("hold trips of their own driver and car, never an office's", async () => {
+    const trip = await tripSetup();
+    const crew = await driver();
+    const { id: otherDriverId } = await driver();
+    const vehicle = await prisma.vehicle.create({
+      data: { make: "Kia", model: "Rio", plateNumber: "RUN 1", color: "Red", body: "SEDAN" },
+    });
+    const run = await prisma.run.create({ data: { driverId: crew.id, vehicleId: vehicle.id } });
+    const own = { driverId: crew.id, vehicleId: vehicle.id, runId: run.id };
+    await expect(trip(own)).resolves.toBeDefined();
+    await expect(trip({ ...own, driverId: otherDriverId })).rejects.toThrow(/Trip_run_matches/);
+    await expect(trip({ ...own, vehicleId: null })).rejects.toThrow(/Trip_run_matches/);
+  });
+
+  it("have their report all filled in or not at all", async () => {
+    const crew = await driver();
+    await expect(
+      prisma.run.create({ data: { driverId: crew.id, startedAt: new Date(), startMileage: 10 } }),
+    ).rejects.toThrow(/Run_report_complete/);
+  });
+});
+
 describe("trip classes", () => {
   it("keep active names unique in each language", async () => {
     await prisma.tripClass.create({ data: { nameEn: "VIP", nameAr: "كبار الشخصيات" } });
@@ -478,6 +501,15 @@ describe("a driver's report", () => {
     );
     await expect(
       prisma.tripReport.create({ data: { ...base, startedAt: base.pickupAt } }),
+    ).resolves.toBeDefined();
+  });
+
+  it("of a run's trip can end at its drop-off, where the car stays for the next", async () => {
+    const { base } = await report();
+    await expect(
+      prisma.tripReport.create({
+        data: { ...base, endedAt: base.dropoffAt, endMileage: 1050, dropoffMileage: 1050 },
+      }),
     ).resolves.toBeDefined();
   });
 

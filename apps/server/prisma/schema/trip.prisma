@@ -96,6 +96,11 @@ model Trip {
   // Report optional until created and linked by the driver.
   report TripReport?
 
+  // Set while the trip is one of a run's: the driver does it in one outing with others, back to back (docs/decisions.md,
+  // Runs). Its report is then generated from the run's.
+  run   Run?    @relation(fields: [runId], references: [id], onDelete: Restrict)
+  runId String?
+
   // Keep a log of all of the events that occur per the trip.
   events TripEvent[]
 
@@ -177,6 +182,58 @@ model Trip {
   @@index([vehicleId, pickupDate(sort: Desc), id(sort: Desc)])
   @@index([officeId, pickupDate(sort: Desc), id(sort: Desc)])
   @@index([brandId])
+  @@index([runId])
+}
+
+// One outing of a driver and a car, from taking the car to bringing it back, with two or more trips done back to back:
+// the driver stays at a drop-off and picks up the next trip on the way home (docs/decisions.md, Runs). Its trips share
+// the driver, the car, the mileage and the shared costs; each still has its own status, times, cash and fee. The report
+// fields are set once the driver sends the run's report (all or none, Run_report_complete), and each trip's own
+// TripReport is generated from them.
+model Run {
+  id String @id @default(cuid())
+
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  driverId  String
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicleId String?
+
+  trips Trip[]
+
+  startedAt     DateTime?
+  vehiclePickup String?
+  startMileage  Int?
+
+  vehicleDropoff String?
+  endedAt        DateTime?
+  endMileage     Int?
+
+  // When the report was first sent; it can be corrected later by staff.
+  submittedAt DateTime?
+
+  // Costs shared by the run's trips, such as fuel: split across them by distance into each trip's report.
+  expenses RunExpense[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([driverId])
+}
+
+model RunExpense {
+  id String @id @default(cuid())
+
+  run   Run    @relation(fields: [runId], references: [id])
+  runId String
+
+  amount Decimal     @db.Decimal(12, 2)
+  type   ExpenseType
+  notes  String?
+
+  // Each trip's share, in its report.
+  shares TripExpense[]
+
+  @@index([runId])
 }
 
 model TripEvent {
@@ -228,6 +285,10 @@ model TripReport {
   endedAt        DateTime
   endMileage     Int
 
+  // The odometer at the drop-off, set for a trip in a run: the distances that split the run's shared costs come from it.
+  // A trip in a run ends at its drop-off unless it's the last (endedAt = dropoffAt, endMileage = dropoffMileage).
+  dropoffMileage Int?
+
   // Cash the driver collected from the customer for the company; zero when none. Enters the driver's ledger on
   // completion (CASH_COLLECTED).
   cashCollected Decimal @default(0) @db.Decimal(12, 2)
@@ -269,5 +330,10 @@ model TripExpense {
   type   ExpenseType
   notes  String?
 
+  // Set when this is the trip's share of one of its run's shared costs, written with the run's report.
+  runExpense   RunExpense? @relation(fields: [runExpenseId], references: [id], onDelete: Cascade)
+  runExpenseId String?
+
   @@index([reportId])
+  @@index([runExpenseId])
 }
