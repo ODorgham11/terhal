@@ -5754,6 +5754,37 @@
           "priceRequests"
         ]
       },
+      "TripOverviewTrips": {
+        "type": "object",
+        "properties": {
+          "needsAction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trip"
+            },
+            "description": "Up to 6 trips someone has to act on, soonest pickup first: pending ones (to confirm or price), confirmed ones with no driver or office, and those awaiting a report."
+          },
+          "today": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trip"
+            },
+            "description": "Up to 100 trips picking up today (Cairo), not cancelled, soonest first."
+          },
+          "onTheRoad": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trip"
+            },
+            "description": "Up to 20 trips in progress, soonest first."
+          }
+        },
+        "required": [
+          "needsAction",
+          "today",
+          "onTheRoad"
+        ]
+      },
       "TripDetail": {
         "type": "object",
         "properties": {
@@ -21959,6 +21990,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TripOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/overview/trips": {
+      "get": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "The front page's trips",
+        "description": "The lists on the dashboard's front page, in one request: what needs action, today's pickups and what's on the road. Needs `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripOverviewTrips"
                 }
               }
             }

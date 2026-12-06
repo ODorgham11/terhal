@@ -457,6 +457,20 @@ export const TripOverview = z
   .meta({ id: "TripOverview" });
 export type TripOverview = z.infer<typeof TripOverview>;
 
+export const TripOverviewTrips = z
+  .object({
+    needsAction: z.array(Trip).meta({
+      description:
+        "Up to 6 trips someone has to act on, soonest pickup first: pending ones (to confirm or price), confirmed ones with no driver or office, and those awaiting a report.",
+    }),
+    today: z.array(Trip).meta({
+      description: "Up to 100 trips picking up today (Cairo), not cancelled, soonest first.",
+    }),
+    onTheRoad: z.array(Trip).meta({ description: "Up to 20 trips in progress, soonest first." }),
+  })
+  .meta({ id: "TripOverviewTrips" });
+export type TripOverviewTrips = z.infer<typeof TripOverviewTrips>;
+
 // --- Editing (B10 a) ---
 
 // Only what's sent changes. Route, class and body changes don't reprice the trip: staff set totalPrice themselves.

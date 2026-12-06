@@ -8,8 +8,11 @@ import {
   type TripEvent,
   type TripEventAction,
   type TripOverview,
+  type TripOverviewTrips,
 } from "@terhal/contracts";
 import type { Prisma } from "../../../../generated/prisma/client";
+import { cached } from "../../../platform/cache/cache";
+import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
@@ -222,7 +225,16 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
 };
 
 // The dashboard's front page: what needs attention now. Days are Cairo's (X4).
-export const overview = async (now = new Date()): Promise<TripOverview> => {
+export const overview = (now = new Date()): Promise<TripOverview> => {
+  const today = cairoDayStart(now);
+  return cached(
+    `overview:counts:${today.toISOString()}`,
+    { ttl: POLLED_TTL, tags: [POLLED_TAG.trips] },
+    () => countOverview(now),
+  );
+};
+
+const countOverview = async (now: Date): Promise<TripOverview> => {
   const today = cairoDayStart(now);
   const tomorrow = cairoDayStart(now, 1);
   const dayAfter = cairoDayStart(now, 2);
@@ -254,6 +266,55 @@ export const overview = async (now = new Date()): Promise<TripOverview> => {
     overdue,
     priceRequests,
   };
+};
+
+const soonest = [
+  { pickupDate: "asc" },
+  { id: "asc" },
+] satisfies Prisma.TripOrderByWithRelationInput[];
+
+// The front page's lists, in one request and cached like its counts.
+export const overviewTrips = (now = new Date()): Promise<TripOverviewTrips> => {
+  const today = cairoDayStart(now);
+  return cached(
+    `overview:trips:${today.toISOString()}`,
+    { ttl: POLLED_TTL, tags: [POLLED_TAG.trips] },
+    async () => {
+      const [needsAction, todays, onTheRoad] = await Promise.all([
+        prisma.trip.findMany({
+          where: {
+            OR: [
+              { status: { in: ["PENDING", "AWAITING_REPORT"] } },
+              { status: "CONFIRMED", driverId: null, officeId: null },
+            ],
+          },
+          orderBy: soonest,
+          take: 6,
+          select: tripSelect,
+        }),
+        prisma.trip.findMany({
+          where: {
+            status: { not: "CANCELLED" },
+            pickupDate: { gte: today, lt: cairoDayStart(now, 1) },
+          },
+          orderBy: soonest,
+          take: 100,
+          select: tripSelect,
+        }),
+        prisma.trip.findMany({
+          where: { status: "IN_PROGRESS" },
+          orderBy: soonest,
+          take: 20,
+          select: tripSelect,
+        }),
+      ]);
+      return {
+        needsAction: needsAction.map(toTrip),
+        today: todays.map(toTrip),
+        onTheRoad: onTheRoad.map(toTrip),
+      };
+    },
+  );
 };
 
 // --- For the fleet and customers modules ---

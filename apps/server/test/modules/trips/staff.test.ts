@@ -397,6 +397,58 @@ describe("the overview", () => {
   });
 });
 
+describe("the overview's trips", () => {
+  it("lists what needs action soonest first, today's pickups and what's on the road", async () => {
+    const world = await tripWorld();
+    const { agent } = await tripsStaff();
+    const { agent: site } = await signedInCustomer();
+    const { driver, vehicle } = await fleet();
+    const now = new Date();
+    const create = async (data: Record<string, unknown>) => {
+      const { trip } = await bookedTrip(site, world);
+      return prisma.trip.update({ where: { id: trip.id }, data });
+    };
+
+    // Eight confirmed trips with no driver, a day apart: the six soonest are listed, not the furthest.
+    const unassigned = [];
+    for (let day = 1; day <= 8; day++) {
+      unassigned.push(
+        await create({
+          status: "CONFIRMED",
+          pickupDate: new Date(now.getTime() + day * 24 * 60 * 60 * 1000),
+        }),
+      );
+    }
+    const onTheRoad = await create({
+      status: "IN_PROGRESS",
+      driverId: driver.id,
+      vehicleId: vehicle.id,
+    });
+
+    const lists = await json<{
+      needsAction: { code: string }[];
+      today: { code: string }[];
+      onTheRoad: { code: string }[];
+    }>(await agent.request("/v1/staff/overview/trips"));
+    expect(lists.needsAction.map((trip) => trip.code)).toEqual(
+      unassigned.slice(0, 6).map((trip) => trip.code),
+    );
+    expect(lists.onTheRoad.map((trip) => trip.code)).toEqual([onTheRoad.code]);
+
+    // Cached, and forgotten when a trip changes: assigning one takes it off the list at once.
+    await prisma.trip.update({
+      where: { id: unassigned[0]!.id },
+      data: { driverId: driver.id, vehicleId: vehicle.id },
+    });
+    const after = await json<{ needsAction: { code: string }[] }>(
+      await agent.request("/v1/staff/overview/trips"),
+    );
+    expect(after.needsAction.map((trip) => trip.code)).toEqual(
+      unassigned.slice(1, 7).map((trip) => trip.code),
+    );
+  });
+});
+
 describe("lifecycle permissions", () => {
   it("need trips for every action", async () => {
     const world = await tripWorld();

@@ -12,6 +12,7 @@ import {
   Trip,
   TripDetail,
   TripOverview,
+  TripOverviewTrips,
   UpdateTrip,
   page,
 } from "@terhal/contracts";
@@ -32,7 +33,7 @@ import {
 } from "../application/lifecycle";
 import { linkTrips, unlinkTrip } from "../application/links";
 import { proposePrice } from "../application/price-requests";
-import { getTrip, listTrips, overview } from "../application/queries";
+import { getTrip, listTrips, overview, overviewTrips } from "../application/queries";
 import { toTrip } from "../application/shared";
 import {
   IdParam,
@@ -146,6 +147,21 @@ const overviewRoute = createRoute({
   security: staffSecurity,
   responses: {
     200: { description: "The counts", ...json(TripOverview) },
+    ...staffProblems,
+  },
+});
+
+const overviewTripsRoute = createRoute({
+  method: "get",
+  path: "/staff/overview/trips",
+  tags,
+  summary: "The front page's trips",
+  description:
+    "The lists on the dashboard's front page, in one request: what needs action, today's pickups and what's on the road. Needs `trips`.",
+  middleware: staffRead,
+  security: staffSecurity,
+  responses: {
+    200: { description: "The lists", ...json(TripOverviewTrips) },
     ...staffProblems,
   },
 });
@@ -336,6 +352,7 @@ export const staffTripRoutes = createRouter()
   })
   .openapi(list, async (c) => c.json(await listTrips(c.req.valid("query")), 200))
   .openapi(overviewRoute, async (c) => c.json(await overview(), 200))
+  .openapi(overviewTripsRoute, async (c) => c.json(await overviewTrips(), 200))
   .openapi(get, async (c) => c.json(await getTrip(id(c)), 200))
   .openapi(update, async (c) =>
     c.json(await updateTrip(id(c), staffId(c), c.req.valid("json")), 200),

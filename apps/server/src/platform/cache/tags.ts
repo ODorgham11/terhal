@@ -23,6 +23,14 @@ export const LOOKUP_TAG = {
 
 export const LOOKUP_TTL = 60 * 60;
 
+// What the dashboard polls: the overview and the bell. Short, since the overview also depends on the time.
+export const POLLED_TAG = {
+  trips: "tag:trips",
+  notifications: "tag:notifications",
+} as const;
+
+export const POLLED_TTL = 60;
+
 export const MODEL_TAGS: Partial<Record<string, string[]>> = {
   Admin: [SESSION_TAG.admin],
   AdminSession: [SESSION_TAG.admin],
@@ -34,4 +42,6 @@ export const MODEL_TAGS: Partial<Record<string, string[]>> = {
   TripClass: [LOOKUP_TAG.tripClasses],
   Brand: [LOOKUP_TAG.brands],
   Location: [LOOKUP_TAG.locations],
+  Trip: [POLLED_TAG.trips],
+  Notification: [POLLED_TAG.notifications],
 };
