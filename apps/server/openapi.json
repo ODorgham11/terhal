@@ -4278,6 +4278,37 @@
             "type": "string",
             "example": "1250.00"
           },
+          "link": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "partnerId": {
+                "type": "string",
+                "description": "The same route reversed."
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "there",
+                  "back"
+                ],
+                "description": "Whether this row is the way there, which the way back is worked out from, or the way back."
+              },
+              "multiplier": {
+                "type": "string",
+                "example": "0.70",
+                "description": "Way back = way there × this."
+              }
+            },
+            "required": [
+              "partnerId",
+              "direction",
+              "multiplier"
+            ],
+            "description": "Set while this row and the same route reversed are linked: changing either price changes the other."
+          },
           "active": {
             "type": "boolean",
             "description": "False while its class is archived or either place is deleted: quotes skip it."
@@ -4294,6 +4325,7 @@
           "class",
           "car",
           "price",
+          "link",
           "active",
           "updatedAt"
         ]
@@ -4340,7 +4372,12 @@
           "bothWays": {
             "type": "boolean",
             "default": false,
-            "description": "Also add the reverse direction at the same price."
+            "description": "Also add the reverse direction, linked: its price is this one times `multiplier`, and changing either changes the other."
+          },
+          "multiplier": {
+            "type": "string",
+            "example": "0.70",
+            "description": "With bothWays; 1 when left out."
           }
         },
         "required": [
@@ -4365,6 +4402,10 @@
           "updated": {
             "type": "integer"
           },
+          "followed": {
+            "type": "integer",
+            "description": "Linked prices changed to follow a row the upload changed, whether in the upload or not."
+          },
           "unchanged": {
             "type": "integer"
           }
@@ -4372,6 +4413,7 @@
         "required": [
           "created",
           "updated",
+          "followed",
           "unchanged"
         ]
       },
@@ -4426,6 +4468,18 @@
         "properties": {
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "bothWays": {
+            "type": "boolean",
+            "description": "True links this row with the same route reversed (adding that row if it's missing), false unlinks them; left out keeps the link as it is. A linked partner's price follows this one."
+          },
+          "multiplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "0.70",
+            "description": "The link's multiplier, way back = way there × this; null resets it to 1. Left out keeps it, or 1 for a new link."
           }
         },
         "required": [
@@ -19866,7 +19920,7 @@
           "Pricing"
         ],
         "summary": "Change a price",
-        "description": "Only the price changes; a different route, class or body is another row. Needs `pricing`.",
+        "description": "The price, and the link with the same route the other way: `bothWays` true links them (adding that row if it's missing), false unlinks them. While linked, the way back costs the way there times `multiplier`, and changing either price changes the other. A different route, class or body is another row. Needs `pricing`.",
         "security": [
           {
             "staffCookie": []
@@ -19936,6 +19990,16 @@
           },
           "404": {
             "description": "NOT_FOUND: no price with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRICING_EXISTS: another change priced the other direction meanwhile; send it again.",
             "content": {
               "application/problem+json": {
                 "schema": {

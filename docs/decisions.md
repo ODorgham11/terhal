@@ -414,6 +414,25 @@ Choices made while building the location, trip class, pricing and quote routes, 
   with `leg`; a pin outside coverage is `OUT_OF_COVERAGE` with `end` and `leg`. Both are 422.
 - **Upcoming trips in a location's usage** are pending or confirmed trips picking up or dropping off there.
 
+### Linked return prices (2026-12-06)
+
+"Link the price both ways" (first called "Same price the other way") links a route's two directions instead of copying the price once. The way back holds the
+link (`Pricing.returnOfId`, the way there) and a multiplier (`returnMultiplier`, ×1 when left out, above 0 and at most
+10): way back = way there × multiplier, rounded half up to the piastre. A 10,000 trip at ×0.7 is 7,000 back.
+
+- **Either end drives:** changing the way there reworks the way back (× multiplier); changing the way back reworks the
+  way there (÷ multiplier). Turning the link off keeps both prices and lets them move apart.
+- **Linking later:** `PATCH /staff/pricing/{id}` with `bothWays: true` links a row with the same route reversed, adding
+  that row if it's missing; the edited row becomes the way there. `bothWays: false` unlinks, `multiplier` changes it.
+  The staff dashboard offers this for one price at a time; several selected prices only change price, and when both
+  ends of a pair are selected only the way there is sent.
+- **Bulk upload:** a linked partner not in the file follows the row that changed (`followed` in the result). When the
+  file changes both ends, they must agree with the multiplier or nothing is saved; an edited export where only one end
+  changed works, the other follows. The dashboard keeps both ends of a route in the same request.
+- **Removing** the way there unlinks the way back first; it keeps its price. A worked-out price below a piastre or
+  above the cap is refused.
+- Checks: `Pricing_return_link` (link and multiplier together), `Pricing_return_multiplier_range`.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie
