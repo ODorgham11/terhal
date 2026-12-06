@@ -45,12 +45,13 @@ function ImportForm({ onDone }: { onDone: () => void }) {
     if (!plan) return;
     setBusy(true);
     setError(null);
-    const totals = { created: 0, updated: 0, unchanged: 0 };
+    const totals = { created: 0, updated: 0, followed: 0, unchanged: 0 };
     try {
       for (const rows of chunks(plan.entries)) {
         const result = await call(staffApi.pricing.$put({ json: { rows } }));
         totals.created += result.created;
         totals.updated += result.updated;
+        totals.followed += result.followed;
         totals.unchanged += result.unchanged;
       }
       toast.success(t("done", totals));

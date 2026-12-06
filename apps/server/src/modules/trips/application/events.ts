@@ -2,7 +2,7 @@ import type { TripEventAction, TripStatus } from "@terhal/contracts";
 import type { Prisma, Trip } from "../../../../generated/prisma/client";
 import type { AppError } from "../../../platform/errors/app-error";
 import { markChanged } from "../../../platform/jobs/gate";
-import { afterTripEvent } from "./hooks";
+import { afterTripEvent, beforeTripChange } from "./hooks";
 import { jsonValue, lockTrip, statusConflict, tripNotFound, tripWriteError } from "./shared";
 
 // Every change to a trip goes through changeTrip, and every trip event through recordTripEvent, so a trip's history
@@ -147,6 +147,7 @@ export const changeTrip = async (tx: Prisma.TransactionClient, change: TripChang
   if (changed.length === 0 && !change.always) return { trip, changed: false };
 
   const data = Object.fromEntries(changed) as TripFields;
+  await beforeTripChange(tx, trip, data, change.actor);
   let after: Trip;
   try {
     const { count } = await tx.trip.updateMany({

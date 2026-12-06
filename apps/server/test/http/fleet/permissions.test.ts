@@ -42,7 +42,13 @@ const routesFor = (ids: { driver: string; vehicle: string; office: string }) =>
 
 const seed = async () => {
   const driver = await prisma.driver.create({
-    data: { firstName: "A", lastName: "B", phone: "+201001111111" },
+    data: {
+      firstName: "A",
+      lastName: "B",
+      phone: "+201001111111",
+      licenseNumber: "LIC-1",
+      licenseExpiresAt: new Date("2030-01-01"),
+    },
   });
   const vehicle = await prisma.vehicle.create({
     data: { make: "Kia", model: "Rio", plateNumber: "P 1", color: "Red", body: "SEDAN" },

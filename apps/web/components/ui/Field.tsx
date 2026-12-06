@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { fade } from "./Motion";
 
 type FieldContextValue = {
   id: string;
@@ -59,7 +61,14 @@ export function Field({
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={controlId} className="text-sm font-medium text-foreground">
             {label}
-            {optional && <span className="ms-1 font-normal text-muted">({t("optional")})</span>}
+            {/* Fades in or out when a field turns optional on the form's other answers; still on first render. */}
+            <AnimatePresence initial={false}>
+              {optional && (
+                <motion.span key="optional" {...fade} className="ms-1 font-normal text-muted">
+                  ({t("optional")})
+                </motion.span>
+              )}
+            </AnimatePresence>
           </label>
           {labelAction}
         </div>

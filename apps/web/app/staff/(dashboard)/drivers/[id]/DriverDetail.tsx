@@ -84,7 +84,7 @@ function Loaded({ driver }: { driver: Driver }) {
           </div>
           <p className="text-sm text-muted">
             {t("subtitle", {
-              kind: kinds(driver.office ? "office" : driver.isExternal ? "external" : "internal"),
+              kind: kinds(driver.isExternal ? "external" : "internal"),
               date: format.dateTime(new Date(driver.createdAt), {
                 month: "short",
                 year: "numeric",

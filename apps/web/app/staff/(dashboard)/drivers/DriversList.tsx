@@ -126,7 +126,7 @@ function Drivers() {
         >
           <option value="">{t("allTypes")}</option>
           <option value="false">{kinds("internal")}</option>
-          <option value="true">{t("externalOrOffice")}</option>
+          <option value="true">{kinds("external")}</option>
         </Select>
         {/* Held open while the offices load, so the row doesn't shift when they arrive; left out when there are none. */}
         {offices.data ? (

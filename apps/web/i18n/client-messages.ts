@@ -17,7 +17,14 @@ const clientNamespaces: Record<Section, string[]> = {
     "staff.trips.status",
     "staff.trips.detail.report.expenseTypes",
   ],
-  staff: ["common", "errors", "staff"],
+  staff: [
+    "common",
+    "errors",
+    "staff",
+    // The drivers' report form, which staff use to fill in or correct a report.
+    "report.form",
+    "report.runForm",
+  ],
   admin: [
     "common",
     "errors",

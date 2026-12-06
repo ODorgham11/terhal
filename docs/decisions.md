@@ -359,8 +359,10 @@ How the fleet and office routes ([domains.md](domains.md), F and O) settle what 
   (signed, never zero, note required). Reading the ledger needs `fleet`, as the route table says, not `trips`. Archived
   drivers can still be paid. The response carries the new balance read back after the trigger ran.
 - **Licences:** `licenseExpiresSoon` is true for a licence that has expired or expires within 30 days, by Cairo's date;
-  `licenseExpiring=true` filters on the same. The columns stay nullable in the database (rows from before); the API
-  requires both on create and never clears them.
+  `licenseExpiring=true` filters on the same. The number and the expiry are required only for internal drivers
+  (2026-12-06): an external driver can be added without them or have them cleared, and the `Driver_internal_license`
+  check (added `NOT VALID`, so older rows aren't checked until they're changed) answers `422 LICENSE_REQUIRED` when an
+  internal driver would be left without either.
 - **Search:** drivers, vehicles and offices have no search column, so what's typed is normalized (`normalizeSearch`)
   and each word must be contained, case-insensitively, in one of the fields. Typing "احمد" finds "احمد" and so does
   "أحمد", but "احمد" doesn't find a stored "أحمد"; add search columns if that matters.
@@ -411,6 +413,25 @@ Choices made while building the location, trip class, pricing and quote routes, 
   booking; the pins default to the outbound's reversed (R2). Either leg resolving to one place is `QUOTE_SAME_PLACE`
   with `leg`; a pin outside coverage is `OUT_OF_COVERAGE` with `end` and `leg`. Both are 422.
 - **Upcoming trips in a location's usage** are pending or confirmed trips picking up or dropping off there.
+
+### Linked return prices (2026-12-06)
+
+"Link the price both ways" (first called "Same price the other way") links a route's two directions instead of copying the price once. The way back holds the
+link (`Pricing.returnOfId`, the way there) and a multiplier (`returnMultiplier`, ×1 when left out, above 0 and at most
+10): way back = way there × multiplier, rounded half up to the piastre. A 10,000 trip at ×0.7 is 7,000 back.
+
+- **Either end drives:** changing the way there reworks the way back (× multiplier); changing the way back reworks the
+  way there (÷ multiplier). Turning the link off keeps both prices and lets them move apart.
+- **Linking later:** `PATCH /staff/pricing/{id}` with `bothWays: true` links a row with the same route reversed, adding
+  that row if it's missing; the edited row becomes the way there. `bothWays: false` unlinks, `multiplier` changes it.
+  The staff dashboard offers this for one price at a time; several selected prices only change price, and when both
+  ends of a pair are selected only the way there is sent.
+- **Bulk upload:** a linked partner not in the file follows the row that changed (`followed` in the result). When the
+  file changes both ends, they must agree with the multiplier or nothing is saved; an edited export where only one end
+  changed works, the other follows. The dashboard keeps both ends of a route in the same request.
+- **Removing** the way there unlinks the way back first; it keeps its price. A worked-out price below a piastre or
+  above the cap is refused.
+- Checks: `Pricing_return_link` (link and multiplier together), `Pricing_return_multiplier_range`.
 
 ### Accounts carry a locale (2026-11-21)
 
@@ -565,6 +586,34 @@ Choices made building the report link, the report routes and the ledger on compl
   reversal is one `ADJUSTMENT` per driver for minus what the trip's entries still add up to. Only trips write entries
   naming a trip (staff payouts and adjustments don't), so that sum is exactly what earlier completions left standing,
   and completing again counts the corrected report once.
+
+### Runs: several trips in one outing (2026-12-06)
+
+A driver often stays near a drop-off and does another trip on the way home before bringing the car back. A **run**
+(`Run`) holds two to six such trips: one driver, one car, no office, picking up within 24 hours of each other. Each trip
+keeps its own status, times, cash and fee; the run holds the outing (the car taken and brought back, the odometer, the
+costs shared by the trips) and is reported once.
+
+- **Who groups them:** the driver, from any of the trips' links ("Another trip before returning the car?" lists the
+  trips that fit). Staff can add and take out trips from the trip's page, also once the run is under way. Both stop
+  once the run's report is sent.
+- **Leaving:** a new driver, car or office, or a cancellation, takes a trip out of its run (`beforeTripChange` hook). A
+  run left with one trip ends, and that trip is reported on its own again. Each join and leave is a trip event
+  (`trip.run_joined`, `trip.run_left`).
+- **Starting and ending:** each trip is still started and ended on its own (one in progress per driver), from any of
+  the run's links (`?code=`). Sending the run's report ends a trip still in progress.
+- **One report:** `PUT /site/driver/report/run` (staff: `PUT /staff/trips/{id}/run-report`). Each trip's own report
+  is generated from it: the first starts with the car taken, later ones start at the drop-off before ("Stayed after
+  TRH-…"); the last ends with the car brought back, earlier ones end at their drop-off ("Stayed for TRH-…", which the
+  report's chronology allows when `dropoffMileage` is set). A trip's own report can't be sent while it's in a run
+  (`RUN_REPORT_REQUIRED`).
+- **Shared costs** (fuel, maintenance, tolls, other) are split between the trips by each part's kilometres, in whole
+  piastres that add up (evenly when nothing was driven), and written as the trips' own expenses linked to the shared
+  one (`TripExpense.runExpenseId`). So the ledger, analytics and exports read runs with no change. The driver's fee
+  and office fees stay per trip.
+- **Staff corrections:** the trip page fills in or edits a trip's report, or its run's (from the run card), with the
+  driver's form plus office fees, while the trip (every trip of the run) awaits it. The run's report gives each trip's
+  own costs apart from its shares (`trips[].expenses`), so editing it doesn't count the shares twice.
 
 ### Analytics reads across modules (2026-11-21)
 

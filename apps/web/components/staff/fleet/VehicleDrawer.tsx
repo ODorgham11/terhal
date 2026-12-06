@@ -22,21 +22,16 @@ import { officesQuery } from "../queries";
 import { Segmented } from "../Segmented";
 import { kindOf } from "./format";
 
-const VehicleForm = z
-  .object({
-    make: CreateVehicle.shape.make,
-    model: CreateVehicle.shape.model,
-    year: z.number().int().min(1980).max(2100).optional(),
-    plateNumber: CreateVehicle.shape.plateNumber,
-    color: CreateVehicle.shape.color,
-    body: CreateVehicle.shape.body,
-    kind: z.enum(["internal", "external", "office"]),
-    officeId: z.string(),
-  })
-  .refine((vehicle) => vehicle.kind !== "office" || vehicle.officeId !== "", {
-    path: ["officeId"],
-    message: "Choose the office.",
-  });
+const VehicleForm = z.object({
+  make: CreateVehicle.shape.make,
+  model: CreateVehicle.shape.model,
+  year: z.number().int().min(1980).max(2100).optional(),
+  plateNumber: CreateVehicle.shape.plateNumber,
+  color: CreateVehicle.shape.color,
+  body: CreateVehicle.shape.body,
+  kind: z.enum(["internal", "external"]),
+  officeId: z.string(),
+});
 
 type Props = {
   vehicle?: Vehicle;
@@ -104,7 +99,7 @@ function VehicleFields({
       plateNumber: vehicle?.plateNumber ?? "",
       color: vehicle?.color ?? "",
       body: vehicle?.body ?? "SEDAN",
-      kind: vehicle ? kindOf(vehicle) : officeId ? "office" : "internal",
+      kind: vehicle ? kindOf(vehicle) : officeId ? "external" : "internal",
       officeId: vehicle?.office?.id ?? officeId ?? "",
     },
   });
@@ -120,7 +115,7 @@ function VehicleFields({
           ...values,
           year: year ?? null,
           isExternal: chosen !== "internal",
-          officeId: chosen === "office" ? office : null,
+          officeId: chosen === "external" && office ? office : null,
         };
         const saved = vehicle
           ? await call(staffApi.vehicles[":id"].$patch({ param: { id: vehicle.id }, json }))
@@ -175,13 +170,13 @@ function VehicleFields({
         />
       </FormField>
       <RadioGroup legend={t("kind")}>
-        {(["internal", "external", "office"] as const).map((value) => (
+        {(["internal", "external"] as const).map((value) => (
           <Radio key={value} value={value} label={kinds(value)} {...form.register("kind")} />
         ))}
       </RadioGroup>
-      {/* Opens under the choice when it's an office's vehicle, and closes again when it isn't. */}
+      {/* Opens under the choice when it's an external vehicle, and closes again when it isn't. */}
       <AnimatePresence initial={false}>
-        {kind === "office" && (
+        {kind === "external" && (
           <motion.div
             key="office"
             initial={{ opacity: 0, height: 0 }}
@@ -191,9 +186,9 @@ function VehicleFields({
             className="-mt-6 overflow-hidden"
           >
             <div className="pt-6">
-              <FormField name="officeId" label={fields("office")}>
+              <FormField name="officeId" label={fields("office")} optional>
                 {offices.data ? (
-                  <Select placeholder={t("chooseOffice")} {...form.register("officeId")}>
+                  <Select placeholder={t("noOffice")} {...form.register("officeId")}>
                     {offices.data.data.map((office) => (
                       <option key={office.id} value={office.id}>
                         {office.name}

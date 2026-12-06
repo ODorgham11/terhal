@@ -13,6 +13,7 @@ import type { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
+import { tripRun } from "./runs";
 import {
   customerTripSelect,
   fleetTripSelect,
@@ -154,7 +155,7 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
   if (!row) throw tripNotFound();
 
   const actorName = { select: { firstName: true, lastName: true } };
-  const [events, previousTrip, returnTrip, report] = await Promise.all([
+  const [events, previousTrip, returnTrip, report, run] = await Promise.all([
     prisma.tripEvent.findMany({
       where: { tripId: id },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -170,6 +171,9 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
       : null,
     prisma.trip.findUnique({ where: { previousTripId: id }, select: linkSelect }),
     prisma.tripReport.findUnique({ where: { tripId: id }, include: { expenses: true } }),
+    prisma.trip
+      .findUnique({ where: { id }, select: { runId: true } })
+      .then((trip) => tripRun(prisma, trip?.runId ?? null)),
   ]);
 
   return {
@@ -177,6 +181,7 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
     events: events.map(toEvent),
     previousTrip: toLink(previousTrip),
     returnTrip: toLink(returnTrip),
+    run,
     report: report && {
       startedAt: report.startedAt.toISOString(),
       vehiclePickup: report.vehiclePickup,
