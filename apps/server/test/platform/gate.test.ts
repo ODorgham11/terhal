@@ -35,10 +35,11 @@ describe("job gate", () => {
     expect(await runGated(gate, run(), at(10 * MINUTE))).toBe(true);
   });
 
-  it("runs on the next whole hour regardless", async () => {
+  // Every 6 hours from midnight UTC: 10:00 waits for 12:00.
+  it("runs at the next fallback time regardless", async () => {
     await runGated(gate, run(), at(0));
-    expect(await runGated(gate, run(), at(59 * MINUTE))).toBe(false);
-    expect(await runGated(gate, run(), at(60 * MINUTE))).toBe(true);
+    expect(await runGated(gate, run(), at(119 * MINUTE))).toBe(false);
+    expect(await runGated(gate, run(), at(120 * MINUTE))).toBe(true);
   });
 
   it("runs when its keys are gone", async () => {

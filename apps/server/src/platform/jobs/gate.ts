@@ -12,22 +12,23 @@ import { signals } from "../redis/connections";
 //
 // A job is skipped only if it ran since the last change and isn't due. "Since" allows COMMIT_MARGIN: a change marked
 // while its transaction was still open may have committed after the job read, so the job runs again until its last run
-// started well after the mark. A failed read or a missing key runs the job; a failed mark delays it to the hour at most,
-// since every job runs at least once an hour regardless, on the hour, so a quiet database wakes once an hour.
+// started well after the mark. A failed read or a missing key runs the job; a failed mark delays it to the next fallback
+// at most, since every job runs at least every FALLBACK regardless, at the same times (00:00, 06:00, 12:00 and 18:00
+// UTC), so a quiet database wakes 4 times a day. Work a job knows is due (a reminder's time) still runs on time.
 
 // Longer than any transaction takes to commit.
 const COMMIT_MARGIN = 60_000;
-const HOUR = 60 * 60_000;
+const FALLBACK = 6 * 60 * 60_000;
 
 const changedKey = (signal: string) => `signal.${signal}.changedAt`;
 const ranKey = (job: string) => `job.${job}.ranAt`;
 const dueKey = (job: string) => `job.${job}.dueAt`;
 
-// The next whole hour after `at`, so every gated job's fallback run lands in the same wake.
-const nextHour = (at: number) => (Math.floor(at / HOUR) + 1) * HOUR;
+// The next fallback time after `at`, so every gated job's fallback run lands in the same wake.
+const nextFallback = (at: number) => (Math.floor(at / FALLBACK) + 1) * FALLBACK;
 
 // Inside the transaction of a change, before it commits. A failure is logged, not thrown: the change still saves, and
-// the jobs pick it up at the latest on the hour.
+// the jobs pick it up at the latest at the next fallback.
 export const markChanged = async (signal: string, now = new Date()) => {
   try {
     await signals.set(changedKey(signal), String(now.getTime()));
@@ -63,7 +64,7 @@ export const runGated = async (gate: Gate, run: () => Promise<Date | null>, now 
   if (await shouldSkip(gate, startedAt)) return false;
 
   const next = await run();
-  const dueAt = Math.min(next?.getTime() ?? Infinity, nextHour(startedAt));
+  const dueAt = Math.min(next?.getTime() ?? Infinity, nextFallback(startedAt));
   try {
     await signals
       .multi()

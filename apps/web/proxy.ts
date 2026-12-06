@@ -145,6 +145,10 @@ const send = async (audience: Gated, token: string, from: Headers): Promise<Refr
   return { status: "refreshed", cookies, setCookie };
 };
 
+// The metadata files at the app's root (app/robots.ts, sitemap.ts, manifest.ts, the icons and the share image) answer
+// every host themselves, by its host header, so they aren't rewritten into a host's folder.
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|icon.png|apple-icon.png|opengraph-image.png).*)",
+  ],
 };

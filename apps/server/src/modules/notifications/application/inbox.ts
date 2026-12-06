@@ -1,10 +1,12 @@
 import type { ListNotifications, StaffNotification } from "@terhal/contracts";
 import type { Notification } from "../../../../generated/prisma/client";
+import { cached } from "../../../platform/cache/cache";
+import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 
-// A staff member's inbox (N6): newest first, with an unread count cheap enough to poll every 30 seconds (one count over
-// the Notification_staff_unread partial index).
+// A staff member's inbox (N6): newest first, with an unread count cheap enough to poll every 30 seconds: cached, and
+// forgotten whenever a notification is written (one count over the Notification_staff_unread partial index otherwise).
 
 const toStaffNotification = (row: Notification): StaffNotification => {
   const data = row.data as { tripId?: string; code?: string } | null;
@@ -35,9 +37,10 @@ export const listNotifications = async (
   };
 };
 
-export const unreadCount = async (staffId: string) => ({
-  count: await prisma.notification.count({ where: { staffId, readAt: null } }),
-});
+export const unreadCount = (staffId: string) =>
+  cached(`unread:${staffId}`, { ttl: POLLED_TTL, tags: [POLLED_TAG.notifications] }, async () => ({
+    count: await prisma.notification.count({ where: { staffId, readAt: null } }),
+  }));
 
 const notFound = () =>
   new AppError({ code: "NOT_FOUND", status: 404, detail: "There's no such notification." });

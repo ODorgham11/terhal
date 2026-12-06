@@ -11,6 +11,8 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { chainsOf, flexibleGovernorate, resolvePin } from "../../location/index";
 import { optionKey, pickPrices, walkOrder, type Place } from "../domain/walk";
+import { cached } from "../../../platform/cache/cache";
+import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
 type Leg = "outbound" | "return";
 
@@ -75,6 +77,16 @@ const resolveEnd = async (pin: TripPin, end: "pickup" | "dropoff", leg: Leg) => 
 
 // Both pins resolved to their most specific covered places (Q1 a), or to the flexible governorates they name. Both must be covered (B3), and they can't resolve
 // to the same place (P3: same resolved location id).
+// The classes on offer, on every quote: cached, and forgotten whenever a class is written.
+const liveClasses = () =>
+  cached("trip-classes:live", { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.tripClasses] }, () =>
+    prisma.tripClass.findMany({
+      where: { archivedAt: null },
+      orderBy: [{ sortOrder: "asc" }, { nameEn: "asc" }, { id: "asc" }],
+      select: { id: true, nameEn: true, nameAr: true, descriptionEn: true, descriptionAr: true },
+    }),
+  );
+
 export const resolveRoute = async (pickup: TripPin, dropoff: TripPin, leg: Leg = "outbound") => {
   const [from, to] = await Promise.all([
     resolveEnd(pickup, "pickup", leg),
@@ -105,11 +117,7 @@ export const quote = async (request: QuoteRequest): Promise<Quote> => {
     : null;
 
   const [classes, prices, returnPrices] = await Promise.all([
-    prisma.tripClass.findMany({
-      where: { archivedAt: null },
-      orderBy: [{ sortOrder: "asc" }, { nameEn: "asc" }, { id: "asc" }],
-      select: { id: true, nameEn: true, nameAr: true, descriptionEn: true, descriptionAr: true },
-    }),
+    liveClasses(),
     pricesBetween(chainOf(outbound.pickup), chainOf(outbound.dropoff)),
     back ? pricesBetween(chainOf(back.pickup), chainOf(back.dropoff)) : null,
   ]);

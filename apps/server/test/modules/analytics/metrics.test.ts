@@ -230,6 +230,20 @@ describe("the analytics figures", () => {
     });
   });
 
+  // Analytics is cached (platform/cache/tags.ts). A ledger entry moves a balance by a trigger, not a write to Driver.
+  it("shows a new ledger entry in the balances at once", async () => {
+    const { agent } = await signedInStaff(["analytics"]);
+    const { driver } = await fleet();
+    const range = "from=2020-01-01&to=2020-01-31&groupBy=week";
+    expect((await figures(agent, range)).driverBalances.owedToDrivers).toBe("0.00");
+
+    await prisma.driverTransaction.create({
+      data: { driverId: driver.id, type: "ADJUSTMENT", amount: "75.00", note: "Bonus" },
+    });
+
+    expect((await figures(agent, range)).driverBalances.owedToDrivers).toBe("75.00");
+  });
+
   it("reports what drivers are owed and hold now, and zeros for an empty range", async () => {
     const { agent } = await signedInStaff(["analytics"]);
     const owed = await fleet();

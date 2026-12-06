@@ -3,6 +3,8 @@ import { prisma } from "../../../platform/db/prisma";
 import { recordAudit } from "../../audit/index";
 import { governorates } from "../domain/governorates";
 import { outerRing, polygonText, simplifyRing, type Geometry } from "../domain/outline";
+import { forget } from "../../../platform/cache/cache";
+import { LOOKUP_TAG } from "../../../platform/cache/tags";
 
 export interface GovernorateFeature {
   iso: string;
@@ -89,5 +91,7 @@ export const seedGovernorates = async (
     });
   }
 
+  // The outlines went in as raw SQL, which the client's write hook doesn't see.
+  if (result.outlined.length > 0) await forget(LOOKUP_TAG.locations);
   return result;
 };

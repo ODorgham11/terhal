@@ -57,6 +57,8 @@ model AdminInvitation {
   revokedAt  DateTime?
 
   createdAt DateTime @default(now())
+
+  @@index([invitorId])
 }
 
 model AdminSession {
@@ -71,6 +73,9 @@ model AdminSession {
 
   ipAddress String?
   userAgent String?
+
+  // An admin's live sessions (identity/application/sessions.ts).
+  @@index([adminId, revokedAt])
 }
 
 model AuditLog {
