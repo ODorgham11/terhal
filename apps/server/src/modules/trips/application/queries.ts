@@ -8,12 +8,15 @@ import {
   type TripEvent,
   type TripEventAction,
   type TripOverview,
+  type TripOverviewTrips,
 } from "@terhal/contracts";
 import type { Prisma } from "../../../../generated/prisma/client";
+import { cached } from "../../../platform/cache/cache";
+import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
-import { tripRun } from "./runs";
+import { runLinkSelect, toRunTripLink } from "./runs";
 import {
   customerTripSelect,
   fleetTripSelect,
@@ -32,16 +35,25 @@ const order = [
   { id: "desc" },
 ] satisfies Prisma.TripOrderByWithRelationInput[];
 
+const soonest = [
+  { pickupDate: "asc" },
+  { id: "asc" },
+] satisfies Prisma.TripOrderByWithRelationInput[];
+
 // --- On the site ---
 
 // A customer sees the trips they booked (staff bookings for them included); a verified guest, every guest trip booked
 // with the same verified phone (B11 b), from any session.
 export const visibleTo = async (booker: Booker): Promise<Prisma.TripWhereInput> => {
   if ("customerId" in booker) return { customerId: booker.customerId };
-  const { phone } = await prisma.guestSession.findUniqueOrThrow({
-    where: { id: booker.guestSessionId },
-    select: { phone: true },
-  });
+  const phone =
+    booker.phone ??
+    (
+      await prisma.guestSession.findUniqueOrThrow({
+        where: { id: booker.guestSessionId },
+        select: { phone: true },
+      })
+    ).phone;
   return { guestSession: { phone, verifiedAt: { not: null } } };
 };
 
@@ -72,30 +84,37 @@ const UNASSIGNED: Prisma.TripWhereInput = {
   OR: [{ driverId: null }, { vehicleId: null }],
 };
 
-// Newest pickup first. Every word of `q` must match the code, the passenger's name or their phone.
-export const listTrips = async ({
-  status,
-  from,
-  to,
-  q,
-  driverId,
-  vehicleId,
-  officeId,
-  unassigned,
-  cursor,
-  limit,
-}: ListTrips) => {
+// Newest pickup first, or soonest first for `upcoming`. Every word of `q` must match the code, the passenger's name or
+// their phone.
+export const listTrips = async (
+  {
+    status,
+    from,
+    to,
+    q,
+    driverId,
+    vehicleId,
+    officeId,
+    unassigned,
+    upcoming,
+    cursor,
+    limit,
+  }: ListTrips,
+  now = new Date(),
+) => {
   const words = q ? normalizeSearch(q).split(" ").filter(Boolean) : [];
+  const since = from ? new Date(from) : upcoming ? cairoDayStart(now) : undefined;
   const rows = await prisma.trip.findMany({
     where: {
       status,
       driverId,
       vehicleId,
       officeId,
-      ...((from ?? to) && {
-        pickupDate: { ...(from && { gte: new Date(from) }), ...(to && { lt: new Date(to) }) },
+      ...((since ?? to) && {
+        pickupDate: { ...(since && { gte: since }), ...(to && { lt: new Date(to) }) },
       }),
       AND: [
+        ...(upcoming ? [{ status: { notIn: ["COMPLETED" as const, "CANCELLED" as const] } }] : []),
         ...words.map((word) => ({
           OR: [
             { code: { contains: word, mode: "insensitive" as const } },
@@ -106,7 +125,7 @@ export const listTrips = async ({
         ...(unassigned ? [UNASSIGNED] : []),
       ],
     },
-    orderBy: order,
+    orderBy: upcoming ? soonest : order,
     ...pageArgs(limit, cursor),
     select: tripSelect,
   });
@@ -149,13 +168,30 @@ const linkSelect = { id: true, code: true, status: true, pickupDate: true } as c
 const toLink = (row: Prisma.TripGetPayload<{ select: typeof linkSelect }> | null) =>
   row && { ...row, pickupDate: row.pickupDate.toISOString() };
 
-// The trip with its history (oldest first), its linked trips and the driver's report, if any.
-export const getTrip = async (id: string): Promise<TripDetail> => {
-  const row = await prisma.trip.findUnique({ where: { id }, select: tripSelect });
-  if (!row) throw tripNotFound();
+// The trip with its linked trips, the driver's report and its run, in one statement (relation joins), and its history
+// (oldest first) beside it.
+const detailSelect = {
+  ...tripSelect,
+  previousTrip: { select: linkSelect },
+  subsequentTrip: { select: linkSelect },
+  report: { include: { expenses: true } },
+  run: {
+    select: {
+      id: true,
+      submittedAt: true,
+      trips: {
+        select: runLinkSelect,
+        orderBy: [{ pickupDate: "asc" }, { id: "asc" }],
+      },
+    },
+  },
+} satisfies Prisma.TripSelect;
 
-  const actorName = { select: { firstName: true, lastName: true } };
-  const [events, previousTrip, returnTrip, report, run] = await Promise.all([
+const actorName = { select: { firstName: true, lastName: true } };
+
+export const getTrip = async (id: string): Promise<TripDetail> => {
+  const [row, events] = await Promise.all([
+    prisma.trip.findUnique({ where: { id }, select: detailSelect }),
     prisma.tripEvent.findMany({
       where: { tripId: id },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -166,22 +202,20 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
         driver: actorName,
       },
     }),
-    row.previousTripId
-      ? prisma.trip.findUnique({ where: { id: row.previousTripId }, select: linkSelect })
-      : null,
-    prisma.trip.findUnique({ where: { previousTripId: id }, select: linkSelect }),
-    prisma.tripReport.findUnique({ where: { tripId: id }, include: { expenses: true } }),
-    prisma.trip
-      .findUnique({ where: { id }, select: { runId: true } })
-      .then((trip) => tripRun(prisma, trip?.runId ?? null)),
   ]);
+  if (!row) throw tripNotFound();
+  const { previousTrip, subsequentTrip: returnTrip, report, run } = row;
 
   return {
     ...toTrip(row),
     events: events.map(toEvent),
     previousTrip: toLink(previousTrip),
     returnTrip: toLink(returnTrip),
-    run,
+    run: run && {
+      id: run.id,
+      submitted: run.submittedAt !== null,
+      trips: run.trips.map(toRunTripLink),
+    },
     report: report && {
       startedAt: report.startedAt.toISOString(),
       vehiclePickup: report.vehiclePickup,
@@ -203,7 +237,16 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
 };
 
 // The dashboard's front page: what needs attention now. Days are Cairo's (X4).
-export const overview = async (now = new Date()): Promise<TripOverview> => {
+export const overview = (now = new Date()): Promise<TripOverview> => {
+  const today = cairoDayStart(now);
+  return cached(
+    `overview:counts:${today.toISOString()}`,
+    { ttl: POLLED_TTL, tags: [POLLED_TAG.trips] },
+    () => countOverview(now),
+  );
+};
+
+const countOverview = async (now: Date): Promise<TripOverview> => {
   const today = cairoDayStart(now);
   const tomorrow = cairoDayStart(now, 1);
   const dayAfter = cairoDayStart(now, 2);
@@ -235,6 +278,50 @@ export const overview = async (now = new Date()): Promise<TripOverview> => {
     overdue,
     priceRequests,
   };
+};
+
+// The front page's lists, in one request and cached like its counts.
+export const overviewTrips = (now = new Date()): Promise<TripOverviewTrips> => {
+  const today = cairoDayStart(now);
+  return cached(
+    `overview:trips:${today.toISOString()}`,
+    { ttl: POLLED_TTL, tags: [POLLED_TAG.trips] },
+    async () => {
+      const [needsAction, todays, onTheRoad] = await Promise.all([
+        prisma.trip.findMany({
+          where: {
+            OR: [
+              { status: { in: ["PENDING", "AWAITING_REPORT"] } },
+              { status: "CONFIRMED", driverId: null, officeId: null },
+            ],
+          },
+          orderBy: soonest,
+          take: 6,
+          select: tripSelect,
+        }),
+        prisma.trip.findMany({
+          where: {
+            status: { not: "CANCELLED" },
+            pickupDate: { gte: today, lt: cairoDayStart(now, 1) },
+          },
+          orderBy: soonest,
+          take: 100,
+          select: tripSelect,
+        }),
+        prisma.trip.findMany({
+          where: { status: "IN_PROGRESS" },
+          orderBy: soonest,
+          take: 20,
+          select: tripSelect,
+        }),
+      ]);
+      return {
+        needsAction: needsAction.map(toTrip),
+        today: todays.map(toTrip),
+        onTheRoad: onTheRoad.map(toTrip),
+      };
+    },
+  );
 };
 
 // --- For the fleet and customers modules ---

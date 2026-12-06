@@ -11,6 +11,8 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import { recordAudit, type AuditActor } from "../../audit/index";
+import { cached } from "../../../platform/cache/cache";
+import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
 // Brands a trip can be sent under instead of Terhal (docs/decisions.md, "Brands"). Terhal is built in: a trip without a
 // brand is Terhal's.
@@ -181,10 +183,15 @@ export const brandForBooking = async (
   brandId: string | null | undefined,
 ): Promise<TripBrand | null> => {
   if (brandId === null) return null;
-  const brand = await prisma.brand.findFirst({
-    where: brandId === undefined ? { isDefault: true } : { id: brandId, archivedAt: null },
-    select: { id: true, nameEn: true, nameAr: true },
-  });
+  const brand = await cached(
+    `brand:${brandId ?? "default"}`,
+    { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.brands] },
+    () =>
+      prisma.brand.findFirst({
+        where: brandId === undefined ? { isDefault: true } : { id: brandId, archivedAt: null },
+        select: { id: true, nameEn: true, nameAr: true },
+      }),
+  );
   if (!brand && brandId !== undefined) {
     throw validationFailed([
       {

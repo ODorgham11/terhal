@@ -81,4 +81,5 @@ model StaffInvitation {
   createdAt DateTime @default(now())
 
   @@index([email])
+  @@index([invitorId])
 }

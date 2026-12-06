@@ -63,6 +63,9 @@ model Customer {
 
   @@index([email])
   @@index([phone])
+  // The customer list, newest first, and filtered by status (customers/application/views.ts).
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model CustomerSession {

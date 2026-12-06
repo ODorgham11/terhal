@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { SiteLocationOutlines, SiteLocations } from "@terhal/contracts";
 import { prisma } from "../../../platform/db/prisma";
 import { boundariesOf } from "./queries";
+import { cached } from "../../../platform/cache/cache";
+import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
 // Where the governorate outlines come from, to show with the map (docs/decisions.md, "Governorate outlines").
 export const OUTLINES_ATTRIBUTION =
@@ -11,12 +13,13 @@ const hash = (value: string) => createHash("sha256").update(value).digest("base6
 
 // The tree's version (the L8 assessment): a hash of the latest updatedAt and the row count. Locations are never hard
 // deleted and a soft delete or a restore bumps updatedAt, so any change gives a new version; the seed bumps it too when
-// it writes an outline. One index-friendly query per request.
-export const treeVersion = async () => {
-  const [row] = await prisma.$queryRaw<{ latest: Date | null; count: number }[]>`
-    SELECT max("updatedAt") AS "latest", count(*)::int AS "count" FROM "Location"`;
-  return hash(`${row?.latest?.toISOString() ?? "none"}:${String(row?.count ?? 0)}`);
-};
+// it writes an outline. Cached, and forgotten whenever a location is written (the seed's raw writes forget it by hand).
+export const treeVersion = () =>
+  cached("locations:version", { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.locations] }, async () => {
+    const [row] = await prisma.$queryRaw<{ latest: Date | null; count: number }[]>`
+      SELECT max("updatedAt") AS "latest", count(*)::int AS "count" FROM "Location"`;
+    return hash(`${row?.latest?.toISOString() ?? "none"}:${String(row?.count ?? 0)}`);
+  });
 
 interface Built {
   version: string;

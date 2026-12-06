@@ -171,6 +171,21 @@ describe("quotes", () => {
     expect(sedan(after.options as Option[])?.price).toBe("1000.00");
   });
 
+  // The classes on offer are cached (platform/cache/tags.ts): archiving one after a quote must still take it away.
+  it("stop offering a class as soon as it's archived", async () => {
+    const { cairo, alexandria, vip } = await world();
+    await price(cairo.id, alexandria.id, vip.id, "2000");
+    const classes = async () =>
+      ((await ask({ pickup: pins.maadiOnly, dropoff: pins.smouha })).body.options as Option[]).map(
+        (option) => option.class.nameEn,
+      );
+    expect(await classes()).toContain("VIP");
+
+    await prisma.tripClass.update({ where: { id: vip.id }, data: { archivedAt: new Date() } });
+
+    expect(await classes()).not.toContain("VIP");
+  });
+
   it("price a return leg from the reverse route, with pins reversed unless given", async () => {
     const { cairo, alexandria, degla, smouha, economy } = await world();
     await price(cairo.id, alexandria.id, economy.id, "1000");

@@ -10,6 +10,14 @@ export const overviewQuery = queryOptions({
   refetchInterval: 60_000,
 });
 
+// The front page's lists, in one request: what needs action, today's pickups and what's on the road. Only that page
+// polls it.
+export const overviewTripsQuery = queryOptions({
+  queryKey: ["staff", "overview", "trips"],
+  queryFn: () => call(staffApi.overview.trips.$get()),
+  refetchInterval: 60_000,
+});
+
 // The bell's dot.
 export const unreadCountQuery = queryOptions({
   queryKey: ["staff", "notifications", "unread-count"],

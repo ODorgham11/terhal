@@ -13,6 +13,8 @@ import {
 import { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { averageMoney, rate, subtractMoney } from "../domain/money";
+import { cached } from "../../../platform/cache/cache";
+import { ANALYTICS_TAG, ANALYTICS_TTL } from "../../../platform/cache/tags";
 
 // The analytics page's figures (Y1 a, Y2 a), aggregated by Postgres: no trip rows are loaded. A trip belongs to the
 // range by its pickup time, in Cairo days. Revenue is the total price of completed trips; booked value that of every
@@ -311,7 +313,15 @@ const driverBalances = async () => {
   };
 };
 
-export const analytics = async (query: AnalyticsQuery): Promise<Analytics> => {
+// Cached for the range, and forgotten whenever a table it reads is written (platform/cache/tags.ts).
+export const analytics = (query: AnalyticsQuery): Promise<Analytics> =>
+  cached(
+    `analytics:${query.from}:${query.to}:${query.groupBy}`,
+    { ttl: ANALYTICS_TTL, tags: [ANALYTICS_TAG] },
+    () => computeAnalytics(query),
+  );
+
+const computeAnalytics = async (query: AnalyticsQuery): Promise<Analytics> => {
   const [sums, statuses, cost, buckets, classes, cars, sources, routes, assignees, balances] =
     await Promise.all([
       totals(query),
