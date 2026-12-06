@@ -587,6 +587,34 @@ Choices made building the report link, the report routes and the ledger on compl
   naming a trip (staff payouts and adjustments don't), so that sum is exactly what earlier completions left standing,
   and completing again counts the corrected report once.
 
+### Runs: several trips in one outing (2026-12-06)
+
+A driver often stays near a drop-off and does another trip on the way home before bringing the car back. A **run**
+(`Run`) holds two to six such trips: one driver, one car, no office, picking up within 24 hours of each other. Each trip
+keeps its own status, times, cash and fee; the run holds the outing (the car taken and brought back, the odometer, the
+costs shared by the trips) and is reported once.
+
+- **Who groups them:** the driver, from any of the trips' links ("Another trip before returning the car?" lists the
+  trips that fit). Staff can add and take out trips from the trip's page, also once the run is under way. Both stop
+  once the run's report is sent.
+- **Leaving:** a new driver, car or office, or a cancellation, takes a trip out of its run (`beforeTripChange` hook). A
+  run left with one trip ends, and that trip is reported on its own again. Each join and leave is a trip event
+  (`trip.run_joined`, `trip.run_left`).
+- **Starting and ending:** each trip is still started and ended on its own (one in progress per driver), from any of
+  the run's links (`?code=`). Sending the run's report ends a trip still in progress.
+- **One report:** `PUT /site/driver/report/run` (staff: `PUT /staff/trips/{id}/run-report`). Each trip's own report
+  is generated from it: the first starts with the car taken, later ones start at the drop-off before ("Stayed after
+  TRH-…"); the last ends with the car brought back, earlier ones end at their drop-off ("Stayed for TRH-…", which the
+  report's chronology allows when `dropoffMileage` is set). A trip's own report can't be sent while it's in a run
+  (`RUN_REPORT_REQUIRED`).
+- **Shared costs** (fuel, maintenance, tolls, other) are split between the trips by each part's kilometres, in whole
+  piastres that add up (evenly when nothing was driven), and written as the trips' own expenses linked to the shared
+  one (`TripExpense.runExpenseId`). So the ledger, analytics and exports read runs with no change. The driver's fee
+  and office fees stay per trip.
+- **Not done yet:** the staff dashboard shows each trip's generated report but has no form to fill in or correct the
+  run's report; for now that's the API (`PUT /staff/trips/{id}/run-report`). The dashboard has no single-report form
+  either, so this matches what's there.
+
 ### Analytics reads across modules (2026-11-21)
 
 The analytics module is a read-only view of the whole business, so it queries the trip, fleet, customer and location
