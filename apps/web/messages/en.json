@@ -162,7 +162,9 @@
       "EXPORT_TOO_LARGE": "That's too many trips for one file. Narrow the dates or filters and try again.",
       "REPORT_MONTH_NOT_OVER": "A month's report can only be made once the month is over.",
       "NETWORK_ERROR": "We couldn't reach the server. Check your connection and try again.",
-      "UNEXPECTED_RESPONSE": "Something went wrong. Please try again."
+      "UNEXPECTED_RESPONSE": "Something went wrong. Please try again.",
+      "RUN_REPORT_REQUIRED": "This trip is part of a run: send or change the run's report instead.",
+      "RUN_NOT_JOINABLE": "These trips can't be done in one outing. Check the driver, the car and the pickup times."
     },
     "validation": {
       "required": "This field is required.",
@@ -623,7 +625,9 @@
             "reportEdited": "Report edited",
             "paymentRecorded": "Payment recorded",
             "linked": "Return trip linked",
-            "unlinked": "Return trip unlinked"
+            "unlinked": "Return trip unlinked",
+            "runJoined": "Added to a run",
+            "runLeft": "Taken out of a run"
           }
         },
         "booker": {

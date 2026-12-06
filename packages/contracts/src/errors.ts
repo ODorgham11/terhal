@@ -188,6 +188,11 @@ export const errorCodes = [
   "REPORT_LINK_UNAVAILABLE",
   // The driver already submitted the report; only staff can change it now.
   "REPORT_ALREADY_SUBMITTED",
+  // The trip is one of a run's: its report is the run's, sent or changed as one.
+  "RUN_REPORT_REQUIRED",
+  // The trip can't join that run: another driver or car, an office trip, already reported, too far apart, or the run
+  // is full or its report already sent.
+  "RUN_NOT_JOINABLE",
   // Completing a trip that has a driver needs its report first (staff can fill it in).
   "REPORT_REQUIRED",
   // Analytics

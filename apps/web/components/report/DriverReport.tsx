@@ -181,7 +181,7 @@ function TripPage({ trip, token }: { trip: DriverTrip; token: string }) {
 
   const act = async (step: "start" | "end") => {
     const endpoint = siteApi.driver.report[step];
-    const next = await call(endpoint.$post({ header: { "report-token": token } }));
+    const next = await call(endpoint.$post({ header: { "report-token": token }, query: {} }));
     client.setQueryData(reportKey(token), next);
     toast.success(t(step === "start" ? "states.confirmed.done" : "states.inProgress.done"));
   };
