@@ -172,6 +172,11 @@ at once instead of up to 15 minutes later. It gives up the usual point of a JWT 
 token is kept for its signature (forged cookies are rejected before any query), its expiry (the client's signal to
 refresh) and its per-audience secret.
 
+Since 2026-12-06 the check is cached in Redis for up to 2 minutes (`platform/cache/tags.ts`). Any write to a session or
+an account forgets the cache for that audience, from the Prisma client itself, so a revocation still takes effect on the
+next request. A write in a transaction forgets the cache before commit and again 35 seconds later. If Redis drops both
+forgets, a revoked session can last until its entry expires, 2 minutes at most.
+
 A refresh token used a second time after rotation is rejected but doesn't end the session (no reuse detection). The
 cookies can't be read by page scripts and only reach `/…/auth`, so theft needs the device itself, and detection would
 sign people out when a refresh response is lost on a bad connection. Revisit for customers' long sessions after launch.
