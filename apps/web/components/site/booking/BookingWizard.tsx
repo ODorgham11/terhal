@@ -127,9 +127,15 @@ export function BookingWizard() {
     }
   }, [quote.data, draft.classId, draft.car, update]);
 
+  // On to the next question, past a drop-off the home page's booking box already answered: picking the pickup then
+  // goes straight on to when, instead of asking for the drop-off again. Back still reaches it.
   const next = () => {
-    const latest = flowOf(currentDraft(), state);
-    const following = latest[latest.indexOf(step) + 1];
+    const latest = currentDraft();
+    const order = flowOf(latest, state);
+    let following = order[order.indexOf(step) + 1];
+    if (following === "dropoff" && answered("dropoff", latest, state)) {
+      following = order[order.indexOf("dropoff") + 1];
+    }
     if (following) go(following);
   };
   const index = flow.indexOf(step);
