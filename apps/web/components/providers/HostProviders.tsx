@@ -1,5 +1,6 @@
 "use client";
 
+import type { SiteSessions } from "@/lib/session/server";
 import type { ReactNode } from "react";
 import { useLocale } from "next-intl";
 import { MotionConfig } from "motion/react";
@@ -7,7 +8,7 @@ import { Direction } from "radix-ui";
 import { Toaster } from "@/components/ui/Toast";
 import { directionOf } from "@/i18n/locales";
 import type { Audience } from "@/lib/api";
-import { useSignedOutWatcher } from "@/lib/session/sessions";
+import { useSeededAnswer, useSignedOutWatcher } from "@/lib/session/sessions";
 import { PrelaunchProvider } from "./Prelaunch";
 import { QueryProvider } from "./QueryProvider";
 
@@ -62,14 +63,25 @@ export const StaffProviders = ({
 );
 
 // Customers refresh; guests have a single cookie with nothing to refresh, so there's nothing to watch for them.
+// `sessions`: who the page's server found (lib/session/server.ts), seeded before anything on the page reads it, so the
+// header and the account pages render signed in or out from the start instead of flickering through loading.
 export const SiteProviders = ({
   prelaunch,
+  sessions,
   children,
 }: {
   prelaunch: boolean;
+  sessions: SiteSessions;
   children: ReactNode;
 }) => (
   <HostProviders audiences={["customer"]} prelaunch={prelaunch}>
+    <SiteSessionSeed sessions={sessions} />
     {children}
   </HostProviders>
 );
+
+function SiteSessionSeed({ sessions }: { sessions: SiteSessions }) {
+  useSeededAnswer("customer", sessions.customer);
+  useSeededAnswer("guest", sessions.guest);
+  return null;
+}
