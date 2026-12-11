@@ -46,13 +46,13 @@ function Row({
     <div className="flex items-start gap-3.5 border-b border-border py-4 last:border-b-0">
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" stroke={1.75} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-xs font-medium text-muted">{label}</span>
-        <div className="text-sm font-medium text-foreground">{children}</div>
+        <span className="text-[13px] font-medium text-muted">{label}</span>
+        <div className="text-base font-medium text-foreground">{children}</div>
       </div>
       <button
         type="button"
         onClick={onEdit}
-        className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {t("edit")}
       </button>
@@ -158,20 +158,22 @@ export function ReviewStep({
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-medium text-muted">
+                <span className="text-[13px] font-medium text-muted">
                   {t("pickupAt", { when: pickupAt ? format.when(pickupAt) : "" })}
                 </span>
-                <span className="text-sm font-medium">{draft.pickup && label(draft.pickup)}</span>
+                <span className="text-base font-medium">{draft.pickup && label(draft.pickup)}</span>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-medium text-muted">{t("dropoff")}</span>
-                <span className="text-sm font-medium">{draft.dropoff && label(draft.dropoff)}</span>
+                <span className="text-[13px] font-medium text-muted">{t("dropoff")}</span>
+                <span className="text-base font-medium">
+                  {draft.dropoff && label(draft.dropoff)}
+                </span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => goTo("pickup")}
-              className="rounded-sm text-xs font-medium text-primary hover:underline"
+              className="rounded-sm text-sm font-medium text-primary hover:underline"
             >
               {book("edit")}
             </button>
