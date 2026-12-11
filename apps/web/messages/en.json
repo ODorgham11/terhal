@@ -681,8 +681,8 @@
         "cancelled": "No cancelled rides."
       },
       "classCar": "{className} {car}",
-      "returnBooked": "return booked",
-      "returnLeg": "return trip",
+      "returnBooked": "Return booked",
+      "returnLeg": "Return trip",
       "payDriver": "pay the driver",
       "priceProposed": "price to accept",
       "priceRequested": "Price on request",

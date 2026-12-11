@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { TabCount, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { contact, displayPhone } from "@/lib/contact";
 import { call, siteApi, useErrorMessage } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { siteRoutes } from "@/lib/session/routes";
 import { SiteStatusBadge } from "./SiteStatusBadge";
 
@@ -61,7 +62,23 @@ export function splitTrips(trips: SiteTrip[]) {
   return split;
 }
 
-function TripCard({ trip }: { trip: SiteTrip }) {
+// A booking with its return: both legs, outbound first, when they fall in the same tab. A return in another tab (the
+// outbound done, the way back still to come) shows on its own there.
+export function groupTrips(trips: SiteTrip[]) {
+  const byId = new Map(trips.map((trip) => [trip.id, trip]));
+  const placed = new Set<string>();
+  const groups: SiteTrip[][] = [];
+  for (const trip of trips) {
+    if (placed.has(trip.id)) continue;
+    const partner = byId.get(trip.returnTripId ?? trip.previousTripId ?? "");
+    const group = partner ? (trip.returnTripId ? [trip, partner] : [partner, trip]) : [trip];
+    for (const member of group) placed.add(member.id);
+    groups.push(group);
+  }
+  return groups;
+}
+
+function TripCard({ trip, grouped = false }: { trip: SiteTrip; grouped?: boolean }) {
   const t = useTranslations("site.trips");
   const cars = useTranslations("site.cars");
   const name = useLocalName();
@@ -73,7 +90,12 @@ function TripCard({ trip }: { trip: SiteTrip }) {
   return (
     <Link
       href={siteRoutes.trip(trip.id)}
-      className="group flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 transition-shadow hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:gap-6 md:p-6"
+      className={cn(
+        "group flex items-center gap-4 p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:gap-6 md:p-6",
+        grouped
+          ? "transition-colors hover:bg-hover focus-visible:ring-inset"
+          : "rounded-2xl border border-border bg-surface transition-shadow hover:shadow-lift",
+      )}
     >
       <div className="flex w-16 shrink-0 flex-col items-center rounded-xl bg-primary-soft py-2.5 text-center md:w-20 md:py-3">
         <span className="text-xs text-accent">{format.month(trip.pickupDate)}</span>
@@ -205,9 +227,18 @@ function Trips() {
                 }
               />
             ) : (
-              split[tab].map((trip, index) => (
-                <Reveal key={trip.id} delay={Math.min(index, 6) * 0.05}>
-                  <TripCard trip={trip} />
+              groupTrips(split[tab]).map((group, index) => (
+                <Reveal key={group[0]?.id} delay={Math.min(index, 6) * 0.05}>
+                  {group.length === 1 && group[0] ? (
+                    <TripCard trip={group[0]} />
+                  ) : (
+                    // One booking, both ways: the legs share a card, split by a line.
+                    <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface transition-shadow hover:shadow-lift">
+                      {group.map((trip) => (
+                        <TripCard key={trip.id} trip={trip} grouped />
+                      ))}
+                    </div>
+                  )}
                 </Reveal>
               ))
             )}
