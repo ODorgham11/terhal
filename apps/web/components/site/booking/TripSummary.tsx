@@ -171,7 +171,7 @@ export function TripSummary({
           </p>
         </div>
       ) : (
-        <p className="pt-6 text-sm text-muted">{t("pricesLater")}</p>
+        <p className="pt-6 text-sm text-muted">{t(draft.classId ? "pickCar" : "pricesLater")}</p>
       )}
     </aside>
   );

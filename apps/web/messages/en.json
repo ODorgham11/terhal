@@ -535,7 +535,8 @@
         "onRequest": "On request",
         "payDriver": "Fixed price. Pay the driver in cash.",
         "onRequestHint": "We send you a price to accept.",
-        "pricesLater": "You will see prices once you pick a class."
+        "pricesLater": "You will see prices once you pick a class.",
+        "pickCar": "Pick a car to see the total."
       }
     },
     "cars": {
