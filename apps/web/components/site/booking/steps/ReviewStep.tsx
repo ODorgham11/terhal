@@ -148,7 +148,7 @@ export function ReviewStep({
     <div className="flex flex-col gap-8">
       <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
       {error && <Alert tone="danger" title={error} className="max-w-160" />}
-      <div className="grid max-w-240 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid max-w-320 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-10">
         <div className="rounded-2xl border border-border bg-surface px-5">
           <div className="flex items-start gap-3.5 border-b border-border py-4">
             <div className="flex flex-col items-center gap-1 pt-1">
@@ -199,7 +199,7 @@ export function ReviewStep({
         </div>
 
         <div className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-6 shadow-lift">
-          <h2 className="font-display text-2xl tracking-tight">{t("price")}</h2>
+          <h2 className="text-base font-semibold">{t("price")}</h2>
           {option && (
             <dl className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between gap-3">

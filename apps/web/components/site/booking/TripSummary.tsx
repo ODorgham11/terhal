@@ -118,7 +118,7 @@ export function TripSummary({
 
   return (
     <aside aria-label={t("title")} className="flex flex-col">
-      <h2 className="font-display text-[32px] leading-10 tracking-tight">{t("title")}</h2>
+      <h2 className="font-display text-2xl tracking-tight">{t("title")}</h2>
       <div className="mt-3 flex flex-col">
         {rows.map((row) => {
           const now = row.step === current;

@@ -11,6 +11,7 @@ import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { siteRoutes } from "@/lib/session/routes";
 import { useGuest } from "@/lib/session/sessions";
+import { cn } from "@/lib/cn";
 import { currentDraft, useBookingDraft, useBookingDraftLifetime } from "./draft";
 import { classChoices, useQuote } from "./quote";
 import {
@@ -169,7 +170,13 @@ export function BookingWizard() {
         />
       </div>
       <div className="flex flex-1">
-        <main className="min-w-0 flex-1 px-5 pt-8 pb-12 md:px-10 md:pt-16 lg:ps-24 lg:pe-16 lg:pt-22 xl:ps-40 xl:pe-30">
+        <main
+          className={cn(
+            "min-w-0 flex-1 px-5 pt-8 pb-12 md:px-10 md:pt-16 lg:pt-22",
+            // The review has no summary panel beside it, so it spreads across the page.
+            step === "review" ? "lg:px-16 xl:px-24" : "lg:ps-24 lg:pe-16 xl:ps-40 xl:pe-30",
+          )}
+        >
           {!settled ? (
             <div className="flex max-w-140 flex-col gap-4">
               <Skeleton className="h-4 w-24" />
