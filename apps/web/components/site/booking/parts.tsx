@@ -118,7 +118,7 @@ export function OptionCard({
       </span>
       {meta && (
         <span className="flex shrink-0 flex-col items-end">
-          <span className="text-base font-semibold text-foreground">{meta}</span>
+          <span className="text-sm font-semibold text-foreground">{meta}</span>
           {/* Without a hint (a class "on request") the label sits centred on the card. */}
           {metaHint && <span className="text-xs text-muted">{metaHint}</span>}
         </span>
