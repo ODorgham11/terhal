@@ -48,19 +48,18 @@ export function StepActions({
   return (
     <div className="flex items-center gap-3">
       {onBack && (
-        <Button variant="secondary" size="lg" onClick={onBack} className="h-13 rounded-[10px]">
+        <Button variant="secondary" onClick={onBack} className="h-11 rounded-[10px] px-5">
           {t("back")}
         </Button>
       )}
       <Button
         type="submit"
-        size="lg"
         loading={busy}
         disabled={disabled}
-        className="h-13 flex-1 rounded-[10px] md:flex-none"
+        className="h-11 flex-1 rounded-[10px] px-5 md:flex-none"
       >
         {continueLabel ?? t("continue")}
-        {!busy && <DirectionalIcon icon={IconArrowRight} className="size-5" />}
+        {!busy && <DirectionalIcon icon={IconArrowRight} className="size-4.5" />}
       </Button>
     </div>
   );
