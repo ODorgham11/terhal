@@ -54,8 +54,7 @@ const useToken = () =>
 
 export function DriverReport() {
   return (
-    // White, and light whatever the phone's setting (data-theme="light" opts out of the dark theme in globals.css).
-    <div data-theme="light" className="flex min-h-dvh flex-col bg-white">
+    <div className="flex min-h-dvh flex-col bg-white">
       <header className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-14 w-full max-w-xl items-center gap-4 px-4">
           <Image src={logo} alt="" className="h-7 w-auto" priority />
