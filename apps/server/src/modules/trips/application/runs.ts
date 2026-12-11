@@ -5,7 +5,6 @@ import {
   tripEventActions,
   type DriverTrip,
   type RunReport,
-  type RunTripLink,
   type SubmitRunReport,
   type TripRun,
   type TripStatus,
@@ -15,6 +14,7 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import { changeTrip, recordTripEvent, type TripActor } from "./events";
+import { toRunTripLink } from "./run-links";
 import {
   driverTripViews,
   recordCashPayment,
@@ -251,29 +251,6 @@ export const toCandidate = (trip: Trip): DriverTrip["nextTrips"][number] => ({
   pickupDate: trip.pickupDate.toISOString(),
   pickup: place(trip, "pickup"),
   dropoff: place(trip, "dropoff"),
-});
-
-// What a run's trip shows beside another (toRunTripLink).
-export const runLinkSelect = {
-  id: true,
-  code: true,
-  status: true,
-  pickupDate: true,
-  pickupSnapshot: true,
-  pickupSnapshotAr: true,
-  dropoffSnapshot: true,
-  dropoffSnapshotAr: true,
-} satisfies Prisma.TripSelect;
-
-export const toRunTripLink = (
-  trip: Prisma.TripGetPayload<{ select: typeof runLinkSelect }>,
-): RunTripLink => ({
-  id: trip.id,
-  code: trip.code,
-  status: trip.status,
-  pickupDate: trip.pickupDate.toISOString(),
-  pickup: { nameEn: trip.pickupSnapshot, nameAr: trip.pickupSnapshotAr },
-  dropoff: { nameEn: trip.dropoffSnapshot, nameAr: trip.dropoffSnapshotAr },
 });
 
 // The run's report as sent, with each trip's generated report; null until it's sent.
