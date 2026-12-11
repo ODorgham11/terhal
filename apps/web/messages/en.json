@@ -230,7 +230,8 @@
         "seePrices": "See prices",
         "fixedPrice": "Fixed price before you book",
         "freeCancellation": "Cancel online until we confirm",
-        "whatsapp": "Driver details on WhatsApp"
+        "whatsapp": "Driver details on WhatsApp",
+        "whatsappPlain": "Driver details before pickup"
       },
       "services": {
         "eyebrow": "What we do",
@@ -249,7 +250,8 @@
         "hourly": {
           "title": "Driver by the hour",
           "body": "Keep a car and driver for meetings, weddings or a day out."
-        }
+        },
+        "askPlain": "Call us to book"
       },
       "classes": {
         "eyebrow": "Choose your class",
@@ -269,7 +271,8 @@
         },
         "meet": {
           "title": "Meet your driver",
-          "body": "We confirm on WhatsApp and send the driver and car details before pickup."
+          "body": "We confirm on WhatsApp and send the driver and car details before pickup.",
+          "bodyPlain": "We confirm by email and send the driver and car details before pickup."
         }
       },
       "testimonial": {
@@ -289,7 +292,9 @@
       "companies": {
         "title": "Booking for a group or a company?",
         "body": "Talk to us on WhatsApp and we will plan it with you.",
-        "action": "Chat on WhatsApp"
+        "action": "Chat on WhatsApp",
+        "bodyPlain": "Call us and we will plan it with you.",
+        "actionPlain": "Call us"
       }
     },
     "place": {
@@ -367,7 +372,8 @@
         "body": "Count everyone, children and babies too. We fit the car to the group.",
         "label": "Passengers",
         "hint": "Including you",
-        "group": "Travelling with more than {count}? Message us on WhatsApp for a group quote."
+        "group": "Travelling with more than {count}? Message us on WhatsApp for a group quote.",
+        "groupPlain": "Travelling with more than {count}? Call us for a group quote."
       },
       "luggage": {
         "eyebrow": "Luggage",
@@ -431,7 +437,9 @@
         "name": "Their full name",
         "phone": "Their WhatsApp number",
         "nameRequired": "Enter their name.",
-        "phoneRequired": "Enter a valid phone number."
+        "phoneRequired": "Enter a valid phone number.",
+        "bodyPlain": "So the driver can reach them at pickup.",
+        "phonePlain": "Their phone number"
       },
       "notes": {
         "eyebrow": "Notes · optional",
@@ -464,7 +472,8 @@
         "signUpHint": "Book faster next time and see all your trips.",
         "guest": "Continue as a guest",
         "guestHint": "Just your name and number. We verify it on WhatsApp.",
-        "required": "Choose how to book."
+        "required": "Choose how to book.",
+        "bodyPlain": "Sign in or make an account to book, and keep your trips in one place."
       },
       "guest": {
         "eyebrow": "Booking as a guest",
@@ -510,7 +519,8 @@
         "requestHint": "We don't have a set price for this route yet. We send you one to accept before we confirm.",
         "book": "Book for {price}",
         "request": "Request a price",
-        "confirm": "We confirm on WhatsApp, usually within the hour."
+        "confirm": "We confirm on WhatsApp, usually within the hour.",
+        "confirmPlain": "We confirm by email, usually within the hour."
       },
       "summary": {
         "title": "Your trip",
@@ -569,7 +579,9 @@
       "calendarTitle": "Terhal: {route}",
       "keepTitle": "Keep your trips in one place",
       "keepBody": "Create an account with the details you just used. No new forms.",
-      "keepAction": "Create my account"
+      "keepAction": "Create my account",
+      "bodyPlain": "We confirm it by email, usually within the hour. Your driver's name, car and plate follow before the pickup.",
+      "bodyRequestedPlain": "We'll send you a price for this route to accept. Once you accept it, we confirm by email."
     },
     "auth": {
       "quote": "“The driver was waiting at arrivals with my name. That's all I wanted after a long flight.”",
@@ -601,7 +613,9 @@
         "new": "New to Terhal?",
         "create": "Create an account",
         "codeTitle": "Confirm your account first.",
-        "codeBody": "Your account isn't confirmed yet, so we sent you a new code. Enter it to sign in."
+        "codeBody": "Your account isn't confirmed yet, so we sent you a new code. Enter it to sign in.",
+        "bodyPlain": "Use the email or phone number on your account.",
+        "identifierPlain": "Email or phone number"
       },
       "signUp": {
         "pageTitle": "Create an account",
@@ -627,7 +641,10 @@
         "passwordInvalid": "Use at least 8 characters, with a capital letter, a small letter and a number.",
         "create": "Create account",
         "haveAccount": "Already have an account?",
-        "signIn": "Sign in"
+        "signIn": "Sign in",
+        "contactBodyPlain": "Your driver calls this number at pickup, and we email your trip updates.",
+        "passwordBodyPlain": "You'll use it with your email or phone number to sign in.",
+        "whatsappPlain": "Phone number"
       },
       "reset": {
         "forgotPageTitle": "Forgot your password",
@@ -675,7 +692,8 @@
       "priceRequested": "Price on request",
       "more": "Show more",
       "retry": "Try again",
-      "help": "Need to change a trip? Call us on <phone></phone> or message us on WhatsApp."
+      "help": "Need to change a trip? Call us on <phone></phone> or message us on WhatsApp.",
+      "helpPlain": "Need to change a trip? Call us on <phone></phone>."
     },
     "trip": {
       "pageTitle": "Your trip",
@@ -728,7 +746,11 @@
       "cancelConfirm": "Cancel booking",
       "cancelled": "The booking is cancelled.",
       "cancelledTitle": "This trip is cancelled.",
-      "cancelledBody": "Book again any time, or message us if this is a mistake."
+      "cancelledBody": "Book again any time, or message us if this is a mistake.",
+      "priceRequestedBodyPlain": "We're pricing this trip and will send you a price to accept.",
+      "callUs": "Call us",
+      "helpBodyPlain": "Call us and we update the trip for you.",
+      "callToCancelPlain": "The trip is confirmed. To cancel it, call us."
     },
     "account": {
       "title": "Your account",
@@ -782,7 +804,9 @@
       "newPassword": "New password",
       "passwordHint": "At least 8 characters, with a capital letter, a small letter and a number.",
       "passwordInvalid": "Use at least 8 characters, with a capital letter, a small letter and a number.",
-      "passwordSaved": "Your password is changed."
+      "passwordSaved": "Your password is changed.",
+      "whatsappPlain": "Phone number",
+      "phoneLater": "To change it, call us."
     }
   },
   "report": {
@@ -852,6 +876,7 @@
       "when": "Pickup time",
       "passenger": "Passenger",
       "message": "Message {name} on WhatsApp",
+      "call": "Call {name}",
       "car": "Car",
       "load": "{passengers, plural, one {# passenger} other {# passengers}} · {luggage, plural, =0 {no luggage} one {# bag} other {# bags}}",
       "vehicle": "Vehicle",
@@ -2022,7 +2047,8 @@
           "status": "Status"
         },
         "noTrips": "No trips yet.",
-        "priceRequested": "Price requested"
+        "priceRequested": "Price requested",
+        "phoneVerifiedPlain": "Phone verified"
       }
     },
     "team": {
@@ -2310,8 +2336,10 @@
         "previewDialogDescription": "The confirmation email and the driver's WhatsApp message as they'll go out under this brand.",
         "previewEmail": "Confirmation email",
         "previewDriver": "Driver WhatsApp",
-        "closePreview": "Close"
-      }
+        "closePreview": "Close",
+        "previewDialogDescriptionPlain": "The confirmation email as it'll go out under this brand."
+      },
+      "descriptionPlain": "The names customers and drivers see in emails. Each trip is sent under one brand: staff pick it when booking and can change it on the trip page until it's completed."
     },
     "booking": {
       "title": "New trip",
