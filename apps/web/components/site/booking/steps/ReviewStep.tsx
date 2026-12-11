@@ -242,9 +242,9 @@ export function ReviewStep({
           </Button>
           <p className="flex items-center gap-2 text-xs text-muted">
             {whatsapp ? (
-              <IconBrandWhatsapp aria-hidden className="size-4 text-success" stroke={1.75} />
+              <IconBrandWhatsapp aria-hidden className="size-4 text-muted" stroke={1.75} />
             ) : (
-              <IconMail aria-hidden className="size-4 text-success" stroke={1.75} />
+              <IconMail aria-hidden className="size-4 text-muted" stroke={1.75} />
             )}
             {t(whatsapp ? "confirm" : "confirmPlain")}
           </p>
