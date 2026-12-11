@@ -27,7 +27,11 @@ export function StepHeading({
       <h1 className="max-w-150 font-display text-[34px] leading-10 tracking-tight text-foreground md:text-5xl md:leading-14">
         {title}
       </h1>
-      {body && <p className="max-w-140 text-base leading-7 text-muted md:text-lg">{body}</p>}
+      {body && (
+        <p className="-mt-1.5 max-w-140 text-[15px] leading-6 text-muted md:text-base md:leading-7">
+          {body}
+        </p>
+      )}
     </div>
   );
 }

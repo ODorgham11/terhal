@@ -442,7 +442,7 @@
         "phonePlain": "Their phone number"
       },
       "notes": {
-        "eyebrow": "Notes · optional",
+        "eyebrow": "Notes (optional)",
         "title": "Anything the driver should know?",
         "body": "A flight number, a gate, a landmark near the pickup.",
         "placeholder": "Flight MS 781 lands at 14:05. We will wait by gate 2.",
