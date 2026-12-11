@@ -90,6 +90,18 @@ export function useSeededSession<K extends SessionKind>(kind: K, user: UserOf[K]
   });
 }
 
+// The same for an answer that may be signed out too (the site, where most visitors aren't signed in), so the header
+// knows which links to show on its first render. Null leaves the cache to the browser's own request.
+export function useSeededAnswer<K extends SessionKind>(kind: K, answer: Settled<UserOf[K]> | null) {
+  const client = useQueryClient();
+  useState(() => {
+    if (answer && client.getQueryData(sessionKey(kind)) === undefined) {
+      client.setQueryData(sessionKey(kind), answer);
+    }
+    return null;
+  });
+}
+
 export const useAdminSession = () => useSession("admin");
 export const useStaffSession = () => useSession("staff");
 export const useCustomerSession = () => useSession("customer");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
@@ -29,6 +30,7 @@ type Tab = "false" | "true";
 
 function Brands() {
   const t = useTranslations("staff.brands");
+  const whatsapp = useWhatsApp();
   const list = useTranslations("staff.list");
   const errorMessage = useErrorMessage();
   const [tab, setTab] = useState<Tab>("false");
@@ -42,7 +44,7 @@ function Brands() {
     <>
       <PageHeader
         title={t("title")}
-        description={t("description")}
+        description={t(whatsapp ? "description" : "descriptionPlain")}
         actions={
           <Button onClick={() => setEditing("new")}>
             <IconPlus aria-hidden className="size-5" stroke={1.75} />

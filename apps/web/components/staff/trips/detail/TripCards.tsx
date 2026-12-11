@@ -19,7 +19,7 @@ import { SectionCard } from "@/components/staff/SectionCard";
 import { Button } from "@/components/ui/Button";
 import { call, staffApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { whatsappLink } from "@/lib/whatsapp";
+import { usePhoneLink } from "@/components/providers/Prelaunch";
 import { useLocalName, useTripDates } from "../format";
 import { TripStatusBadge } from "../TripStatusBadge";
 
@@ -37,6 +37,7 @@ function Chip({ icon: Icon, label, value }: { icon: Icon; label: string; value: 
 
 export function RouteCard({ trip }: { trip: TripDetail }) {
   const t = useTranslations("staff.trips.detail.route");
+  const phoneLink = usePhoneLink();
   const trips = useTranslations("staff.trips");
   const name = useLocalName();
   const { dateTime } = useTripDates();
@@ -89,13 +90,7 @@ export function RouteCard({ trip }: { trip: TripDetail }) {
         <span className="text-xs text-muted">{t("passenger")}</span>
         <span className="text-sm text-foreground">
           {trip.clientName} ·{" "}
-          <a
-            href={whatsappLink(trip.clientPhone)}
-            target="_blank"
-            rel="noreferrer"
-            dir="ltr"
-            className="text-primary hover:underline"
-          >
+          <a {...phoneLink(trip.clientPhone)} dir="ltr" className="text-primary hover:underline">
             {trip.clientPhone}
           </a>
         </span>
@@ -272,6 +267,7 @@ export function ActivityCard({ events }: { events: TripEvent[] }) {
 
 export function BookerCard({ trip }: { trip: TripDetail }) {
   const t = useTranslations("staff.trips.detail.booker");
+  const phoneLink = usePhoneLink();
   const bookers = useTranslations("staff.trips.booker");
   const [first = "", last] = trip.booker.name.split(" ");
 
@@ -298,12 +294,7 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
           <div className="flex justify-between gap-4">
             <dt className="text-muted">{t("phone")}</dt>
             <dd dir="ltr">
-              <a
-                href={whatsappLink(trip.booker.phone)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-foreground hover:underline"
-              >
+              <a {...phoneLink(trip.booker.phone)} className="text-foreground hover:underline">
                 {trip.booker.phone}
               </a>
             </dd>
@@ -355,6 +346,7 @@ export function AssignmentCard({
   onChange?: () => void;
 }) {
   const t = useTranslations("staff.trips.detail.assignment");
+  const phoneLink = usePhoneLink();
   const assignment = useTranslations("staff.trips.assignment");
   const empty = !trip.driver && !trip.vehicle && !trip.office;
 
@@ -399,9 +391,7 @@ export function AssignmentCard({
                   {trip.driver.firstName} {trip.driver.lastName}
                 </Link>
                 <a
-                  href={whatsappLink(trip.driver.phone)}
-                  target="_blank"
-                  rel="noreferrer"
+                  {...phoneLink(trip.driver.phone)}
                   dir="ltr"
                   className="text-start text-xs text-muted hover:underline"
                 >

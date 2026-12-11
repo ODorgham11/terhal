@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -71,6 +72,7 @@ function Detail({ id, canBook }: { id: string; canBook: boolean }) {
 
 function Loaded({ customer, canBook }: { customer: CustomerDetail; canBook: boolean }) {
   const t = useTranslations("staff.customers.detail");
+  const whatsapp = useWhatsApp();
   const nav = useTranslations("staff.nav");
   const fields = useTranslations("common.fields");
   const common = useTranslations("staff.common");
@@ -146,7 +148,7 @@ function Loaded({ customer, canBook }: { customer: CustomerDetail; canBook: bool
               <InfoRow label={t("emailVerified")}>
                 {customer.emailVerified ? common("yes") : common("no")}
               </InfoRow>
-              <InfoRow label={t("phoneVerified")}>
+              <InfoRow label={t(whatsapp ? "phoneVerified" : "phoneVerifiedPlain")}>
                 {customer.phoneVerified ? common("yes") : common("no")}
               </InfoRow>
             </InfoList>
