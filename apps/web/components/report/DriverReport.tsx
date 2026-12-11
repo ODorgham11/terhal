@@ -12,6 +12,7 @@ import {
   IconClockHour4,
   IconLinkOff,
   IconBrandWhatsapp,
+  IconPhone,
   IconPlayerPlay,
   IconPlayerStop,
   IconRoute,
@@ -31,6 +32,7 @@ import { toast } from "@/components/ui/Toast";
 import { call, isApiError, siteApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { whatsappLink } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { reportKey } from "./keys";
 import { ReportForm } from "./ReportForm";
 import { ReportSummary } from "./ReportSummary";
@@ -347,6 +349,9 @@ function RunPage({
 // What the driver needs on the road: where, when, who, in what.
 function TripCard({ trip, contact = false }: { trip: DriverRunTrip; contact?: boolean }) {
   const t = useTranslations("report.trip");
+  // Before launch (PRELAUNCH) the driver calls the passenger instead of messaging them on WhatsApp.
+  const whatsapp = useWhatsApp();
+  const firstName = trip.clientName.split(" ")[0] ?? trip.clientName;
   const cars = useTranslations("staff.trips.car");
   const name = useLocalName();
   const route = useRoute();
@@ -416,10 +421,17 @@ function TripCard({ trip, contact = false }: { trip: DriverRunTrip; contact?: bo
 
       {contact && (
         <Button asChild variant="secondary" size="lg">
-          <a href={whatsappLink(trip.clientPhone)} target="_blank" rel="noreferrer">
-            <IconBrandWhatsapp aria-hidden className="size-5 text-success" stroke={1.75} />
-            {t("message", { name: trip.clientName.split(" ")[0] ?? trip.clientName })}
-          </a>
+          {whatsapp ? (
+            <a href={whatsappLink(trip.clientPhone)} target="_blank" rel="noreferrer">
+              <IconBrandWhatsapp aria-hidden className="size-5 text-success" stroke={1.75} />
+              {t("message", { name: firstName })}
+            </a>
+          ) : (
+            <a href={`tel:${trip.clientPhone}`}>
+              <IconPhone aria-hidden className="size-5 text-success" stroke={1.75} />
+              {t("call", { name: firstName })}
+            </a>
+          )}
         </Button>
       )}
 
