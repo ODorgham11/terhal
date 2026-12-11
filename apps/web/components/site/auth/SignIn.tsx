@@ -135,11 +135,7 @@ export function SignIn() {
           }}
         >
           {step === "identifier" ? (
-            <AuthHeading
-              eyebrow={t("eyebrow")}
-              title={t("title")}
-              body={t(whatsapp ? "body" : "bodyPlain")}
-            />
+            <AuthHeading title={t("title")} body={t(whatsapp ? "body" : "bodyPlain")} />
           ) : (
             <AuthHeading eyebrow={<span dir="ltr">{identifier}</span>} title={t("passwordTitle")} />
           )}

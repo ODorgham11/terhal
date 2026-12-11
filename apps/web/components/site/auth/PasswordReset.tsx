@@ -50,7 +50,6 @@ export function ForgotPassword() {
     <AuthFrame corner={<BackToSignIn />} step={sent ? "sent" : "form"} position={sent ? 1 : 0}>
       {sent ? (
         <AuthHeading
-          eyebrow={t("eyebrow")}
           title={t("sentTitle")}
           body={t.rich("sentBody", { to: () => <span dir="ltr">{email}</span> })}
         />
@@ -63,7 +62,7 @@ export function ForgotPassword() {
             void send();
           }}
         >
-          <AuthHeading eyebrow={t("eyebrow")} title={t("forgotTitle")} body={t("forgotBody")} />
+          <AuthHeading title={t("forgotTitle")} body={t("forgotBody")} />
           <Rise order={0}>
             <Field label={t("email")} error={error ?? undefined}>
               <Input
@@ -116,10 +115,10 @@ export function ResetPassword() {
   return (
     <AuthFrame corner={<BackToSignIn />} step={done ? "done" : "form"} position={done ? 1 : 0}>
       {token === null ? (
-        <AuthHeading eyebrow={t("eyebrow")} title={t("expiredTitle")} body={t("expiredBody")} />
+        <AuthHeading title={t("expiredTitle")} body={t("expiredBody")} />
       ) : done ? (
         <>
-          <AuthHeading eyebrow={t("eyebrow")} title={t("doneTitle")} body={t("doneBody")} />
+          <AuthHeading title={t("doneTitle")} body={t("doneBody")} />
           <Link
             href={siteRoutes.signIn}
             className="inline-flex h-11 w-fit items-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
@@ -136,7 +135,7 @@ export function ResetPassword() {
             void save();
           }}
         >
-          <AuthHeading eyebrow={t("eyebrow")} title={t("resetTitle")} body={t("resetBody")} />
+          <AuthHeading title={t("resetTitle")} body={t("resetBody")} />
           <AuthError message={error} />
           <Rise order={0}>
             <Field

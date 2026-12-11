@@ -113,7 +113,6 @@ export function SignUp() {
       {step === "code" ? (
         <CodeStep
           identifier={verifyBy === "EMAIL" ? email : phone}
-          eyebrow={t("eyebrow")}
           title={t("codeTitle")}
           body={t.rich(verifyBy === "EMAIL" ? "codeEmail" : "codeWhatsapp", {
             to: () => <span dir="ltr">{verifyBy === "EMAIL" ? email : phone}</span>,
@@ -131,7 +130,6 @@ export function SignUp() {
           }}
         >
           <AuthHeading
-            eyebrow={t("eyebrow")}
             title={t(`${step}Title`)}
             body={
               plain

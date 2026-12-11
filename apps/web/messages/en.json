@@ -599,7 +599,6 @@
         "pageTitle": "Sign in",
         "corner": "Welcome back",
         "confirm": "Confirm your account",
-        "eyebrow": "Sign in",
         "title": "Welcome back.",
         "body": "Use the email or WhatsApp number on your account.",
         "identifier": "Email or WhatsApp number",
@@ -620,7 +619,6 @@
       "signUp": {
         "pageTitle": "Create an account",
         "stepOf": "Step {number} of {count}",
-        "eyebrow": "Create an account",
         "nameTitle": "What's your name?",
         "nameBody": "As it should appear to your driver.",
         "contactTitle": "How do we reach you?",
@@ -649,7 +647,6 @@
       "reset": {
         "forgotPageTitle": "Forgot your password",
         "resetPageTitle": "Reset your password",
-        "eyebrow": "Password",
         "backToSignIn": "Back to sign in",
         "forgotTitle": "Forgot your password?",
         "forgotBody": "Enter your account's email and we'll send you a link to choose a new one.",
