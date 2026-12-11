@@ -5,19 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import {
-  IconArrowRight,
-  IconCalendar,
-  IconCar,
-  IconCash,
-  IconCheck,
-  IconRoute,
-} from "@tabler/icons-react";
+import { motion } from "motion/react";
+import { IconArrowRight, IconCalendar, IconCar, IconCash, IconRoute } from "@tabler/icons-react";
 import airport from "@/assets/site/airport.jpg";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { clearBookingDraft } from "@/components/site/booking/draft";
 import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
+import { Reveal, settle } from "@/components/site/motion";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { downloadCalendar } from "@/components/site/trips/calendar";
 import { SiteStatusBadge } from "@/components/site/trips/SiteStatusBadge";
@@ -55,18 +50,39 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
   const route = `${name(booked.pickup)} ${locale === "ar" ? "←" : "→"} ${name(booked.dropoff)}`;
   return (
     <div className="flex max-w-140 flex-col gap-7">
-      <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
-        <IconCheck aria-hidden className="size-6" stroke={2} />
-      </span>
-      <div className="flex flex-col gap-3">
+      <motion.span
+        className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success"
+        initial={{ scale: 0.4, opacity: 0 }}
+        animate={{
+          scale: 1,
+          opacity: 1,
+          transition: { type: "spring", stiffness: 380, damping: 18 },
+        }}
+      >
+        {/* The check draws itself once the circle lands. */}
+        <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor">
+          <motion.path
+            d="M5 12l5 5l10 -10"
+            strokeWidth={2.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1, transition: { duration: 0.4, ease: settle, delay: 0.2 } }}
+          />
+        </svg>
+      </motion.span>
+      <Reveal delay={0.1} className="flex flex-col gap-3">
         <h1 className="font-display text-[34px] leading-10 tracking-tight md:text-5xl md:leading-14">
           {t("title", { name: firstName })}
         </h1>
         <p className="text-base leading-7 text-muted md:text-lg">
           {booked.priceState === "REQUESTED" ? t("bodyRequested") : t("body")}
         </p>
-      </div>
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 md:p-6">
+      </Reveal>
+      <Reveal
+        delay={0.2}
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 md:p-6"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <span className="text-xs text-muted">{t("code")}</span>
@@ -100,8 +116,8 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
               : t("priceRequested")}
           </li>
         </ul>
-      </div>
-      <div className="flex flex-wrap gap-3">
+      </Reveal>
+      <Reveal delay={0.3} className="flex flex-wrap gap-3">
         <Button asChild size="lg" className="h-13 rounded-[10px]">
           <Link href={siteRoutes.trip(booked.id)}>
             {t("viewTrip")}
@@ -118,7 +134,7 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
         >
           {t("calendar")}
         </Button>
-      </div>
+      </Reveal>
       {guest && (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5 lg:hidden">
           <GuestNudge />
