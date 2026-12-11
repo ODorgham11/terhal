@@ -12,6 +12,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { cn } from "@/lib/cn";
+import { SwapText } from "@/components/site/motion";
 import { useSiteFormat } from "../format";
 import type { BookingDraft } from "./draft";
 import { usePlaceLabel } from "./places";
@@ -127,22 +128,30 @@ export function TripSummary({
               <Icon
                 aria-hidden
                 className={cn(
-                  "size-5 shrink-0",
+                  "size-5 shrink-0 transition-colors duration-300",
                   now ? "text-primary" : row.value ? "text-accent" : "text-input",
                 )}
                 stroke={1.75}
               />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className={cn("text-xs font-medium", now ? "text-primary" : "text-muted")}>
+                <span
+                  className={cn(
+                    "text-xs font-medium transition-colors duration-300",
+                    now ? "text-primary" : "text-muted",
+                  )}
+                >
                   {row.label}
                 </span>
                 <span
                   className={cn(
-                    "truncate text-sm font-medium",
+                    "min-w-0 text-sm font-medium",
                     now || row.value ? "text-foreground" : "text-input",
                   )}
                 >
-                  {now ? t("choosing") : (row.value ?? "—")}
+                  <SwapText
+                    className="block truncate"
+                    value={now ? t("choosing") : (row.value ?? "—")}
+                  />
                 </span>
               </div>
               {!now && row.value && reachable(row.step) && (
@@ -163,7 +172,7 @@ export function TripSummary({
           <div className="flex items-baseline justify-between">
             <span className="text-sm text-muted">{t("total")}</span>
             <span className="font-display text-[32px] leading-10 tracking-tight">
-              {total !== null ? format.price(total) : t("onRequest")}
+              <SwapText value={total !== null ? format.price(total) : t("onRequest")} />
             </span>
           </div>
           <p className="text-xs text-muted">

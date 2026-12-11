@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { AnimatePresence, motion } from "motion/react";
 import { IconArrowRight, IconMinus, IconPlus } from "@tabler/icons-react";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
+import { SwapText } from "@/components/site/motion";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 
@@ -93,7 +95,7 @@ export function OptionCard({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-start transition-colors md:px-5 md:py-4.5",
+        "flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-start transition-[color,background-color,border-color,box-shadow,scale] duration-200 active:scale-[0.99] md:px-5 md:py-4.5",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
         selected
@@ -103,7 +105,7 @@ export function OptionCard({
     >
       <span
         className={cn(
-          "flex size-12 shrink-0 items-center justify-center rounded-xl",
+          "flex size-12 shrink-0 items-center justify-center rounded-xl transition-colors duration-200",
           selected ? "bg-surface text-primary" : "bg-accent-soft text-accent",
         )}
       >
@@ -122,11 +124,20 @@ export function OptionCard({
       <span
         aria-hidden
         className={cn(
-          "flex size-5.5 shrink-0 items-center justify-center rounded-full border-2 bg-surface",
+          "flex size-5.5 shrink-0 items-center justify-center rounded-full border-2 bg-surface transition-colors duration-200",
           selected ? "border-primary" : "border-input",
         )}
       >
-        {selected && <span className="size-2.5 rounded-full bg-primary" />}
+        <AnimatePresence initial={false}>
+          {selected && (
+            <motion.span
+              className="size-2.5 rounded-full bg-primary"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1, transition: { type: "spring", stiffness: 500, damping: 28 } }}
+              exit={{ scale: 0, transition: { duration: 0.1 } }}
+            />
+          )}
+        </AnimatePresence>
       </span>
     </button>
   );
@@ -168,8 +179,11 @@ export function CounterRow({
         >
           <IconMinus aria-hidden className="size-4" stroke={2} />
         </button>
-        <output aria-live="polite" className="w-6 text-center text-base font-semibold tabular-nums">
-          {value}
+        <output
+          aria-live="polite"
+          className="w-6 overflow-hidden text-center text-base font-semibold tabular-nums"
+        >
+          <SwapText value={value} />
         </output>
         <button
           type="button"
