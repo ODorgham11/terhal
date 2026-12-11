@@ -189,7 +189,31 @@
   },
   "site": {
     "title": "Terhal",
-    "description": "Book a car with a driver for trips across Egypt, between cities or across town."
+    "description": "Book a car with a driver for trips across Egypt, between cities or across town.",
+    "header": {
+      "sections": "Sections",
+      "services": "Services",
+      "fleet": "Our fleet",
+      "companies": "For companies",
+      "help": "Help",
+      "myTrips": "My trips",
+      "account": "Your account",
+      "signIn": "Sign in",
+      "signOut": "Sign out",
+      "menu": "Menu"
+    },
+    "footer": {
+      "tagline": "Chauffeured cars across Egypt.",
+      "company": "Company",
+      "about": "About us",
+      "companies": "For companies",
+      "help": "Help",
+      "myTrips": "My trips",
+      "cancellation": "Cancellation policy",
+      "talk": "Talk to us",
+      "rights": "© {year} Terhal. All rights reserved.",
+      "city": "Alexandria, Egypt"
+    }
   },
   "report": {
     "title": "Trip report",
