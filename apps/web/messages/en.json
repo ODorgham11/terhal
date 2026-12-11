@@ -597,7 +597,6 @@
       },
       "signIn": {
         "pageTitle": "Sign in",
-        "corner": "Welcome back",
         "confirm": "Confirm your account",
         "title": "Welcome back.",
         "body": "Use the email or WhatsApp number on your account.",

@@ -92,7 +92,7 @@ export function SignIn() {
 
   return (
     <AuthFrame
-      corner={step === "code" ? t("confirm") : t("corner")}
+      corner={step === "code" ? t("confirm") : undefined}
       step={step}
       position={["identifier", "password", "code"].indexOf(step)}
       footer={
