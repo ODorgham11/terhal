@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,6 +25,7 @@ import { siteRoutes } from "@/lib/session/routes";
 
 function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; guest: boolean }) {
   const t = useTranslations("site.booked");
+  const whatsapp = useWhatsApp();
   const cars = useTranslations("site.cars");
   const locale = useLocale();
   const name = useLocalName();
@@ -76,7 +78,9 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
           {t("title", { name: firstName })}
         </h1>
         <p className="text-base leading-7 text-muted md:text-lg">
-          {booked.priceState === "REQUESTED" ? t("bodyRequested") : t("body")}
+          {booked.priceState === "REQUESTED"
+            ? t(whatsapp ? "bodyRequested" : "bodyRequestedPlain")
+            : t(whatsapp ? "body" : "bodyPlain")}
         </p>
       </Reveal>
       <Reveal

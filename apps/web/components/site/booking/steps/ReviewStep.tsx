@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -7,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   IconArrowRight,
   IconBrandWhatsapp,
+  IconMail,
   IconCash,
   IconCircleDot,
   IconMapPinFilled,
@@ -68,6 +70,7 @@ export function ReviewStep({
   goTo: (step: StepId) => void;
 }) {
   const t = useTranslations("site.book.review");
+  const whatsapp = useWhatsApp();
   const cars = useTranslations("site.cars");
   const book = useTranslations("site.book");
   const locale = useLocale();
@@ -238,8 +241,12 @@ export function ReviewStep({
             {!busy && <DirectionalIcon icon={IconArrowRight} className="size-5" />}
           </Button>
           <p className="flex items-center gap-2 text-xs text-muted">
-            <IconBrandWhatsapp aria-hidden className="size-4 text-success" stroke={1.75} />
-            {t("confirm")}
+            {whatsapp ? (
+              <IconBrandWhatsapp aria-hidden className="size-4 text-success" stroke={1.75} />
+            ) : (
+              <IconMail aria-hidden className="size-4 text-success" stroke={1.75} />
+            )}
+            {t(whatsapp ? "confirm" : "confirmPlain")}
           </p>
         </div>
       </div>

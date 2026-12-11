@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -222,6 +223,7 @@ const biggest = carCapacity.VAN;
 
 export function PassengersStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.passengers");
+  const whatsapp = useWhatsApp();
   return (
     <StepForm onSubmit={next}>
       <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
@@ -239,7 +241,7 @@ export function PassengersStep({ draft, update, next, back }: StepProps) {
         </CounterCard>
         <p className="flex items-center gap-2 text-sm text-muted">
           <IconInfoCircle aria-hidden className="size-4 shrink-0" stroke={1.75} />
-          {t("group", { count: biggest.passengers })}
+          {t(whatsapp ? "group" : "groupPlain", { count: biggest.passengers })}
         </p>
       </div>
       <StepActions onBack={back} />

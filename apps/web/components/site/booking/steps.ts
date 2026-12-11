@@ -52,16 +52,17 @@ export const questionNumber: Record<QuestionStep, number> = {
 
 export const isQuestion = (step: StepId): step is QuestionStep => step in questionNumber;
 
-export type BookerState = { booker: Booker | null; guestUnverified: boolean };
+// `guests` is false before launch (PRELAUNCH): booking as a guest needs a code on WhatsApp.
+export type BookerState = { booker: Booker | null; guestUnverified: boolean; guests: boolean };
 
 // The steps this booking goes through: rider details only for someone else, the account steps only while nobody is
 // booking yet, the guest steps only for a guest.
-export function flowOf(draft: BookingDraft, { booker }: BookerState): StepId[] {
+export function flowOf(draft: BookingDraft, { booker, guests }: BookerState): StepId[] {
   return stepIds.filter((step) => {
     if (step === "riderDetails") return draft.rider === "someone";
     if (step === "account") return !booker;
     if (step === "guestName" || step === "guestContact" || step === "guestCode") {
-      return !booker && draft.bookAs === "guest";
+      return !booker && guests && draft.bookAs === "guest";
     }
     return true;
   });
@@ -72,7 +73,7 @@ export function flowOf(draft: BookingDraft, { booker }: BookerState): StepId[] {
 export function answered(
   step: StepId,
   draft: BookingDraft,
-  { booker, guestUnverified }: BookerState,
+  { booker, guestUnverified, guests }: BookerState,
 ) {
   switch (step) {
     case "pickup":
@@ -103,7 +104,7 @@ export function answered(
     case "riderDetails":
       return riderDetailsValid(draft);
     case "account":
-      return booker !== null || draft.bookAs === "guest";
+      return booker !== null || (guests && draft.bookAs === "guest");
     case "guestName":
       return draft.guestFirstName.trim().length >= 2 && draft.guestLastName.trim().length >= 2;
     case "guestContact":

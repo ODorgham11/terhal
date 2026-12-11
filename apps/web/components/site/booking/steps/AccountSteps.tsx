@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,12 +24,15 @@ const backToReview = "/book#review";
 
 type HowTo = "signIn" | "signUp" | "guest";
 
-// Signed out at the end of the questions: sign in, make an account, or go on as a guest. Signing in and signing up are
+// Signed out at the end of the questions: sign in, make an account, or go on as a guest (not before launch). Signing in and signing up are
 // pages of their own, which come back here; the draft waits in sessionStorage.
 export function HowToBookStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.account");
   const router = useRouter();
-  const [choice, setChoice] = useState<HowTo | null>(draft.bookAs === "guest" ? "guest" : null);
+  const guests = useWhatsApp();
+  const [choice, setChoice] = useState<HowTo | null>(
+    guests && draft.bookAs === "guest" ? "guest" : null,
+  );
   const [tried, setTried] = useState(false);
 
   const go = () => {
@@ -44,7 +48,11 @@ export function HowToBookStep({ draft, update, next, back }: StepProps) {
 
   return (
     <StepForm onSubmit={go}>
-      <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
+      <StepHeading
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        body={t(guests ? "body" : "bodyPlain")}
+      />
       <div className="flex max-w-140 flex-col gap-3" role="radiogroup" aria-label={t("title")}>
         <OptionCard
           icon={IconLock}
@@ -60,13 +68,16 @@ export function HowToBookStep({ draft, update, next, back }: StepProps) {
           selected={choice === "signUp"}
           onSelect={() => setChoice("signUp")}
         />
-        <OptionCard
-          icon={IconBrandWhatsapp}
-          title={t("guest")}
-          description={t("guestHint")}
-          selected={choice === "guest"}
-          onSelect={() => setChoice("guest")}
-        />
+        {/* Booking as a guest is confirmed with a code on WhatsApp, so not before launch. */}
+        {guests && (
+          <OptionCard
+            icon={IconBrandWhatsapp}
+            title={t("guest")}
+            description={t("guestHint")}
+            selected={choice === "guest"}
+            onSelect={() => setChoice("guest")}
+          />
+        )}
         {tried && !choice && (
           <p role="alert" className="text-sm text-danger">
             {t("required")}
