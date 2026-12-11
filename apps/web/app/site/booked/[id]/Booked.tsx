@@ -1,0 +1,193 @@
+"use client";
+
+import { useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { useQuery } from "@tanstack/react-query";
+import {
+  IconArrowRight,
+  IconCalendar,
+  IconCar,
+  IconCash,
+  IconCheck,
+  IconRoute,
+} from "@tabler/icons-react";
+import airport from "@/assets/site/airport.jpg";
+import { DirectionalIcon } from "@/components/DirectionalIcon";
+import { clearBookingDraft } from "@/components/site/booking/draft";
+import { useLocalName } from "@/components/site/booking/places";
+import { useSiteFormat } from "@/components/site/format";
+import { SiteLogo } from "@/components/site/SiteHeader";
+import { downloadCalendar } from "@/components/site/trips/calendar";
+import { SiteStatusBadge } from "@/components/site/trips/SiteStatusBadge";
+import { RequireBooker } from "@/components/session/RequireSession";
+import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { call, siteApi } from "@/lib/api";
+import { siteRoutes } from "@/lib/session/routes";
+
+function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; guest: boolean }) {
+  const t = useTranslations("site.booked");
+  const cars = useTranslations("site.cars");
+  const locale = useLocale();
+  const name = useLocalName();
+  const format = useSiteFormat();
+  const trip = useQuery({
+    queryKey: ["site", "trips", id],
+    queryFn: () => call(siteApi.trips[":id"].$get({ param: { id } })),
+  });
+
+  // The draft is booked: forget it, so the next booking starts fresh.
+  useEffect(() => clearBookingDraft(), []);
+
+  if (!trip.data) {
+    return (
+      <div className="flex max-w-140 flex-col gap-4">
+        <Skeleton className="size-12 rounded-full" />
+        <Skeleton className="h-12 w-4/5" />
+        <Skeleton className="h-48 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  const booked = trip.data;
+  const route = `${name(booked.pickup)} ${locale === "ar" ? "←" : "→"} ${name(booked.dropoff)}`;
+  return (
+    <div className="flex max-w-140 flex-col gap-7">
+      <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
+        <IconCheck aria-hidden className="size-6" stroke={2} />
+      </span>
+      <div className="flex flex-col gap-3">
+        <h1 className="font-display text-[34px] leading-10 tracking-tight md:text-5xl md:leading-14">
+          {t("title", { name: firstName })}
+        </h1>
+        <p className="text-base leading-7 text-muted md:text-lg">
+          {booked.priceState === "REQUESTED" ? t("bodyRequested") : t("body")}
+        </p>
+      </div>
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 md:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted">{t("code")}</span>
+            <span dir="ltr" className="text-lg font-semibold tracking-wide">
+              {booked.code}
+            </span>
+          </div>
+          <SiteStatusBadge status={booked.status} />
+        </div>
+        <ul className="flex flex-col gap-3 text-sm">
+          <li className="flex items-center gap-3">
+            <IconCalendar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+            {format.longWhen(booked.pickupDate)}
+          </li>
+          <li className="flex items-center gap-3">
+            <IconRoute aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+            {route}
+          </li>
+          <li className="flex items-center gap-3">
+            <IconCar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+            {t("car", {
+              class: name(booked.class),
+              car: cars(booked.car),
+              passengers: booked.passengers,
+            })}
+          </li>
+          <li className="flex items-center gap-3">
+            <IconCash aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+            {booked.totalPrice
+              ? t("price", { price: format.price(booked.totalPrice) })
+              : t("priceRequested")}
+          </li>
+        </ul>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild size="lg" className="h-13 rounded-[10px]">
+          <Link href={siteRoutes.trip(booked.id)}>
+            {t("viewTrip")}
+            <DirectionalIcon icon={IconArrowRight} className="size-5" />
+          </Link>
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="h-13 rounded-[10px]"
+          onClick={() =>
+            downloadCalendar(booked, t("calendarTitle", { route }), name(booked.pickup))
+          }
+        >
+          {t("calendar")}
+        </Button>
+      </div>
+      {guest && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5 lg:hidden">
+          <GuestNudge />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GuestNudge() {
+  const t = useTranslations("site.booked");
+  return (
+    <>
+      <p className="text-sm font-semibold">{t("keepTitle")}</p>
+      <p className="text-sm text-muted">{t("keepBody")}</p>
+      <Button asChild variant="secondary" size="sm" className="self-start">
+        <Link href={siteRoutes.signUp}>{t("keepAction")}</Link>
+      </Button>
+    </>
+  );
+}
+
+// After booking: the trip's code and details, a way to it and to the calendar, and for a guest a nudge to make an
+// account. The photo fills the right half on a wide screen, as in the Figma.
+export function Booked({ id }: { id: string }) {
+  const t = useTranslations("site.booked");
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="border-b border-border">
+        <div className="flex h-16 items-center justify-between gap-4 px-5 md:h-18 md:px-10 xl:px-20">
+          <SiteLogo />
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" className="hidden sm:inline-flex">
+              <Link href={siteRoutes.trips}>{t("myTrips")}</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={siteRoutes.book}>{t("bookAnother")}</Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+      <RequireBooker>
+        {(booker) => (
+          <div className="flex flex-1">
+            <main className="flex-1 px-5 pt-10 pb-14 md:px-10 md:pt-16 lg:ps-24 xl:ps-40">
+              <BookedTrip
+                id={id}
+                firstName={booker.user.firstName}
+                guest={booker.kind === "guest"}
+              />
+            </main>
+            <div className="relative hidden w-[42%] shrink-0 lg:block">
+              <Image
+                src={airport}
+                alt=""
+                fill
+                placeholder="blur"
+                sizes="42vw"
+                className="object-cover"
+              />
+              {booker.kind === "guest" && (
+                <div className="absolute end-8 bottom-8 flex max-w-80 flex-col gap-3 rounded-2xl bg-surface p-5 shadow-lift">
+                  <GuestNudge />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </RequireBooker>
+    </div>
+  );
+}
