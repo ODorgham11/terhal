@@ -87,6 +87,8 @@ export function SignIn() {
   return (
     <AuthFrame
       corner={step === "code" ? t("confirm") : t("corner")}
+      step={step}
+      position={["identifier", "password", "code"].indexOf(step)}
       footer={
         step === "password" ? (
           <>

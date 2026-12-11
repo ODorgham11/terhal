@@ -94,6 +94,8 @@ export function SignUp() {
     <AuthFrame
       photo={interior}
       corner={t("stepOf", { number, count: steps.length })}
+      step={step}
+      position={number}
       footer={
         <>
           {t("haveAccount")}{" "}

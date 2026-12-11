@@ -48,7 +48,7 @@ export function ForgotPassword() {
   };
 
   return (
-    <AuthFrame corner={<BackToSignIn />}>
+    <AuthFrame corner={<BackToSignIn />} step={sent ? "sent" : "form"} position={sent ? 1 : 0}>
       {sent ? (
         <AuthHeading
           eyebrow={t("eyebrow")}
@@ -113,7 +113,7 @@ export function ResetPassword() {
   if (token === undefined) return <AuthFrame>{null}</AuthFrame>;
 
   return (
-    <AuthFrame corner={<BackToSignIn />}>
+    <AuthFrame corner={<BackToSignIn />} step={done ? "done" : "form"} position={done ? 1 : 0}>
       {token === null ? (
         <AuthHeading eyebrow={t("eyebrow")} title={t("expiredTitle")} body={t("expiredBody")} />
       ) : done ? (
