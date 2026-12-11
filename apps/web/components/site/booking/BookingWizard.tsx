@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconX } from "@tabler/icons-react";
 import { useWhatsApp } from "@/components/providers/Prelaunch";
-import { StepTransition } from "@/components/site/motion";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { siteRoutes } from "@/lib/session/routes";
 import { useGuest } from "@/lib/session/sessions";
 import { cn } from "@/lib/cn";
+import { AnimatePresence, motion } from "motion/react";
+import { settle, StepTransition } from "@/components/site/motion";
 import { currentDraft, useBookingDraft, useBookingDraftLifetime } from "./draft";
 import { classChoices, useQuote } from "./quote";
 import {
@@ -139,6 +140,7 @@ export function BookingWizard() {
     if (following) go(following);
   };
   const index = flow.indexOf(step);
+  const reviewing = settled && step === "review";
   const back = index > 0 ? () => go(flow[index - 1] ?? "pickup") : undefined;
 
   const label = isQuestion(step)
@@ -175,40 +177,50 @@ export function BookingWizard() {
           style={{ width: settled ? `${String(((index + 1) / flow.length) * 100)}%` : "0%" }}
         />
       </div>
-      <div className="flex flex-1">
-        <main
-          className={cn(
-            "min-w-0 flex-1 px-5 pt-8 pb-12 md:px-10 md:pt-16 lg:pt-22",
-            // The review has no summary panel beside it, so it spreads across the page.
-            step === "review" ? "lg:px-16 xl:px-24" : "lg:ps-24 lg:pe-16 xl:ps-40 xl:pe-30",
-          )}
+      {/* The review is laid out on its own (wide, no summary panel), so moving to or from it fades the whole layout
+          over instead of sliding one step while the frame around it jumps. */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={reviewing ? "review" : "questions"}
+          className="flex flex-1"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.32, ease: settle } }}
+          exit={{ opacity: 0, transition: { duration: 0.14, ease: "easeIn" } }}
         >
-          {!settled ? (
-            <div className="flex max-w-140 flex-col gap-4">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-12 w-4/5" />
-              <Skeleton className="h-13 w-full rounded-xl" />
+          <main
+            className={cn(
+              "min-w-0 flex-1 px-5 pt-8 pb-12 md:px-10 md:pt-16 lg:pt-22",
+              // The review has no summary panel beside it, so it spreads across the page.
+              reviewing ? "lg:px-16 xl:px-24" : "lg:ps-24 lg:pe-16 xl:ps-40 xl:pe-30",
+            )}
+          >
+            {!settled ? (
+              <div className="flex max-w-140 flex-col gap-4">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-12 w-4/5" />
+                <Skeleton className="h-13 w-full rounded-xl" />
+              </div>
+            ) : reviewing ? (
+              state.booker && <ReviewStep draft={draft} booker={state.booker} goTo={go} />
+            ) : (
+              // Keyed by step, so each question starts fresh (its own "tried" state, autofocus).
+              <StepTransition step={step} position={index}>
+                {step !== "review" && steps[step]}
+              </StepTransition>
+            )}
+          </main>
+          {settled && !reviewing && (
+            <div className="hidden w-110 shrink-0 border-s border-border bg-surface px-12 pt-14 pb-10 lg:block">
+              <TripSummary
+                draft={draft}
+                current={step}
+                reachable={(candidate) => allowed(candidate) && answered(candidate, draft, state)}
+                goTo={go}
+              />
             </div>
-          ) : (
-            // Keyed by step, so each question starts fresh (its own "tried" state, autofocus).
-            <StepTransition step={step} position={index}>
-              {step === "review"
-                ? state.booker && <ReviewStep draft={draft} booker={state.booker} goTo={go} />
-                : steps[step]}
-            </StepTransition>
           )}
-        </main>
-        {settled && step !== "review" && (
-          <div className="hidden w-110 shrink-0 border-s border-border bg-surface px-12 pt-14 pb-10 lg:block">
-            <TripSummary
-              draft={draft}
-              current={step}
-              reachable={(candidate) => allowed(candidate) && answered(candidate, draft, state)}
-              goTo={go}
-            />
-          </div>
-        )}
-      </div>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }
