@@ -405,7 +405,14 @@ describe("a trip's load", () => {
     const none = { largeLuggage: 0, mediumLuggage: 0, smallLuggage: 0 };
     const loads = [
       // One passenger, two of each: the medium and small bags spill onto the empty seats.
-      { car: "SEDAN", passengers: 1, largeLuggage: 2, mediumLuggage: 2, smallLuggage: 2, fits: true },
+      {
+        car: "SEDAN",
+        passengers: 1,
+        largeLuggage: 2,
+        mediumLuggage: 2,
+        smallLuggage: 2,
+        fits: true,
+      },
       // Medium bags in the large spaces.
       { car: "SEDAN", passengers: 4, ...none, mediumLuggage: 3, fits: true },
       { car: "SEDAN", passengers: 4, ...none, mediumLuggage: 4, fits: false },
@@ -413,7 +420,14 @@ describe("a trip's load", () => {
       { car: "SEDAN", passengers: 1, ...none, largeLuggage: 3, fits: false },
       // Every seat and space full, then one bag more.
       { car: "SUV", passengers: 1, largeLuggage: 3, mediumLuggage: 7, smallLuggage: 3, fits: true },
-      { car: "SUV", passengers: 1, largeLuggage: 3, mediumLuggage: 7, smallLuggage: 4, fits: false },
+      {
+        car: "SUV",
+        passengers: 1,
+        largeLuggage: 3,
+        mediumLuggage: 7,
+        smallLuggage: 4,
+        fits: false,
+      },
     ] as const;
     for (const { fits, ...load } of loads) {
       expect(fitsCar(load.car, load)).toBe(fits);
