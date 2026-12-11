@@ -38,6 +38,12 @@ export type BookingDraft = {
   clientName: string;
   clientPhone: string;
   notes: string;
+  // Booking without an account: the guest's own details, sent to start a guest session.
+  bookAs: "guest" | null;
+  guestFirstName: string;
+  guestLastName: string;
+  guestPhone: string;
+  guestEmail: string;
   // Made once per booking attempt and sent with every retry of it, so a retry never books twice.
   idempotencyKey: string;
 };
@@ -62,6 +68,11 @@ const fresh = (): BookingDraft => ({
   clientName: "",
   clientPhone: "",
   notes: "",
+  bookAs: null,
+  guestFirstName: "",
+  guestLastName: "",
+  guestPhone: "",
+  guestEmail: "",
   idempotencyKey: crypto.randomUUID(),
 });
 
@@ -110,3 +121,6 @@ export const clearBookingDraft = () => write(fresh());
 
 export const updateBookingDraft = (change: Partial<BookingDraft>) =>
   write({ ...read(), ...change });
+
+// The draft as it is right now, for code that runs right after an update (moving on to the next step).
+export const currentDraft = () => read();
