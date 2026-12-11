@@ -1,4 +1,4 @@
-import { carBodies, carCapacity, normalizeSearch } from "@terhal/contracts";
+import { carBodies, carCapacity, fitsCar, normalizeSearch } from "@terhal/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/platform/db/prisma";
 import { resetDatabase } from "../support/database";
@@ -398,6 +398,28 @@ describe("a trip's load", () => {
     }
     await expect(trip({ passengers: 0 })).rejects.toThrow(/Trip_fits_car/);
     await expect(trip({ smallLuggage: -1 })).rejects.toThrow(/Trip_fits_car/);
+  });
+
+  it("lets bags share bigger spaces and empty seats, the same as fitsCar", async () => {
+    const trip = await tripSetup();
+    const none = { largeLuggage: 0, mediumLuggage: 0, smallLuggage: 0 };
+    const loads = [
+      // One passenger, two of each: the medium and small bags spill onto the empty seats.
+      { car: "SEDAN", passengers: 1, largeLuggage: 2, mediumLuggage: 2, smallLuggage: 2, fits: true },
+      // Medium bags in the large spaces.
+      { car: "SEDAN", passengers: 4, ...none, mediumLuggage: 3, fits: true },
+      { car: "SEDAN", passengers: 4, ...none, mediumLuggage: 4, fits: false },
+      // A seat never takes a large bag.
+      { car: "SEDAN", passengers: 1, ...none, largeLuggage: 3, fits: false },
+      // Every seat and space full, then one bag more.
+      { car: "SUV", passengers: 1, largeLuggage: 3, mediumLuggage: 7, smallLuggage: 3, fits: true },
+      { car: "SUV", passengers: 1, largeLuggage: 3, mediumLuggage: 7, smallLuggage: 4, fits: false },
+    ] as const;
+    for (const { fits, ...load } of loads) {
+      expect(fitsCar(load.car, load)).toBe(fits);
+      if (fits) await expect(trip(load)).resolves.toBeDefined();
+      else await expect(trip(load)).rejects.toThrow(/Trip_fits_car/);
+    }
   });
 });
 
