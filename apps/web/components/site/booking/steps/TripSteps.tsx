@@ -109,15 +109,29 @@ export function DropoffStep({ draft, update, next, back }: StepProps) {
 // "yyyy-mm-dd" for the Cairo day `days` from now.
 const cairoDay = (days: number) => cairoParts(new Date(Date.now() + days * 86_400_000)).date;
 
-// The first bookable quarter hour on a day: 3 hours from now if that falls today, else 09:00.
-const firstTime = (date: string) => {
-  const soonest = new Date(Date.now() + BOOKING_LEAD_HOURS * 3_600_000);
-  const quarter = 15 * 60_000;
-  const rounded = new Date(Math.ceil(soonest.getTime() / quarter) * quarter);
-  const parts = cairoParts(rounded);
-  if (parts.date > date) return null;
-  return parts.date === date && parts.time > "09:00" ? parts.time : "09:00";
-};
+const QUARTER = 15 * 60_000;
+
+// The window a pickup can be booked in, as Cairo dates and times: from the first quarter hour at least the lead time
+// away (and, for a return, after the outbound pickup) to the last one inside the horizon. Worked out on every render,
+// so a page left open moves with the clock.
+function bookingWindow(after?: Date | null) {
+  const now = Date.now();
+  let soonest = Math.ceil((now + BOOKING_LEAD_HOURS * 3_600_000) / QUARTER) * QUARTER;
+  if (after) soonest = Math.max(soonest, after.getTime() + QUARTER);
+  const latest = Math.floor((now + BOOKING_HORIZON_DAYS * 86_400_000) / QUARTER) * QUARTER;
+  return { soonest: cairoParts(new Date(soonest)), latest: cairoParts(new Date(latest)) };
+}
+
+type Window = ReturnType<typeof bookingWindow>;
+
+// A time for `day` inside the window: the one already chosen when it still works there, else the first that does
+// (the soonest slot on the first day, 09:00 on a later one), pulled back on the last day.
+function timeFor(day: string, time: string | null, { soonest, latest }: Window) {
+  let next = time ?? "09:00";
+  if (day === soonest.date && next < soonest.time) next = soonest.time;
+  if (day === latest.date && next > latest.time) next = latest.time;
+  return next;
+}
 
 function WhenFields({
   date,
@@ -125,6 +139,7 @@ function WhenFields({
   onChange,
   problem,
   shortcuts = true,
+  after,
   labels,
 }: {
   date: string | null;
@@ -132,18 +147,25 @@ function WhenFields({
   onChange: (value: { date: string; time: string }) => void;
   problem: PickupProblem | null;
   shortcuts?: boolean;
+  // A return: its pickup has to come after this one.
+  after?: Date | null;
   labels: { date: string; time: string };
 }) {
   const t = useTranslations("site.book.when");
   const format = useSiteFormat();
-  const today = cairoDay(0);
-  const tomorrow = cairoDay(1);
-  const choose = (day: string) => onChange({ date: day, time: time ?? firstTime(day) ?? "09:00" });
-  const chips = [
-    { day: today, label: t("today") },
-    { day: tomorrow, label: t("tomorrow") },
-    { day: cairoDay(2), label: format.day(`${cairoDay(2)}T12:00:00Z`) },
-  ];
+  const bounds = bookingWindow(after);
+  const { soonest, latest } = bounds;
+  const choose = (day: string) => onChange({ date: day, time: timeFor(day, time, bounds) });
+  // Three days to pick in one tap, from the first one with a slot left: late in the evening "today" has none (nothing
+  // is 3 hours away before midnight), so the buttons start from tomorrow.
+  const chips = [0, 1, 2, 3]
+    .map((days) => ({ days, day: cairoDay(days) }))
+    .filter(({ day }) => day >= soonest.date && day <= latest.date)
+    .slice(0, 3)
+    .map(({ days, day }) => ({
+      day,
+      label: days === 0 ? t("today") : days === 1 ? t("tomorrow") : format.day(`${day}T12:00:00Z`),
+    }));
 
   return (
     <div className="flex flex-col gap-4">
@@ -171,8 +193,8 @@ function WhenFields({
         <Field label={labels.date}>
           <DatePicker
             value={date ?? ""}
-            min={today}
-            max={cairoDay(BOOKING_HORIZON_DAYS)}
+            min={soonest.date}
+            max={latest.date}
             onChange={(day) => day && choose(day)}
             className="h-12 rounded-xl"
           />
@@ -181,7 +203,9 @@ function WhenFields({
           <TimePicker
             value={time ?? ""}
             step={15}
-            onChange={(value) => onChange({ date: date ?? today, time: value })}
+            min={(date ?? soonest.date) === soonest.date ? soonest.time : undefined}
+            max={date === latest.date ? latest.time : undefined}
+            onChange={(value) => onChange({ date: date ?? soonest.date, time: value })}
             aria-invalid={problem !== null && problem !== "missing"}
             className="h-12 rounded-xl"
           />
@@ -321,6 +345,7 @@ export function TripStep({ draft, update, next, back }: StepProps) {
               date={draft.returnDate}
               time={draft.returnTime}
               shortcuts={false}
+              after={outbound}
               onChange={({ date, time }) => update({ returnDate: date, returnTime: time })}
               problem={tried || (draft.returnDate && draft.returnTime) ? returnProblem : null}
               labels={{ date: t("returnDate"), time: t("returnTime") }}
