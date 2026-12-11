@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { IconMail, IconUser } from "@tabler/icons-react";
+import { motion } from "motion/react";
 import { Email, Name, Password, Phone, type ContactChannel } from "@terhal/contracts";
 import interior from "@/assets/site/interior.jpg";
-import { Alert } from "@/components/ui/Alert";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -16,7 +17,7 @@ import { call, isApiError, siteApi, useErrorMessage } from "@/lib/api";
 import { siteRoutes } from "@/lib/session/routes";
 import { useCustomerSession } from "@/lib/session/sessions";
 import { cn } from "@/lib/cn";
-import { AuthActions, AuthFrame, AuthHeading } from "./AuthFrame";
+import { AuthActions, AuthError, AuthFrame, AuthHeading, Rise } from "./AuthFrame";
 import { CodeStep } from "./CodeStep";
 import { nextPath, useAuthHref, useSignedIn } from "./SignIn";
 
@@ -39,7 +40,11 @@ export function SignUp() {
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [verifyBy, setVerifyBy] = useState<ContactChannel>("WHATSAPP");
+  const whatsapp = useWhatsApp();
+  const [chosen, setVerifyBy] = useState<ContactChannel>("WHATSAPP");
+  // Before launch there are no WhatsApp codes: the email confirms the account.
+  const verifyBy: ContactChannel = whatsapp ? chosen : "EMAIL";
+  const plain = !whatsapp && (step === "contact" || step === "password");
   const [password, setPassword] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -125,10 +130,18 @@ export function SignUp() {
             void submit();
           }}
         >
-          <AuthHeading eyebrow={t("eyebrow")} title={t(`${step}Title`)} body={t(`${step}Body`)} />
-          {error && <Alert tone="danger" title={error} />}
+          <AuthHeading
+            eyebrow={t("eyebrow")}
+            title={t(`${step}Title`)}
+            body={
+              plain
+                ? t(step === "contact" ? "contactBodyPlain" : "passwordBodyPlain")
+                : t(`${step}Body`)
+            }
+          />
+          <AuthError message={error} />
           {step === "name" && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <Rise order={0} className="grid gap-3 sm:grid-cols-2">
               <Field
                 label={fields("firstName")}
                 error={show(problems.firstName) ? t("nameInvalid") : undefined}
@@ -151,67 +164,92 @@ export function SignUp() {
                   onChange={(event) => setLastName(event.target.value)}
                 />
               </Field>
-            </div>
+            </Rise>
           )}
           {step === "contact" && (
             <>
-              <Field
-                label={t("whatsapp")}
-                error={show(problems.phone) ? t("phoneInvalid") : undefined}
-              >
-                <PhoneInput value={phone} onChange={setPhone} autoComplete="tel" countries="all" />
-              </Field>
-              <Field
-                label={fields("email")}
-                error={show(problems.email) ? t("emailInvalid") : undefined}
-              >
-                <Input
-                  type="email"
-                  dir="ltr"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
-                />
-              </Field>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 text-sm font-medium text-foreground">
-                  {t("verifyBy")}
-                </legend>
-                <div className="flex gap-2">
-                  {(["WHATSAPP", "EMAIL"] as const).map((channel) => (
-                    <button
-                      key={channel}
-                      type="button"
-                      aria-pressed={verifyBy === channel}
-                      onClick={() => setVerifyBy(channel)}
-                      className={cn(
-                        "h-9 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        verifyBy === channel
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-input bg-surface text-foreground hover:bg-hover",
-                      )}
-                    >
-                      {t(channel === "EMAIL" ? "byEmail" : "byWhatsapp")}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+              <Rise order={0}>
+                <Field
+                  label={t(whatsapp ? "whatsapp" : "whatsappPlain")}
+                  error={show(problems.phone) ? t("phoneInvalid") : undefined}
+                >
+                  <PhoneInput
+                    value={phone}
+                    onChange={setPhone}
+                    autoComplete="tel"
+                    countries="all"
+                  />
+                </Field>
+              </Rise>
+              <Rise order={1}>
+                <Field
+                  label={fields("email")}
+                  error={show(problems.email) ? t("emailInvalid") : undefined}
+                >
+                  <Input
+                    type="email"
+                    dir="ltr"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
+                  />
+                </Field>
+              </Rise>
+              {whatsapp && (
+                <Rise order={2}>
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-2 text-sm font-medium text-foreground">
+                      {t("verifyBy")}
+                    </legend>
+                    <div className="flex w-fit gap-1 rounded-full border border-input bg-surface p-1">
+                      {(["WHATSAPP", "EMAIL"] as const).map((channel) => (
+                        <button
+                          key={channel}
+                          type="button"
+                          aria-pressed={verifyBy === channel}
+                          onClick={() => setVerifyBy(channel)}
+                          className={cn(
+                            "relative h-8 rounded-full px-4 text-sm font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                            verifyBy === channel
+                              ? "text-primary-foreground"
+                              : "text-foreground hover:text-primary",
+                          )}
+                        >
+                          {/* The maroon pill slides to the chosen channel. */}
+                          {verifyBy === channel && (
+                            <motion.span
+                              layoutId="verify-by"
+                              className="absolute inset-0 rounded-full bg-primary"
+                              transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                            />
+                          )}
+                          <span className="relative">
+                            {t(channel === "EMAIL" ? "byEmail" : "byWhatsapp")}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                </Rise>
+              )}
             </>
           )}
           {step === "password" && (
-            <Field
-              label={fields("password")}
-              hint={t("passwordHint")}
-              error={tried && problems.password ? t("passwordInvalid") : undefined}
-            >
-              <PasswordInput
-                autoComplete="new-password"
-                autoFocus
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
+            <Rise order={0}>
+              <Field
+                label={fields("password")}
+                hint={t("passwordHint")}
+                error={tried && problems.password ? t("passwordInvalid") : undefined}
+              >
+                <PasswordInput
+                  autoComplete="new-password"
+                  autoFocus
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </Field>
+            </Rise>
           )}
           <AuthActions
             onBack={

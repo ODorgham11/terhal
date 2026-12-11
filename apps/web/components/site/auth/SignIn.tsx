@@ -7,14 +7,15 @@ import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { IconMail } from "@tabler/icons-react";
 import { CustomerIdentifier, type Customer } from "@terhal/contracts";
-import { Alert } from "@/components/ui/Alert";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { Shake } from "@/components/site/motion";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { call, isApiError, siteApi, useErrorMessage } from "@/lib/api";
 import { safeNext, siteRoutes, withNext } from "@/lib/session/routes";
 import { sessionKey, useCustomerSession } from "@/lib/session/sessions";
-import { AuthActions, AuthFrame, AuthHeading } from "./AuthFrame";
+import { AuthActions, AuthError, AuthFrame, AuthHeading, Rise } from "./AuthFrame";
 import { CodeStep } from "./CodeStep";
 
 // Where to go once signed in: the page that sent them here, or their trips.
@@ -56,6 +57,8 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const whatsapp = useWhatsApp();
   const signUpHref = useAuthHref(siteRoutes.signUp);
 
   // Already signed in (another tab, the back button): straight on.
@@ -78,7 +81,10 @@ export function SignIn() {
       signedIn(await call(siteApi.auth["sign-in"].$post({ json: { identifier, password } })));
     } catch (failure) {
       if (isApiError(failure) && failure.code === "VERIFICATION_REQUIRED") setStep("code");
-      else setError(errorMessage(failure));
+      else {
+        setError(errorMessage(failure));
+        setFailures((count) => count + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -129,31 +135,41 @@ export function SignIn() {
           }}
         >
           {step === "identifier" ? (
-            <AuthHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
+            <AuthHeading
+              eyebrow={t("eyebrow")}
+              title={t("title")}
+              body={t(whatsapp ? "body" : "bodyPlain")}
+            />
           ) : (
             <AuthHeading eyebrow={<span dir="ltr">{identifier}</span>} title={t("passwordTitle")} />
           )}
-          {error && <Alert tone="danger" title={error} />}
+          <AuthError message={error} />
           {step === "identifier" ? (
-            <Field label={t("identifier")}>
-              <Input
-                dir="ltr"
-                autoComplete="username"
-                autoFocus
-                value={identifier}
-                onChange={(event) => setIdentifier(event.target.value)}
-                startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
-              />
-            </Field>
+            <Rise order={0}>
+              <Field label={t(whatsapp ? "identifier" : "identifierPlain")}>
+                <Input
+                  dir="ltr"
+                  autoComplete="username"
+                  autoFocus
+                  value={identifier}
+                  onChange={(event) => setIdentifier(event.target.value)}
+                  startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
+                />
+              </Field>
+            </Rise>
           ) : (
-            <Field label={t("password")}>
-              <PasswordInput
-                autoComplete="current-password"
-                autoFocus
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </Field>
+            <Rise order={0}>
+              <Shake trigger={failures}>
+                <Field label={t("password")}>
+                  <PasswordInput
+                    autoComplete="current-password"
+                    autoFocus
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </Field>
+              </Shake>
+            </Rise>
           )}
           <AuthActions
             onBack={step === "password" ? () => setStep("identifier") : undefined}

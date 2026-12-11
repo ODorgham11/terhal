@@ -7,7 +7,8 @@ import { CodeInput } from "@/components/ui/CodeInput";
 import { Field } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { call, siteApi, useErrorMessage } from "@/lib/api";
-import { AuthActions, AuthHeading } from "./AuthFrame";
+import { Shake } from "@/components/site/motion";
+import { AuthActions, AuthHeading, Rise } from "./AuthFrame";
 
 // The 6-digit code that confirms a new account (by email or on WhatsApp). Confirming signs the customer in.
 export function CodeStep({
@@ -30,6 +31,7 @@ export function CodeStep({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
 
   const verify = async (value = code) => {
     if (!/^\d{6}$/.test(value)) return setError(t("required"));
@@ -39,6 +41,7 @@ export function CodeStep({
       onVerified(await call(siteApi.auth.verify.$post({ json: { identifier, code: value } })));
     } catch (failure) {
       setError(errorMessage(failure));
+      setFailures((count) => count + 1);
       setCode("");
     } finally {
       setBusy(false);
@@ -64,21 +67,27 @@ export function CodeStep({
       }}
     >
       <AuthHeading eyebrow={eyebrow} title={title} body={body} />
-      <Field label={t("label")} error={error ?? undefined}>
-        <CodeInput
-          value={code}
-          onChange={setCode}
-          onComplete={(value) => void verify(value)}
-          autoFocus
-        />
-      </Field>
-      <button
-        type="button"
-        onClick={() => void resend()}
-        className="self-start text-sm font-medium text-primary hover:underline"
-      >
-        {t("resend")}
-      </button>
+      <Rise order={0}>
+        <Shake trigger={failures}>
+          <Field label={t("label")} error={error ?? undefined}>
+            <CodeInput
+              value={code}
+              onChange={setCode}
+              onComplete={(value) => void verify(value)}
+              autoFocus
+            />
+          </Field>
+        </Shake>
+      </Rise>
+      <Rise order={1}>
+        <button
+          type="button"
+          onClick={() => void resend()}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          {t("resend")}
+        </button>
+      </Rise>
       <AuthActions onBack={onBack} label={t("submit")} busy={busy} />
     </form>
   );

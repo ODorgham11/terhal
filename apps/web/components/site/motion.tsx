@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useLocale } from "next-intl";
-import { AnimatePresence, motion, type Variants } from "motion/react";
+import { AnimatePresence, motion, useAnimate, type Variants } from "motion/react";
 
 // The customer site's motion. Short and soft: things settle into place rather than bounce. MotionConfig (in the host
 // providers) turns the movement off for readers who ask for less motion, leaving the fades.
@@ -119,4 +119,14 @@ export function Settle({ children, className }: { children: ReactNode; className
       {children}
     </motion.div>
   );
+}
+
+// Shakes its content once each time `trigger` changes (a wrong password, a wrong code), without remounting it.
+export function Shake({ trigger, children }: { trigger: number; children: ReactNode }) {
+  const [scope, animate] = useAnimate();
+  useEffect(() => {
+    if (trigger === 0) return;
+    void animate(scope.current, { x: [0, -8, 8, -5, 5, -2, 0] }, { duration: 0.42 });
+  }, [trigger, animate, scope]);
+  return <div ref={scope}>{children}</div>;
 }

@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 import Image, { type StaticImageData } from "next/image";
 import { useTranslations } from "next-intl";
 import { IconArrowRight } from "@tabler/icons-react";
+import { AnimatePresence, motion } from "motion/react";
 import corniche from "@/assets/site/corniche.jpg";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
-import { Reveal, Settle, StepTransition } from "@/components/site/motion";
+import { Reveal, settle, Settle, StepTransition, SwapText } from "@/components/site/motion";
+import { Alert } from "@/components/ui/Alert";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { Button } from "@/components/ui/Button";
 
@@ -34,7 +36,9 @@ export function AuthFrame({
       <div className="flex min-w-0 flex-1 flex-col px-5 py-6 md:px-14 md:py-8 xl:px-26">
         <div className="flex items-center justify-between gap-4">
           <SiteLogo />
-          <div className="text-sm font-medium text-muted">{corner}</div>
+          <div className="overflow-hidden text-sm font-medium text-muted">
+            {typeof corner === "string" ? <SwapText value={corner} /> : corner}
+          </div>
         </div>
         <main className="flex flex-1 flex-col justify-center py-12">
           <div className="w-full max-w-105">
@@ -78,7 +82,8 @@ export function AuthFrame({
   );
 }
 
-// The question on an auth page: a copper line above (the step, or what's known so far), the serif title, and help.
+// The question on an auth page: a copper line above (the step, or what's known so far), the serif title, and help. Each
+// line rises in after the one before, every time a step opens.
 export function AuthHeading({
   eyebrow,
   title,
@@ -90,11 +95,21 @@ export function AuthHeading({
 }) {
   return (
     <div className="mb-6 flex flex-col gap-2.5">
-      {eyebrow && <p className="text-sm font-medium text-accent">{eyebrow}</p>}
-      <h1 className="font-display text-[34px] leading-10 tracking-tight md:text-[40px] md:leading-12">
-        {title}
-      </h1>
-      {body && <p className="text-base text-muted">{body}</p>}
+      {eyebrow && (
+        <Reveal>
+          <p className="text-sm font-medium text-accent">{eyebrow}</p>
+        </Reveal>
+      )}
+      <Reveal delay={0.05}>
+        <h1 className="font-display text-[34px] leading-10 tracking-tight md:text-[40px] md:leading-12">
+          {title}
+        </h1>
+      </Reveal>
+      {body && (
+        <Reveal delay={0.1}>
+          <p className="text-base text-muted">{body}</p>
+        </Reveal>
+      )}
     </div>
   );
 }
@@ -111,16 +126,57 @@ export function AuthActions({
 }) {
   const t = useTranslations("site.auth");
   return (
-    <div className="mt-2 flex items-center gap-3">
+    <Rise order={3} className="mt-2 flex items-center gap-3">
       {onBack && (
         <Button variant="secondary" onClick={onBack} className="h-11">
           {t("back")}
         </Button>
       )}
-      <Button type="submit" loading={busy} className="h-11">
+      <Button type="submit" loading={busy} className="group h-11">
         {label}
-        {!busy && <DirectionalIcon icon={IconArrowRight} className="size-4.5" />}
+        {!busy && (
+          <DirectionalIcon
+            icon={IconArrowRight}
+            className="size-4.5 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
+          />
+        )}
       </Button>
-    </div>
+    </Rise>
+  );
+}
+
+// A step's fields, rising in after its heading: `order` 0 first, then 1, 2...
+export function Rise({
+  order,
+  className,
+  children,
+}: {
+  order: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Reveal delay={0.14 + order * 0.06} className={className}>
+      {children}
+    </Reveal>
+  );
+}
+
+// A step's error, easing open above the fields and closed again once it's fixed.
+export function AuthError({ message }: { message: string | null }) {
+  return (
+    <AnimatePresence initial={false}>
+      {message && (
+        <motion.div
+          key="error"
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto", transition: { duration: 0.28, ease: settle } }}
+          exit={{ opacity: 0, height: 0, transition: { duration: 0.18 } }}
+          className="overflow-hidden"
+        >
+          <Alert tone="danger" title={message} />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

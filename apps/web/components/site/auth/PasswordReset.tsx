@@ -5,14 +5,13 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconMail } from "@tabler/icons-react";
 import { Email, Password } from "@terhal/contracts";
-import { Alert } from "@/components/ui/Alert";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { call, siteApi, useErrorMessage } from "@/lib/api";
 import { useLinkToken } from "@/lib/session/link-token";
 import { siteRoutes } from "@/lib/session/routes";
-import { AuthActions, AuthFrame, AuthHeading } from "./AuthFrame";
+import { AuthActions, AuthError, AuthFrame, AuthHeading, Rise } from "./AuthFrame";
 
 const BackToSignIn = () => {
   const t = useTranslations("site.auth.reset");
@@ -65,17 +64,19 @@ export function ForgotPassword() {
           }}
         >
           <AuthHeading eyebrow={t("eyebrow")} title={t("forgotTitle")} body={t("forgotBody")} />
-          <Field label={t("email")} error={error ?? undefined}>
-            <Input
-              type="email"
-              dir="ltr"
-              autoComplete="email"
-              autoFocus
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
-            />
-          </Field>
+          <Rise order={0}>
+            <Field label={t("email")} error={error ?? undefined}>
+              <Input
+                type="email"
+                dir="ltr"
+                autoComplete="email"
+                autoFocus
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                startAdornment={<IconMail aria-hidden className="size-4.5" stroke={1.75} />}
+              />
+            </Field>
+          </Rise>
           <AuthActions label={t("send")} busy={busy} />
         </form>
       )}
@@ -136,19 +137,21 @@ export function ResetPassword() {
           }}
         >
           <AuthHeading eyebrow={t("eyebrow")} title={t("resetTitle")} body={t("resetBody")} />
-          {error && <Alert tone="danger" title={error} />}
-          <Field
-            label={t("newPassword")}
-            hint={t("passwordHint")}
-            error={tried && weak ? t("passwordInvalid") : undefined}
-          >
-            <PasswordInput
-              autoComplete="new-password"
-              autoFocus
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </Field>
+          <AuthError message={error} />
+          <Rise order={0}>
+            <Field
+              label={t("newPassword")}
+              hint={t("passwordHint")}
+              error={tried && weak ? t("passwordInvalid") : undefined}
+            >
+              <PasswordInput
+                autoComplete="new-password"
+                autoFocus
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </Field>
+          </Rise>
           <AuthActions label={t("save")} busy={busy} />
         </form>
       )}
