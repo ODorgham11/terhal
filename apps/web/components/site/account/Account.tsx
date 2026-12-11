@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   IconBrandWhatsapp,
+  IconPhone,
   IconCheck,
   IconLanguage,
   IconLock,
@@ -14,6 +15,7 @@ import {
   IconUser,
 } from "@tabler/icons-react";
 import { Email, Name, Password, Phone, type Customer } from "@terhal/contracts";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { RequireCustomer } from "@/components/session/RequireSession";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -471,6 +473,7 @@ function LanguageButton() {
 
 function AccountDetails({ customer }: { customer: Customer }) {
   const t = useTranslations("site.account");
+  const whatsapp = useWhatsApp();
   const locale = useLocale() as Locale;
   const errorMessage = useErrorMessage();
   const signOut = useSignOut("customer");
@@ -492,13 +495,20 @@ function AccountDetails({ customer }: { customer: Customer }) {
         </Row>
       </Section>
       <Section title={t("contact")}>
+        {/* A new or unconfirmed number is confirmed with a code on WhatsApp, so before launch it's changed by phone. */}
         <Row
-          icon={IconBrandWhatsapp}
-          label={t("whatsapp")}
-          action={<ChangeContact kind="phone" customer={customer} />}
+          icon={whatsapp ? IconBrandWhatsapp : IconPhone}
+          label={t(whatsapp ? "whatsapp" : "whatsappPlain")}
+          action={
+            whatsapp ? (
+              <ChangeContact kind="phone" customer={customer} />
+            ) : (
+              <span className="max-w-32 text-end text-xs text-muted">{t("phoneLater")}</span>
+            )
+          }
         >
           <span dir="ltr">{displayPhone(customer.phone)}</span>
-          <Verified verified={customer.phoneVerified} />
+          {whatsapp && <Verified verified={customer.phoneVerified} />}
         </Row>
         <Row
           icon={IconMail}

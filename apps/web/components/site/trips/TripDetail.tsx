@@ -21,6 +21,7 @@ import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
 import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "@/components/ui/Dialog";
@@ -126,6 +127,7 @@ function Timeline({ trip }: { trip: SiteTrip }) {
 
 function DriverCard({ trip }: { trip: SiteTrip }) {
   const t = useTranslations("site.trip");
+  const whatsapp = useWhatsApp();
   const assignment = trip.assignment;
   if (!assignment) return null;
   const { driver, vehicle } = assignment;
@@ -149,14 +151,16 @@ function DriverCard({ trip }: { trip: SiteTrip }) {
       </div>
       {driver && (
         <div className="flex gap-3 max-sm:w-full max-sm:*:flex-1">
-          <Button asChild variant="secondary">
+          <Button asChild variant={whatsapp ? "secondary" : "primary"}>
             <a href={`tel:${driver.phone}`}>{t("call")}</a>
           </Button>
-          <Button asChild>
-            <a href={whatsappLink(driver.phone)} target="_blank" rel="noreferrer">
-              {t("whatsapp")}
-            </a>
-          </Button>
+          {whatsapp && (
+            <Button asChild>
+              <a href={whatsappLink(driver.phone)} target="_blank" rel="noreferrer">
+                {t("whatsapp")}
+              </a>
+            </Button>
+          )}
         </div>
       )}
     </section>
@@ -233,6 +237,7 @@ function Details({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined 
 
 function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined }) {
   const t = useTranslations("site.trip");
+  const whatsapp = useWhatsApp();
   const format = useSiteFormat();
   const errorMessage = useErrorMessage();
   const client = useQueryClient();
@@ -278,7 +283,9 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
       {trip.totalPrice === null ? (
         <>
           <span className="font-display text-3xl">{t("priceRequested")}</span>
-          <p className="text-sm text-muted">{t("priceRequestedBody")}</p>
+          <p className="text-sm text-muted">
+            {t(whatsapp ? "priceRequestedBody" : "priceRequestedBodyPlain")}
+          </p>
         </>
       ) : (
         <>
@@ -335,6 +342,7 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
 
 function HelpCard({ trip }: { trip: SiteTrip }) {
   const t = useTranslations("site.trip");
+  const whatsapp = useWhatsApp();
   const errorMessage = useErrorMessage();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -361,11 +369,15 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
       <h2 className="text-base font-semibold">{t("helpTitle")}</h2>
-      <p className="text-sm text-muted">{t("helpBody")}</p>
+      <p className="text-sm text-muted">{t(whatsapp ? "helpBody" : "helpBodyPlain")}</p>
       <Button asChild variant="secondary">
-        <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noreferrer">
-          {t("messageUs")}
-        </a>
+        {whatsapp ? (
+          <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noreferrer">
+            {t("messageUs")}
+          </a>
+        ) : (
+          <a href={`tel:${contact.phone}`}>{t("callUs")}</a>
+        )}
       </Button>
       {!finished && (
         <div className="flex flex-col gap-1.5 border-t border-border pt-4">
@@ -382,7 +394,9 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
               <span className="text-xs text-muted">{t("cancelFree")}</span>
             </>
           ) : (
-            <span className="text-xs text-muted">{t("callToCancel")}</span>
+            <span className="text-xs text-muted">
+              {t(whatsapp ? "callToCancel" : "callToCancelPlain")}
+            </span>
           )}
         </div>
       )}

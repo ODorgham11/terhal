@@ -15,6 +15,7 @@ import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
 import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -162,6 +163,7 @@ function TripPrice({ trip, className }: { trip: SiteTrip; className?: string }) 
 
 function Trips() {
   const t = useTranslations("site.trips");
+  const whatsapp = useWhatsApp();
   const errorMessage = useErrorMessage();
   const trips = useMyTrips();
   const split = splitTrips(trips.data?.pages.flatMap((page) => page.data) ?? []);
@@ -225,7 +227,9 @@ function Trips() {
       <p className="flex items-center gap-3 text-sm text-muted">
         <IconHeadset aria-hidden className="size-5 shrink-0 text-accent" stroke={1.75} />
         <span>
-          {t.rich("help", { phone: () => <span dir="ltr">{displayPhone(contact.phone)}</span> })}
+          {t.rich(whatsapp ? "help" : "helpPlain", {
+            phone: () => <span dir="ltr">{displayPhone(contact.phone)}</span>,
+          })}
         </span>
       </p>
     </>
