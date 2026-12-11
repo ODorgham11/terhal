@@ -74,11 +74,14 @@ function Timeline({ trip }: { trip: SiteTrip }) {
         const done = index < at || (index === at && index === steps.length - 1);
         const current = index === at && !done;
         return (
-          <li key={step} className="relative flex flex-1 gap-3 md:flex-col md:gap-3">
+          <li
+            key={step}
+            className="relative flex flex-1 gap-3 md:flex-col md:items-center md:gap-3 md:text-center"
+          >
             {index < steps.length - 1 && (
               <span
                 aria-hidden
-                className="absolute start-2.75 top-6 bottom-[-16px] w-0.5 bg-border md:start-6 md:end-0 md:top-2.75 md:bottom-auto md:h-0.5 md:w-auto"
+                className="absolute start-2.75 top-6 bottom-[-16px] w-0.5 bg-border md:start-[calc(50%+0.75rem)] md:end-[calc(0.75rem-50%)] md:top-2.75 md:bottom-auto md:h-0.5 md:w-auto"
               >
                 {/* The road so far fills in, one leg after another. */}
                 {index < at && (
@@ -107,7 +110,7 @@ function Timeline({ trip }: { trip: SiteTrip }) {
             </span>
             <div className="flex flex-col gap-1">
               <span
-                className={cn("text-sm font-medium", index > at && "text-muted")}
+                className={cn("text-sm leading-6 font-medium", index > at && "text-muted")}
                 aria-current={current ? "step" : undefined}
               >
                 {t(step)}
@@ -179,9 +182,9 @@ function Row({
   children: ReactNode;
 }) {
   return (
-    <li className="flex gap-4 border-b border-border py-4 first:pt-0 last:border-0 last:pb-0">
+    <li className="flex gap-4 border-b border-border py-3 first:pt-0 last:border-0 last:pb-0">
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-accent" stroke={1.75} />
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col">
         <span className="text-xs text-muted">{label}</span>
         <span className="text-base">{children}</span>
       </div>
@@ -279,16 +282,17 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
 
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
-      <span className="text-sm text-muted">{t("price")}</span>
       {trip.totalPrice === null ? (
-        <>
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("price")}</span>
           <span className="font-display text-3xl">{t("priceRequested")}</span>
           <p className="text-sm text-muted">
             {t(whatsapp ? "priceRequestedBody" : "priceRequestedBodyPlain")}
           </p>
-        </>
+        </div>
       ) : (
-        <>
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("price")}</span>
           <span className="font-display text-5xl leading-14 tracking-tight">
             {format.price(trip.totalPrice)}
           </span>
@@ -299,7 +303,7 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
                 ? t("priceBodyReturn", { price: format.price(returnPrice) })
                 : t("priceBody")}
           </p>
-        </>
+        </div>
       )}
       {proposed.length > 0 && trip.status === "PENDING" && (
         <div className="flex flex-col gap-3 border-t border-border pt-4">
@@ -368,8 +372,10 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
 
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
-      <h2 className="text-base font-semibold">{t("helpTitle")}</h2>
-      <p className="text-sm text-muted">{t(whatsapp ? "helpBody" : "helpBodyPlain")}</p>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">{t("helpTitle")}</h2>
+        <p className="text-sm text-muted">{t(whatsapp ? "helpBody" : "helpBodyPlain")}</p>
+      </div>
       <Button asChild variant="secondary">
         {whatsapp ? (
           <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noreferrer">
