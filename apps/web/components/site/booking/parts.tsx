@@ -119,8 +119,8 @@ export function OptionCard({
       {meta && (
         <span className="flex shrink-0 flex-col items-end">
           <span className="text-base font-semibold text-foreground">{meta}</span>
-          {/* The hint's line is kept even when empty, so a price and "on request" sit at the same height. */}
-          <span className="text-xs text-muted">{metaHint ?? "\u00a0"}</span>
+          {/* Without a hint (a class "on request") the label sits centred on the card. */}
+          {metaHint && <span className="text-xs text-muted">{metaHint}</span>}
         </span>
       )}
       <span
