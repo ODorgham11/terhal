@@ -5,12 +5,14 @@ import { useTranslations } from "next-intl";
 import {
   IconArrowRight,
   IconBrandWhatsapp,
+  IconSteeringWheel,
   IconClockHour4,
   IconFlag,
   IconMapPin,
   IconShieldCheck,
 } from "@tabler/icons-react";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Button } from "@/components/ui/Button";
 import { siteRoutes } from "@/lib/session/routes";
 import { useBookingDraft } from "../booking/draft";
@@ -20,6 +22,7 @@ import { PlacePicker } from "../booking/PlacePicker";
 // On a phone it asks only for the pickup, as in the Figma.
 export function HomeBookingBox() {
   const t = useTranslations("site.home.box");
+  const whatsapp = useWhatsApp();
   const router = useRouter();
   const [draft, update] = useBookingDraft();
 
@@ -61,13 +64,13 @@ export function HomeBookingBox() {
         </Button>
       </div>
       <ul className="flex flex-col gap-2 text-sm text-muted md:flex-row md:flex-wrap md:gap-5">
-        {(
-          [
-            [IconShieldCheck, t("fixedPrice")],
-            [IconClockHour4, t("freeCancellation")],
-            [IconBrandWhatsapp, t("whatsapp")],
-          ] as const
-        ).map(([Icon, text]) => (
+        {[
+          { icon: IconShieldCheck, text: t("fixedPrice") },
+          { icon: IconClockHour4, text: t("freeCancellation") },
+          whatsapp
+            ? { icon: IconBrandWhatsapp, text: t("whatsapp") }
+            : { icon: IconSteeringWheel, text: t("whatsappPlain") },
+        ].map(({ icon: Icon, text }) => (
           <li key={text} className="flex items-center gap-2">
             <Icon aria-hidden className="size-4 text-success" stroke={1.75} />
             {text}

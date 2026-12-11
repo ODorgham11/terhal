@@ -17,6 +17,7 @@ import { internalEndpoint } from "@/lib/api/server";
 import { contact } from "@/lib/contact";
 import { siteRoutes } from "@/lib/session/routes";
 import { originOf } from "@/lib/seo";
+import { isPrelaunch } from "@/lib/prelaunch";
 import { whatsappLink } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -68,8 +69,11 @@ export default async function SiteHome() {
   const locale = await getLocale();
   const origin = originOf((await headers()).get("host"));
   const classes = await tripClasses();
+  // Before launch there's no WhatsApp: what would be a chat is a phone call.
+  const whatsapp = !(await isPrelaunch());
+  const talk = whatsapp ? whatsappLink(contact.whatsapp) : `tel:${contact.phone}`;
 
-  // Booking online is point to point, so a driver by the hour is arranged on WhatsApp.
+  // Booking online is point to point, so a driver by the hour is arranged on WhatsApp (by phone before launch).
   const services: {
     key: "airport" | "city" | "hourly";
     image: StaticImageData;
@@ -78,7 +82,7 @@ export default async function SiteHome() {
   }[] = [
     { key: "airport", image: airport, href: siteRoutes.book, action: "book" },
     { key: "city", image: corniche, href: siteRoutes.book, action: "book" },
-    { key: "hourly", image: interior, href: whatsappLink(contact.whatsapp), action: "ask" },
+    { key: "hourly", image: interior, href: talk, action: "ask" },
   ];
 
   return (
@@ -167,10 +171,17 @@ export default async function SiteHome() {
                 </p>
                 <Link
                   href={service.href}
-                  {...(service.action === "ask" && { target: "_blank", rel: "noreferrer" })}
+                  {...(service.action === "ask" &&
+                    whatsapp && { target: "_blank", rel: "noreferrer" })}
                   className="flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                  {t(`services.${service.action}`)}
+                  {t(
+                    service.action === "book"
+                      ? "services.book"
+                      : whatsapp
+                        ? "services.ask"
+                        : "services.askPlain",
+                  )}
                   <DirectionalIcon icon={IconArrowRight} className="size-4" />
                 </Link>
               </article>
@@ -241,7 +252,9 @@ export default async function SiteHome() {
                 <div className="flex flex-col gap-1.5">
                   <h3 className="text-xl font-semibold">{t(`how.${step}.title`)}</h3>
                   <p className="max-w-140 text-base leading-6 text-muted">
-                    {t(`how.${step}.body`)}
+                    {step !== "meet"
+                      ? t(`how.${step}.body`)
+                      : t(whatsapp ? "how.meet.body" : "how.meet.bodyPlain")}
                   </p>
                 </div>
               </Reveal>
@@ -286,7 +299,9 @@ export default async function SiteHome() {
             <h2 className="font-display text-[28px] leading-9 tracking-tight md:text-[32px] md:leading-10">
               {t("companies.title")}
             </h2>
-            <p className="text-lg leading-7 text-white/80">{t("companies.body")}</p>
+            <p className="text-lg leading-7 text-white/80">
+              {t(whatsapp ? "companies.body" : "companies.bodyPlain")}
+            </p>
           </div>
           <Button
             asChild
@@ -294,8 +309,8 @@ export default async function SiteHome() {
             variant="secondary"
             className="border-0 bg-white text-primary hover:bg-white/90"
           >
-            <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noreferrer">
-              {t("companies.action")}
+            <a href={talk} {...(whatsapp && { target: "_blank", rel: "noreferrer" })}>
+              {t(whatsapp ? "companies.action" : "companies.actionPlain")}
             </a>
           </Button>
         </Reveal>

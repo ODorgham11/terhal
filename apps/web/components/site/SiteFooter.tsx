@@ -9,7 +9,8 @@ import { whatsappLink } from "@/lib/whatsapp";
 
 // The marketing footer on the deep maroon: the logo on an ivory chip, the site's links and how to reach Terhal. Links
 // without a page of their own yet go to the home page's sections.
-export function SiteFooter() {
+// `whatsapp` is false before launch (PRELAUNCH): the WhatsApp number is left out.
+export function SiteFooter({ whatsapp }: { whatsapp: boolean }) {
   const t = useTranslations("site.footer");
   const site = useTranslations("site");
 
@@ -63,15 +64,17 @@ export function SiteFooter() {
               <IconPhone aria-hidden className="size-4" stroke={1.75} />
               <span dir="ltr">{displayPhone(contact.phone)}</span>
             </a>
-            <a
-              href={whatsappLink(contact.whatsapp)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 text-white/85 hover:text-white"
-            >
-              <IconBrandWhatsapp aria-hidden className="size-4" stroke={1.75} />
-              <span dir="ltr">{displayPhone(contact.whatsapp)}</span>
-            </a>
+            {whatsapp && (
+              <a
+                href={whatsappLink(contact.whatsapp)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 text-white/85 hover:text-white"
+              >
+                <IconBrandWhatsapp aria-hidden className="size-4" stroke={1.75} />
+                <span dir="ltr">{displayPhone(contact.whatsapp)}</span>
+              </a>
+            )}
             <a
               href={`mailto:${contact.email}`}
               className="flex items-center gap-2 text-white/85 hover:text-white"
