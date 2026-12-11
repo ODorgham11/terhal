@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconX } from "@tabler/icons-react";
+import { StepTransition } from "@/components/site/motion";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -159,7 +160,7 @@ export function BookingWizard() {
       <WizardHeader label={settled ? label : ""} />
       <div className="h-0.75 bg-border" aria-hidden>
         <div
-          className="h-full bg-primary transition-[width] duration-300"
+          className="h-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{ width: settled ? `${String(((index + 1) / flow.length) * 100)}%` : "0%" }}
         />
       </div>
@@ -171,11 +172,13 @@ export function BookingWizard() {
               <Skeleton className="h-12 w-4/5" />
               <Skeleton className="h-13 w-full rounded-xl" />
             </div>
-          ) : step === "review" ? (
-            state.booker && <ReviewStep draft={draft} booker={state.booker} goTo={go} />
           ) : (
             // Keyed by step, so each question starts fresh (its own "tried" state, autofocus).
-            <div key={step}>{steps[step]}</div>
+            <StepTransition step={step} position={index}>
+              {step === "review"
+                ? state.booker && <ReviewStep draft={draft} booker={state.booker} goTo={go} />
+                : steps[step]}
+            </StepTransition>
           )}
         </main>
         {settled && step !== "review" && (
