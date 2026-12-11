@@ -213,6 +213,94 @@
       "talk": "Talk to us",
       "rights": "© {year} Terhal. All rights reserved.",
       "city": "Alexandria, Egypt"
+    },
+    "home": {
+      "hero": {
+        "eyebrow": "Chauffeured travel across Egypt",
+        "title": "Arrive the way you meant to.",
+        "body": "Private cars with professional drivers, from Alexandria to anywhere you need to be. Fixed prices, booked in a minute."
+      },
+      "box": {
+        "mobileTitle": "Where should we pick you up?",
+        "from": "From",
+        "to": "To",
+        "fromPlaceholder": "Airport, hotel, area or street",
+        "toPlaceholder": "Where to?",
+        "start": "Start booking",
+        "seePrices": "See prices",
+        "fixedPrice": "Fixed price before you book",
+        "freeCancellation": "Cancel online until we confirm",
+        "whatsapp": "Driver details on WhatsApp"
+      },
+      "services": {
+        "eyebrow": "What we do",
+        "title": "Every journey, handled with care.",
+        "body": "Airport runs, city transfers, long trips between governorates and drivers by the hour.",
+        "book": "Book this",
+        "ask": "Ask us on WhatsApp",
+        "airport": {
+          "title": "Airport transfers",
+          "body": "Meet and greet at arrivals. Tell us your flight and we plan around it."
+        },
+        "city": {
+          "title": "City and intercity",
+          "body": "Alexandria, Cairo, the North Coast and beyond, at one fixed price."
+        },
+        "hourly": {
+          "title": "Driver by the hour",
+          "body": "Keep a car and driver for meetings, weddings or a day out."
+        }
+      },
+      "classes": {
+        "eyebrow": "Choose your class",
+        "title": "From everyday comfort to the occasion that matters.",
+        "book": "Book this class"
+      },
+      "how": {
+        "eyebrow": "How it works",
+        "title": "Three steps, then we take it from there.",
+        "where": {
+          "title": "Tell us where and when",
+          "body": "Pick the pickup and drop-off, the time, and how many of you are travelling."
+        },
+        "class": {
+          "title": "Pick a class and car",
+          "body": "See the price of every option up front. No surge, no surprises."
+        },
+        "meet": {
+          "title": "Meet your driver",
+          "body": "We confirm on WhatsApp and send the driver and car details before pickup."
+        }
+      },
+      "testimonial": {
+        "quote": "“Our flight landed two hours late and the driver was still there, smiling, with water in the car. That is why we book Terhal for every family visit.”",
+        "by": "Nadia H. · Booked 14 trips",
+        "regions": "Where we drive",
+        "region": {
+          "alexandria": "Alexandria",
+          "cairo": "Cairo",
+          "giza": "Giza",
+          "northCoast": "North Coast",
+          "beheira": "Beheira",
+          "matrouh": "Matrouh",
+          "redSea": "Red Sea"
+        }
+      },
+      "companies": {
+        "title": "Booking for a group or a company?",
+        "body": "Talk to us on WhatsApp and we will plan it with you.",
+        "action": "Chat on WhatsApp"
+      }
+    },
+    "place": {
+      "clear": "Clear",
+      "searching": "Searching…",
+      "noResults": "We don't serve a place by that name yet.",
+      "area": "Area",
+      "district": "District",
+      "useMyLocation": "Use my location",
+      "notCovered": "We don't pick up where you are yet.",
+      "locateFailed": "We couldn't find where you are. Search for the place instead."
     }
   },
   "report": {
