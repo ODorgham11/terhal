@@ -13,6 +13,7 @@ import type { SiteTrip, TripStatus } from "@terhal/contracts";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
+import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -202,7 +203,11 @@ function Trips() {
                 }
               />
             ) : (
-              split[tab].map((trip) => <TripCard key={trip.id} trip={trip} />)
+              split[tab].map((trip, index) => (
+                <Reveal key={trip.id} delay={Math.min(index, 6) * 0.05}>
+                  <TripCard trip={trip} />
+                </Reveal>
+              ))
             )}
             {trips.hasNextPage && (
               <Button

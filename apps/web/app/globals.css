@@ -240,6 +240,13 @@
   }
 }
 
+/* A line or bar growing from its start (the trip timeline's legs). */
+@keyframes grow {
+  from {
+    scale: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

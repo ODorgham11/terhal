@@ -19,6 +19,7 @@ import type { SiteTrip } from "@terhal/contracts";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
+import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -76,11 +77,16 @@ function Timeline({ trip }: { trip: SiteTrip }) {
             {index < steps.length - 1 && (
               <span
                 aria-hidden
-                className={cn(
-                  "absolute start-2.75 top-6 bottom-[-16px] w-0.5 md:start-6 md:end-0 md:top-2.75 md:bottom-auto md:h-0.5 md:w-auto",
-                  index < at ? "bg-primary" : "bg-border",
+                className="absolute start-2.75 top-6 bottom-[-16px] w-0.5 bg-border md:start-6 md:end-0 md:top-2.75 md:bottom-auto md:h-0.5 md:w-auto"
+              >
+                {/* The road so far fills in, one leg after another. */}
+                {index < at && (
+                  <span
+                    className="absolute inset-0 origin-top animate-[grow_0.45s_cubic-bezier(0.22,1,0.36,1)_both] bg-primary md:origin-left rtl:md:origin-right"
+                    style={{ animationDelay: `${String(150 + index * 180)}ms` }}
+                  />
                 )}
-              />
+              </span>
             )}
             <span
               className={cn(
@@ -91,7 +97,12 @@ function Timeline({ trip }: { trip: SiteTrip }) {
               )}
             >
               {done && <IconCheck aria-hidden className="size-3.5" stroke={3} />}
-              {current && <span className="size-2 rounded-full bg-primary-foreground" />}
+              {current && (
+                <>
+                  <span className="absolute inset-0 animate-ping rounded-full bg-primary/30 [animation-duration:2s] motion-reduce:hidden" />
+                  <span className="size-2 rounded-full bg-primary-foreground" />
+                </>
+              )}
             </span>
             <div className="flex flex-col gap-1">
               <span
@@ -434,19 +445,31 @@ function Trip({ id }: { id: string }) {
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-6">
-          {shown.status === "CANCELLED" ? (
-            <Alert tone="danger" title={t("cancelledTitle")}>
-              {t("cancelledBody")}
-            </Alert>
-          ) : (
-            <Timeline trip={shown} />
+          <Reveal>
+            {shown.status === "CANCELLED" ? (
+              <Alert tone="danger" title={t("cancelledTitle")}>
+                {t("cancelledBody")}
+              </Alert>
+            ) : (
+              <Timeline trip={shown} />
+            )}
+          </Reveal>
+          {shown.status !== "CANCELLED" && shown.assignment && (
+            <Reveal delay={0.08}>
+              <DriverCard trip={shown} />
+            </Reveal>
           )}
-          {shown.status !== "CANCELLED" && <DriverCard trip={shown} />}
-          <Details trip={shown} other={other.data} />
+          <Reveal delay={0.16}>
+            <Details trip={shown} other={other.data} />
+          </Reveal>
         </div>
         <div className="flex flex-col gap-6">
-          <PriceCard trip={shown} other={other.data} />
-          <HelpCard trip={shown} />
+          <Reveal delay={0.12}>
+            <PriceCard trip={shown} other={other.data} />
+          </Reveal>
+          <Reveal delay={0.2}>
+            <HelpCard trip={shown} />
+          </Reveal>
         </div>
       </div>
     </div>
