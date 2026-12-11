@@ -10,6 +10,7 @@ import corniche from "@/assets/site/corniche.jpg";
 import interior from "@/assets/site/interior.jpg";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { JsonLd } from "@/components/site/JsonLd";
+import { Reveal, Settle } from "@/components/site/motion";
 import { HomeBookingBox } from "@/components/site/home/HomeBookingBox";
 import { Button } from "@/components/ui/Button";
 import { internalEndpoint } from "@/lib/api/server";
@@ -97,67 +98,83 @@ export default async function SiteHome() {
 
       {/* The hero: a photo of the Corniche at dusk, darkened toward the bottom so the copy reads. */}
       <section className="relative isolate overflow-hidden">
-        <Image
-          src={corniche}
-          alt=""
-          priority
-          placeholder="blur"
-          sizes="100vw"
-          className="absolute inset-0 -z-10 size-full object-cover"
-        />
+        <Settle className="absolute inset-0 -z-10">
+          <Image
+            src={corniche}
+            alt=""
+            priority
+            placeholder="blur"
+            sizes="100vw"
+            className="size-full object-cover"
+          />
+        </Settle>
         <div
           aria-hidden
           className="absolute inset-0 -z-10 bg-linear-to-b from-[#17080d]/15 via-[#17080d]/35 via-55% to-[#17080d]/85"
         />
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-5 pt-32 pb-40 text-white md:px-10 md:pt-32 md:pb-56 xl:px-20">
-          <p className="flex items-center gap-2.5 text-sm font-medium">
-            <span aria-hidden className="hidden h-px w-8 bg-accent md:block" />
-            {t("hero.eyebrow")}
-          </p>
-          <h1 className="max-w-140 font-display text-[44px] leading-[1.05] tracking-[-0.02em] md:text-[72px] md:leading-[76px]">
-            {t("hero.title")}
-          </h1>
-          <p className="max-w-130 text-base leading-7 md:text-lg">{t("hero.body")}</p>
+          <Reveal>
+            <p className="flex items-center gap-2.5 text-sm font-medium">
+              <span aria-hidden className="hidden h-px w-8 bg-accent md:block" />
+              {t("hero.eyebrow")}
+            </p>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <h1 className="max-w-140 font-display text-[44px] leading-[1.05] tracking-[-0.02em] md:text-[72px] md:leading-[76px]">
+              {t("hero.title")}
+            </h1>
+          </Reveal>
+          <Reveal delay={0.16}>
+            <p className="max-w-130 text-base leading-7 md:text-lg">{t("hero.body")}</p>
+          </Reveal>
         </div>
       </section>
 
       {/* The booking box, overlapping the hero's lower edge. */}
       <div className="relative z-10 mx-auto -mt-28 w-full max-w-7xl px-4 md:-mt-36 md:px-10 xl:px-20">
-        <HomeBookingBox />
+        <Reveal delay={0.28}>
+          <HomeBookingBox />
+        </Reveal>
       </div>
 
       <section
         id="services"
         className="mx-auto flex w-full max-w-7xl scroll-mt-20 flex-col gap-10 px-5 pt-16 pb-20 md:gap-12 md:px-10 md:pt-14 md:pb-24 xl:px-20"
       >
-        <div className="flex max-w-180 flex-col gap-3">
+        <Reveal inView className="flex max-w-180 flex-col gap-3">
           <Eyebrow>{t("services.eyebrow")}</Eyebrow>
           <Display>{t("services.title")}</Display>
           <p className="max-w-155 text-lg leading-7 text-muted">{t("services.body")}</p>
-        </div>
+        </Reveal>
         <div className="grid gap-10 md:grid-cols-3 md:gap-6">
-          {services.map((service) => (
-            <article key={service.key} className="flex flex-col gap-4 md:gap-5">
-              <Image
-                src={service.image}
-                alt=""
-                placeholder="blur"
-                sizes="(min-width: 768px) 33vw, 100vw"
-                className="h-52 w-full rounded-2xl object-cover md:h-75"
-              />
-              <h3 className="font-display text-2xl tracking-tight md:text-[32px] md:leading-10">
-                {t(`services.${service.key}.title`)}
-              </h3>
-              <p className="text-base leading-6 text-muted">{t(`services.${service.key}.body`)}</p>
-              <Link
-                href={service.href}
-                {...(service.action === "ask" && { target: "_blank", rel: "noreferrer" })}
-                className="flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {t(`services.${service.action}`)}
-                <DirectionalIcon icon={IconArrowRight} className="size-4" />
-              </Link>
-            </article>
+          {services.map((service, index) => (
+            <Reveal key={service.key} inView delay={index * 0.08}>
+              <article className="group flex flex-col gap-4 md:gap-5">
+                <div className="overflow-hidden rounded-2xl">
+                  <Image
+                    src={service.image}
+                    alt=""
+                    placeholder="blur"
+                    sizes="(min-width: 768px) 33vw, 100vw"
+                    className="h-52 w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] md:h-75"
+                  />
+                </div>
+                <h3 className="font-display text-2xl tracking-tight md:text-[32px] md:leading-10">
+                  {t(`services.${service.key}.title`)}
+                </h3>
+                <p className="text-base leading-6 text-muted">
+                  {t(`services.${service.key}.body`)}
+                </p>
+                <Link
+                  href={service.href}
+                  {...(service.action === "ask" && { target: "_blank", rel: "noreferrer" })}
+                  className="flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {t(`services.${service.action}`)}
+                  <DirectionalIcon icon={IconArrowRight} className="size-4" />
+                </Link>
+              </article>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -165,35 +182,34 @@ export default async function SiteHome() {
       {classes.length > 0 && (
         <section id="classes" className="scroll-mt-16 bg-primary-deep text-white">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-5 py-20 md:gap-12 md:px-10 md:py-24 xl:px-20">
-            <div className="flex max-w-180 flex-col gap-3">
+            <Reveal inView className="flex max-w-180 flex-col gap-3">
               <Eyebrow>{t("classes.eyebrow")}</Eyebrow>
               <Display>{t("classes.title")}</Display>
-            </div>
+            </Reveal>
             <div className="grid gap-4 md:grid-cols-3 md:gap-6">
               {classes.map((tripClass, index) => {
                 const Icon = classIcons[index % classIcons.length] ?? IconCar;
                 const description =
                   locale === "ar" ? tripClass.descriptionAr : tripClass.descriptionEn;
                 return (
-                  <article
-                    key={tripClass.id}
-                    className="flex flex-col gap-5 rounded-[20px] border border-white/15 bg-white/5 p-7 md:p-8"
-                  >
-                    <Icon aria-hidden className="size-8 text-accent" stroke={1.5} />
-                    <h3 className="font-display text-[32px] leading-10 tracking-tight">
-                      {locale === "ar" ? tripClass.nameAr : tripClass.nameEn}
-                    </h3>
-                    {description && (
-                      <p className="text-base leading-6 text-white/75">{description}</p>
-                    )}
-                    <Link
-                      href={siteRoutes.book}
-                      className="mt-auto flex items-center gap-1.5 self-start border-t border-white/15 pt-5 text-sm font-medium text-white hover:underline"
-                    >
-                      {t("classes.book")}
-                      <DirectionalIcon icon={IconArrowRight} className="size-4" />
-                    </Link>
-                  </article>
+                  <Reveal key={tripClass.id} inView delay={index * 0.08} className="flex">
+                    <article className="flex flex-1 flex-col gap-5 rounded-[20px] border border-white/15 bg-white/5 p-7 transition-colors duration-300 hover:bg-white/8 md:p-8">
+                      <Icon aria-hidden className="size-8 text-accent" stroke={1.5} />
+                      <h3 className="font-display text-[32px] leading-10 tracking-tight">
+                        {locale === "ar" ? tripClass.nameAr : tripClass.nameEn}
+                      </h3>
+                      {description && (
+                        <p className="text-base leading-6 text-white/75">{description}</p>
+                      )}
+                      <Link
+                        href={siteRoutes.book}
+                        className="mt-auto flex items-center gap-1.5 self-start border-t border-white/15 pt-5 text-sm font-medium text-white hover:underline"
+                      >
+                        {t("classes.book")}
+                        <DirectionalIcon icon={IconArrowRight} className="size-4" />
+                      </Link>
+                    </article>
+                  </Reveal>
                 );
               })}
             </div>
@@ -206,13 +222,19 @@ export default async function SiteHome() {
         className="mx-auto w-full max-w-7xl scroll-mt-16 px-5 py-20 md:px-10 md:py-24 xl:px-20"
       >
         <div className="flex flex-col gap-10 lg:flex-row lg:gap-20">
-          <div className="flex flex-col gap-3 lg:w-115 lg:shrink-0">
+          <Reveal inView className="flex flex-col gap-3 lg:w-115 lg:shrink-0">
             <Eyebrow>{t("how.eyebrow")}</Eyebrow>
             <Display>{t("how.title")}</Display>
-          </div>
+          </Reveal>
           <ol className="flex flex-1 flex-col">
             {(["where", "class", "meet"] as const).map((step, index) => (
-              <li key={step} className="flex gap-6 border-t border-border py-7 md:gap-8">
+              <Reveal
+                as="li"
+                key={step}
+                inView
+                delay={index * 0.1}
+                className="flex gap-6 border-t border-border py-7 md:gap-8"
+              >
                 <span className="w-12 shrink-0 font-display text-[32px] leading-10 tracking-tight text-accent">
                   {String(index + 1).padStart(2, "0")}
                 </span>
@@ -222,37 +244,44 @@ export default async function SiteHome() {
                     {t(`how.${step}.body`)}
                   </p>
                 </div>
-              </li>
+              </Reveal>
             ))}
           </ol>
         </div>
       </section>
 
       <section className="bg-surface-muted">
-        <figure className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-5 py-20 text-center md:px-10 md:py-24 xl:px-20">
-          <IconStar aria-hidden className="size-6 fill-accent text-accent" stroke={1.5} />
-          <blockquote className="max-w-215 font-display text-2xl leading-9 font-light md:text-[28px] md:leading-[38px]">
-            {t("testimonial.quote")}
-          </blockquote>
-          <figcaption className="text-sm font-medium text-muted">{t("testimonial.by")}</figcaption>
-          <ul
-            aria-label={t("testimonial.regions")}
-            className="flex flex-wrap justify-center gap-3 pt-6"
-          >
-            {regions.map((region) => (
-              <li
-                key={region}
-                className="rounded-full border border-input bg-surface px-4 py-2 text-sm text-foreground"
-              >
-                {t(`testimonial.region.${region}`)}
-              </li>
-            ))}
-          </ul>
-        </figure>
+        <Reveal inView>
+          <figure className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-5 py-20 text-center md:px-10 md:py-24 xl:px-20">
+            <IconStar aria-hidden className="size-6 fill-accent text-accent" stroke={1.5} />
+            <blockquote className="max-w-215 font-display text-2xl leading-9 font-light md:text-[28px] md:leading-[38px]">
+              {t("testimonial.quote")}
+            </blockquote>
+            <figcaption className="text-sm font-medium text-muted">
+              {t("testimonial.by")}
+            </figcaption>
+            <ul
+              aria-label={t("testimonial.regions")}
+              className="flex flex-wrap justify-center gap-3 pt-6"
+            >
+              {regions.map((region) => (
+                <li
+                  key={region}
+                  className="rounded-full border border-input bg-surface px-4 py-2 text-sm text-foreground"
+                >
+                  {t(`testimonial.region.${region}`)}
+                </li>
+              ))}
+            </ul>
+          </figure>
+        </Reveal>
       </section>
 
       <section id="companies" className="scroll-mt-16 bg-primary text-white">
-        <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-6 px-5 py-16 md:flex-row md:items-center md:px-10 md:py-18 xl:px-20">
+        <Reveal
+          inView
+          className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-6 px-5 py-16 md:flex-row md:items-center md:px-10 md:py-18 xl:px-20"
+        >
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-[28px] leading-9 tracking-tight md:text-[32px] md:leading-10">
               {t("companies.title")}
@@ -269,7 +298,7 @@ export default async function SiteHome() {
               {t("companies.action")}
             </a>
           </Button>
-        </div>
+        </Reveal>
       </section>
     </main>
   );
