@@ -95,12 +95,10 @@ export function OptionCard({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-start transition-[color,background-color,border-color,box-shadow,scale] duration-200 active:scale-[0.99] md:px-5 md:py-4.5",
+        "flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-start transition-[color,background-color,border-color,scale] duration-200 active:scale-[0.99] md:px-5 md:py-4.5",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        selected
-          ? "border-primary bg-primary-soft shadow-[inset_0_0_0_1px_var(--primary)]"
-          : "border-border bg-surface hover:border-input",
+        selected ? "border-primary bg-primary-soft" : "border-border bg-surface hover:border-input",
       )}
     >
       <span
@@ -124,7 +122,7 @@ export function OptionCard({
       <span
         aria-hidden
         className={cn(
-          "flex size-5.5 shrink-0 items-center justify-center rounded-full border-2 bg-surface transition-colors duration-200",
+          "flex size-5.5 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-surface transition-colors duration-200",
           selected ? "border-primary" : "border-input",
         )}
       >
