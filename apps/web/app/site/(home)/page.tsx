@@ -153,7 +153,8 @@ export default async function SiteHome() {
         <div className="grid gap-10 md:grid-cols-3 md:gap-6">
           {services.map((service, index) => (
             <Reveal key={service.key} inView delay={index * 0.08}>
-              <article className="group flex flex-col gap-4 md:gap-5">
+              {/* The card's link stretches over the whole card, so anywhere on it follows it. */}
+              <article className="group relative flex flex-col gap-4 rounded-2xl has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-4 has-[a:focus-visible]:ring-offset-background md:gap-5">
                 <div className="overflow-hidden rounded-2xl">
                   <Image
                     src={service.image}
@@ -173,7 +174,7 @@ export default async function SiteHome() {
                   href={service.href}
                   {...(service.action === "ask" &&
                     whatsapp && { target: "_blank", rel: "noreferrer" })}
-                  className="flex items-center gap-1.5 self-start rounded-sm text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex items-center gap-1.5 self-start text-sm font-medium text-primary group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
                 >
                   {t(
                     service.action === "book"
@@ -204,7 +205,7 @@ export default async function SiteHome() {
                   locale === "ar" ? tripClass.descriptionAr : tripClass.descriptionEn;
                 return (
                   <Reveal key={tripClass.id} inView delay={index * 0.08} className="flex">
-                    <article className="flex flex-1 flex-col gap-5 rounded-[20px] border border-white/15 bg-white/5 p-7 transition-colors duration-300 hover:bg-white/8 md:p-8">
+                    <article className="group relative flex flex-1 flex-col gap-5 rounded-[20px] border border-white/15 bg-white/5 p-7 transition-colors duration-300 hover:bg-white/8 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-white md:p-8">
                       <Icon aria-hidden className="size-8 text-accent" stroke={1.5} />
                       <h3 className="font-display text-[32px] leading-10 tracking-tight">
                         {locale === "ar" ? tripClass.nameAr : tripClass.nameEn}
@@ -214,7 +215,7 @@ export default async function SiteHome() {
                       )}
                       <Link
                         href={siteRoutes.book}
-                        className="mt-auto flex items-center gap-1.5 self-start border-t border-white/15 pt-5 text-sm font-medium text-white hover:underline"
+                        className="mt-auto flex items-center gap-1.5 self-start border-t border-white/15 pt-5 text-sm font-medium text-white group-hover:underline after:absolute after:inset-0 after:rounded-[20px] after:content-[''] focus-visible:outline-none"
                       >
                         {t("classes.book")}
                         <DirectionalIcon icon={IconArrowRight} className="size-4" />
