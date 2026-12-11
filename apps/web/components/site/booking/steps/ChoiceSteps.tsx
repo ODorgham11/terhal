@@ -96,7 +96,13 @@ export function ClassStep({ draft, update, next, back }: StepProps) {
                 title={locale === "ar" ? choice.nameAr : choice.nameEn}
                 description={choice.fits ? description : t("tooSmall")}
                 meta={
-                  choice.fits ? (choice.from ? format.price(choice.from) : t("onRequest")) : null
+                  choice.fits ? (
+                    choice.from ? (
+                      format.price(choice.from)
+                    ) : (
+                      <OnRequest>{t("onRequest")}</OnRequest>
+                    )
+                  ) : null
                 }
                 metaHint={choice.fits && choice.from ? t("from") : null}
                 selected={draft.classId === choice.id}
@@ -174,7 +180,15 @@ export function CarStep({ draft, update, next, back }: StepProps) {
                       })
                     : t("tooSmall")
                 }
-                meta={option.fits ? (total !== null ? format.price(total) : t("onRequest")) : null}
+                meta={
+                  option.fits ? (
+                    total !== null ? (
+                      format.price(total)
+                    ) : (
+                      <OnRequest>{t("onRequest")}</OnRequest>
+                    )
+                  ) : null
+                }
                 metaHint={
                   option.fits
                     ? total !== null
@@ -303,4 +317,9 @@ export function NotesStep({ draft, update, next, back }: StepProps) {
       <StepActions onBack={back} continueLabel={draft.notes.trim() ? undefined : t("skip")} />
     </StepForm>
   );
+}
+
+// "On request" in place of a price: a little smaller and quieter than the prices beside it.
+function OnRequest({ children }: { children: React.ReactNode }) {
+  return <span className="text-sm font-medium text-muted">{children}</span>;
 }

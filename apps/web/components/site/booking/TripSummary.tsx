@@ -171,7 +171,14 @@ export function TripSummary({
         <div className="flex flex-col gap-1 pt-6">
           <div className="flex items-baseline justify-between">
             <span className="text-sm text-muted">{t("total")}</span>
-            <span className="font-display text-[32px] leading-10 tracking-tight">
+            <span
+              className={cn(
+                "tracking-tight transition-[font-size] duration-200",
+                total !== null
+                  ? "font-display text-[32px] leading-10"
+                  : "text-base font-semibold text-muted",
+              )}
+            >
               <SwapText value={total !== null ? format.price(total) : t("onRequest")} />
             </span>
           </div>
