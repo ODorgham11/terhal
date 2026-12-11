@@ -1,5 +1,6 @@
 "use client";
 
+import { holdBookingDraft } from "../draft";
 import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ const backToReview = "/book#review";
 type HowTo = "signIn" | "signUp" | "guest";
 
 // Signed out at the end of the questions: sign in, make an account, or go on as a guest (not before launch). Signing in and signing up are
-// pages of their own, which come back here; the draft waits in sessionStorage.
+// pages of their own, which come back here; the draft waits in memory (holdBookingDraft).
 export function HowToBookStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.account");
   const router = useRouter();
@@ -41,6 +42,8 @@ export function HowToBookStep({ draft, update, next, back }: StepProps) {
       update({ bookAs: "guest" });
       return next();
     }
+    // The answers wait in memory for the way back to review.
+    holdBookingDraft();
     router.push(
       withNext(choice === "signIn" ? siteRoutes.signIn : siteRoutes.signUp, backToReview),
     );

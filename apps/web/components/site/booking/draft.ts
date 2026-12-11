@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { CarBody, Pin } from "@terhal/contracts";
 
 // A trip end as the customer picked it: a district or an area from the location list (its centre is the pin), or where
@@ -15,8 +15,9 @@ export type PlaceChoice = {
   pin: Pin;
 };
 
-// Everything the booking wizard has asked so far. Kept in sessionStorage, so a reload, a detour to sign in, or the home
-// page's booking box handing over to the wizard keeps the answers, and closing the tab forgets them.
+// Everything the booking wizard has asked so far. Held in memory only, never in storage or the address bar: the home
+// page's booking box hands its answers over, a detour to sign in from the account step keeps them, and anything else
+// that leaves the wizard (or reloads the page) forgets them.
 export type BookingDraft = {
   pickup: PlaceChoice | null;
   dropoff: PlaceChoice | null;
@@ -48,8 +49,6 @@ export type BookingDraft = {
   idempotencyKey: string;
 };
 
-const key = "terhal.booking";
-
 const fresh = (): BookingDraft => ({
   pickup: null,
   dropoff: null,
@@ -79,24 +78,10 @@ const fresh = (): BookingDraft => ({
 let current: BookingDraft | null = null;
 const listeners = new Set<() => void>();
 
-const read = (): BookingDraft => {
-  if (current) return current;
-  try {
-    const stored = sessionStorage.getItem(key);
-    current = stored ? { ...fresh(), ...(JSON.parse(stored) as Partial<BookingDraft>) } : fresh();
-  } catch {
-    current = fresh();
-  }
-  return current;
-};
+const read = (): BookingDraft => (current ??= fresh());
 
 const write = (next: BookingDraft) => {
   current = next;
-  try {
-    sessionStorage.setItem(key, JSON.stringify(next));
-  } catch {
-    // Private browsing with storage off: the draft still lives for this page.
-  }
   listeners.forEach((listener) => listener());
 };
 
@@ -124,3 +109,28 @@ export const updateBookingDraft = (change: Partial<BookingDraft>) =>
 
 // The draft as it is right now, for code that runs right after an update (moving on to the next step).
 export const currentDraft = () => read();
+
+// Leaving the wizard forgets the draft, unless holdBookingDraft() was called on the way out (the account step's detour to
+// sign in, which comes back to review). The forgetting waits a tick, so React's development double-mount (unmount, then
+// mount again straight away) doesn't wipe the answers the home page just handed over.
+let mounted = 0;
+let held = false;
+let forgetting: ReturnType<typeof setTimeout> | undefined;
+
+export const holdBookingDraft = () => {
+  held = true;
+};
+
+export function useBookingDraftLifetime() {
+  useEffect(() => {
+    mounted += 1;
+    held = false;
+    clearTimeout(forgetting);
+    return () => {
+      mounted -= 1;
+      forgetting = setTimeout(() => {
+        if (mounted === 0 && !held) write(fresh());
+      }, 0);
+    };
+  }, []);
+}

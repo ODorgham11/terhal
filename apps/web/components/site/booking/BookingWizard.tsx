@@ -11,7 +11,7 @@ import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { siteRoutes } from "@/lib/session/routes";
 import { useGuest } from "@/lib/session/sessions";
-import { currentDraft, useBookingDraft } from "./draft";
+import { currentDraft, useBookingDraft, useBookingDraftLifetime } from "./draft";
 import { classChoices, useQuote } from "./quote";
 import {
   answered,
@@ -86,11 +86,12 @@ function WizardHeader({ label }: { label: string }) {
 }
 
 // The booking wizard: one question per page, with "Your trip" beside it on a wide screen. Answers live in the draft
-// (sessionStorage); the step lives in the address bar. A step can't be opened before the ones it depends on are
-// answered: asking for one sends the customer to the first open question instead.
+// (in memory, gone once the customer leaves); the step lives in the address bar. A step can't be opened before the ones
+// it depends on are answered: asking for one sends the customer to the first open question instead.
 export function BookingWizard() {
   const t = useTranslations("site.book");
   const [draft, update] = useBookingDraft();
+  useBookingDraftLifetime();
   const bookerSession = useBooker();
   const guest = useGuest();
   const [hash, go] = useHashStep();
