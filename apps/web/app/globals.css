@@ -24,6 +24,8 @@
   --primary-hover: #641524;
   --primary-soft: #faf0f2;
   --primary-foreground: #ffffff;
+  /* The customer site's dark bands (the classes, the footer): the maroon at its deepest. */
+  --primary-deep: #2e0911;
 
   --accent: #c2735a;
   --accent-strong: #8f4a34;
@@ -47,6 +49,8 @@
 
   /* The customer site uses IBM Plex Sans Arabic (app/site/layout.tsx); the staff dashboard and the admin panel below. */
   --font-host: var(--font-plex);
+  /* The customer site's headlines: Fraunces for Latin, falling back to Plex for Arabic, which Fraunces doesn't draw. */
+  --font-editorial: var(--font-fraunces), var(--font-plex);
 
   color-scheme: light;
 }
@@ -75,6 +79,7 @@
     --primary-hover: #eba8b4;
     --primary-soft: #3a2026;
     --primary-foreground: #1a1614;
+    --primary-deep: #140609;
 
     --accent: #d48e77;
     --accent-strong: #e8b3a1;
@@ -97,6 +102,12 @@
 
 @theme inline {
   --font-sans: var(--font-host), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-editorial), ui-serif, Georgia, serif;
+  /* The Figma's Fraunces: no soft corners, the "wonky" italic-leaning letters on. */
+  --font-display--font-variation-settings: "SOFT" 0, "WONK" 1;
+
+  /* A card lifted off the page: the home booking box, a popover on a photo. */
+  --shadow-lift: 0 4px 10px 0 rgb(35 30 27 / 0.06), 0 16px 40px 0 rgb(35 30 27 / 0.14);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -111,6 +122,7 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-deep: var(--primary-deep);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
