@@ -232,8 +232,8 @@ function Trips() {
                   {group.length === 1 && group[0] ? (
                     <TripCard trip={group[0]} />
                   ) : (
-                    // One booking, both ways: the legs share a card, split by a line.
-                    <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface transition-shadow hover:shadow-lift">
+                    // One booking, both ways: the legs share a card, split by a line. Each leg lights up on its own.
+                    <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
                       {group.map((trip) => (
                         <TripCard key={trip.id} trip={trip} grouped />
                       ))}
