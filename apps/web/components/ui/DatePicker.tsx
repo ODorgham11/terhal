@@ -285,6 +285,10 @@ type TimePickerProps = {
   onChange: (value: string) => void;
   // Minutes between the choices: 15 for pickups (they're on the quarter hour), 5 for what a driver reports.
   step?: number;
+  // The earliest and latest times that can be picked ("HH:MM"), the rest shown but greyed out: a pickup today can't be
+  // sooner than the booking lead time.
+  min?: string;
+  max?: string;
   placeholder?: string;
   className?: string;
   id?: string;
@@ -302,6 +306,8 @@ export function TimePicker({
   value,
   onChange,
   step = 5,
+  min,
+  max,
   placeholder,
   className,
   ...props
@@ -323,9 +329,22 @@ export function TimePicker({
   if (minute !== null && !minutes.includes(minute)) minutes.push(minute);
   minutes.sort((a, b) => a - b);
 
+  const allowed = (h: number, m: number) => {
+    const time = `${pad(h)}:${pad(m)}`;
+    return (!min || time >= min) && (!max || time <= max);
+  };
+  const hourOpen = (h: number) => minutes.some((m) => allowed(h, m));
+
   const set = (h: number, m: number, close: boolean) => {
     onChange(`${pad(h)}:${pad(m)}`);
     if (close) setOpen(false);
+  };
+
+  // Picking an hour keeps the minutes when they're still allowed there, or takes the hour's first allowed ones.
+  const pickHour = (h: number) => {
+    if (minute !== null && allowed(h, minute)) return set(h, minute, true);
+    const first = minutes.find((m) => allowed(h, m));
+    if (first !== undefined) set(h, first, false);
   };
 
   return (
@@ -346,7 +365,8 @@ export function TimePicker({
               <Choice
                 key={h}
                 selected={h === hour}
-                onClick={() => set(h, minute ?? 0, minute !== null)}
+                disabled={!hourOpen(h)}
+                onClick={() => pickHour(h)}
               >
                 {format.dateTime(at(h, 0), { hour: "numeric", timeZone: local() })}
               </Choice>
@@ -355,7 +375,12 @@ export function TimePicker({
           <div aria-hidden className="w-px bg-border" />
           <Column label={t("minutes")}>
             {minutes.map((m) => (
-              <Choice key={m} selected={m === minute} onClick={() => set(hour ?? 8, m, true)}>
+              <Choice
+                key={m}
+                selected={m === minute}
+                disabled={hour !== null && !allowed(hour, m)}
+                onClick={() => set(hour ?? 8, m, true)}
+              >
                 {format.number(m, { minimumIntegerDigits: 2 })}
               </Choice>
             ))}
@@ -388,10 +413,12 @@ function Column({ label, children }: { label: string; children: ReactNode }) {
 
 function Choice({
   selected,
+  disabled = false,
   onClick,
   children,
 }: {
   selected: boolean;
+  disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -400,9 +427,11 @@ function Choice({
       type="button"
       role="option"
       aria-selected={selected}
+      aria-disabled={disabled}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "h-9 shrink-0 rounded-lg px-2 text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        "h-9 shrink-0 rounded-lg px-2 text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:text-muted/40",
         selected
           ? "bg-primary font-medium text-primary-foreground"
           : "text-foreground hover:bg-hover",

@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconBrandWhatsapp, IconCopy, IconRefresh } from "@tabler/icons-react";
 import type { Trip } from "@terhal/contracts";
+import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { cn } from "@/lib/cn";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/Dialog";
@@ -18,9 +20,10 @@ import { useTripChanged } from "./cache";
 
 type Props = { trip: Trip; open: boolean; onOpenChange: (open: boolean) => void };
 
-// The link the driver fills their report in, to copy or send on WhatsApp. A new link stops the old one working.
+// The link the driver fills their report in, to copy or send on WhatsApp (copy only before launch). A new link stops the old one working.
 export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
   const t = useTranslations("staff.trips.detail.reportLink");
+  const whatsapp = useWhatsApp();
   // The WhatsApp message is in the dashboard's language; drivers read Arabic, so that's the usual one.
   const locale = useLocale() === "en" ? "en" : "ar";
   const errorMessage = useErrorMessage();
@@ -101,11 +104,14 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
                 onFocus={(event) => event.target.select()}
               />
             </Field>
-            <Button onClick={send} loading={sending}>
-              {!sending && <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />}
-              {t("whatsapp")}
-            </Button>
-            <div className="grid gap-2 sm:grid-cols-2">
+            {/* WhatsApp sending waits for launch (PRELAUNCH): until then the link is copied. */}
+            {whatsapp && (
+              <Button onClick={send} loading={sending}>
+                {!sending && <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />}
+                {t("whatsapp")}
+              </Button>
+            )}
+            <div className={cn("grid gap-2", whatsapp && "sm:grid-cols-2")}>
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -118,12 +124,14 @@ export function ReportLinkDialog({ trip, open, onOpenChange }: Props) {
                 {t("copy")}
               </Button>
               {/* Or from the staff member's own phone, with the message prefilled. */}
-              <Button variant="secondary" asChild>
-                <a href={link.data.whatsappUrl} target="_blank" rel="noreferrer">
-                  <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />
-                  {t("whatsappChat")}
-                </a>
-              </Button>
+              {whatsapp && (
+                <Button variant="secondary" asChild>
+                  <a href={link.data.whatsappUrl} target="_blank" rel="noreferrer">
+                    <IconBrandWhatsapp aria-hidden className="size-5" stroke={1.75} />
+                    {t("whatsappChat")}
+                  </a>
+                </Button>
+              )}
             </div>
           </div>
         )}

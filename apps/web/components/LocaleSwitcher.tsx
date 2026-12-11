@@ -9,7 +9,7 @@ import { setLocaleCookie } from "@/i18n/set-locale";
 import { cn } from "@/lib/cn";
 
 // Each language is named in itself, so someone who can't read the current one can still find theirs.
-const names: Record<Locale, string> = { ar: "العربية", en: "English" };
+export const localeNames: Record<Locale, string> = { ar: "العربية", en: "English" };
 
 // Switches to the other language. With two languages a toggle is one click instead of a menu.
 export function LocaleSwitcher({ className }: { className?: string }) {
@@ -32,14 +32,14 @@ export function LocaleSwitcher({ className }: { className?: string }) {
       type="button"
       onClick={change}
       disabled={pending}
-      aria-label={t("switchTo", { language: names[next] })}
+      aria-label={t("switchTo", { language: localeNames[next] })}
       className={cn(
         "inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60",
         className,
       )}
     >
       <IconLanguage className="size-4" aria-hidden />
-      <span lang={next}>{names[next]}</span>
+      <span lang={next}>{localeNames[next]}</span>
     </button>
   );
 }

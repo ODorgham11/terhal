@@ -253,7 +253,7 @@ Icons with a real direction (north, sort order, undo) and every other icon are u
 `components/ui/` is built on Radix (the `radix-ui` package) where behavior is hard to get right (Dialog, Drawer,
 DropdownMenu, Tabs, Toast) and on native elements everywhere else (Select, Checkbox, Radio, Switch), so
 `register("field")` works on them as is. Colors are theme tokens (`bg-surface`, `text-muted`, `border-border`,
-`bg-primary`...) defined as CSS variables in `app/globals.css`, with a dark theme that follows the system. Never use raw
+`bg-primary`...) defined as CSS variables in `app/globals.css`, light only on every host. Never use raw
 palette colors (`bg-neutral-100`) in pages.
 
 | Component                                                                        | Use                                                                                                                   |

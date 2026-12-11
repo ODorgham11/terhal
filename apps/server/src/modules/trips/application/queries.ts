@@ -16,7 +16,7 @@ import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
-import { runLinkSelect, toRunTripLink } from "./runs";
+import { runLinkSelect, toRunTripLink } from "./run-links";
 import {
   customerTripSelect,
   fleetTripSelect,

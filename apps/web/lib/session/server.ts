@@ -1,8 +1,8 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { hc } from "hono/client";
 import type { AppType } from "@terhal/server/client";
-import type { Admin, Staff } from "@terhal/contracts";
+import type { Admin, Customer, Guest, Staff } from "@terhal/contracts";
 import { forwardedHeaders, internalEndpoint } from "@/lib/api/server";
 
 type UserOf = { admin: Admin; staff: Staff };
@@ -23,4 +23,43 @@ export async function serverSession<K extends keyof UserOf>(kind: K): Promise<Us
   } catch {
     return null;
   }
+}
+
+// The site's visitor as the page's server finds them, to seed the browser's cache (SiteSessionSeed): signed in, signed out
+// (no session cookie, or the API said no), or null when the API couldn't say, and the browser asks itself.
+export type SeededSession<User> =
+  { status: "signed-in"; user: User } | { status: "signed-out"; reason: "UNAUTHENTICATED" } | null;
+
+const signedOut = { status: "signed-out", reason: "UNAUTHENTICATED" } as const;
+
+async function seed<User>(
+  hasCookie: boolean,
+  ask: () => Promise<Response>,
+): Promise<SeededSession<User>> {
+  if (!hasCookie) return signedOut;
+  try {
+    const response = await ask();
+    if (response.ok) return { status: "signed-in", user: (await response.json()) as User };
+    // 403 is a guest who hasn't confirmed yet: left to the browser, which knows that state.
+    return response.status === 401 ? signedOut : null;
+  } catch {
+    return null;
+  }
+}
+
+export type SiteSessions = { customer: SeededSession<Customer>; guest: SeededSession<Guest> };
+
+export async function siteSessions(): Promise<SiteSessions> {
+  const [jar, list] = await Promise.all([cookies(), headers()]);
+  const api = hc<AppType>(internalEndpoint, {
+    headers: Object.fromEntries(forwardedHeaders(list)),
+  });
+  const init = { init: { signal: AbortSignal.timeout(5_000) } };
+  const [customer, guest] = await Promise.all([
+    seed<Customer>(jar.has("customer_access") || jar.has("customer_refresh"), () =>
+      api.v1.site.auth.session.$get({}, init),
+    ),
+    seed<Guest>(jar.has("guest_session"), () => api.v1.site.guest.$get({}, init)),
+  ]);
+  return { customer, guest };
 }
