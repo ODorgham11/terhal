@@ -132,18 +132,41 @@ export function RequireStaff({
   );
 }
 
-export function RequireCustomer({ children }: RequireProps<Customer>) {
+export function RequireCustomer({
+  loading,
+  children,
+}: RequireProps<Customer> & Pick<GuardProps<Customer>, "loading">) {
   return (
-    <SessionGuard session={useCustomerSession()} signIn={siteRoutes.signIn}>
+    <SessionGuard session={useCustomerSession()} signIn={siteRoutes.signIn} loading={loading}>
       {children}
     </SessionGuard>
   );
 }
 
-// A guest booking without an account: no session sends them to enter their details, an unconfirmed one to the code.
-export function RequireGuest({ children }: RequireProps<Guest>) {
+export type Booker = { kind: "customer"; user: Customer } | { kind: "guest"; user: Guest };
+
+// Who's booking on the site: the signed-in customer, or else a guest who confirmed their phone. Either can see and
+// cancel their trips; anyone else goes to sign in.
+export function useBooker(): SessionState<Booker> {
+  const customer = useCustomerSession();
+  const guest = useGuest();
+  if (customer.status === "signed-in") {
+    return { status: "signed-in", user: { kind: "customer", user: customer.user } };
+  }
+  if (customer.status === "loading" || guest.status === "loading") return { status: "loading" };
+  if (guest.status === "signed-in" && guest.user.verified) {
+    return { status: "signed-in", user: { kind: "guest", user: guest.user } };
+  }
+  if (customer.status === "error") return customer;
+  return { status: "signed-out", reason: "UNAUTHENTICATED" };
+}
+
+export function RequireBooker({
+  loading,
+  children,
+}: RequireProps<Booker> & Pick<GuardProps<Booker>, "loading">) {
   return (
-    <SessionGuard session={useGuest()} signIn={siteRoutes.guest} verify={siteRoutes.guestVerify}>
+    <SessionGuard session={useBooker()} signIn={siteRoutes.signIn} loading={loading}>
       {children}
     </SessionGuard>
   );

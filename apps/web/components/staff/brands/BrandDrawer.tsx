@@ -1,5 +1,6 @@
 "use client";
 
+import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { Controller } from "react-hook-form";
 import { IconEye } from "@tabler/icons-react";
@@ -61,6 +62,7 @@ export function BrandDrawer({ brand, open, onOpenChange }: Props) {
 
 function BrandFields({ brand, onDone }: { brand?: Brand; onDone: () => void }) {
   const t = useTranslations("staff.brands.form");
+  const whatsapp = useWhatsApp();
   const client = useQueryClient();
   const form = useZodForm(BrandForm, {
     defaultValues: {
@@ -135,20 +137,23 @@ function BrandFields({ brand, onDone }: { brand?: Brand; onDone: () => void }) {
             {...form.register("website")}
           />
         </FormField>
-        <FormField
-          name="whatsappPhoneNumberId"
-          label={t("whatsappSender")}
-          optional
-          hint={t("whatsappSenderHint")}
-          className="sm:col-span-2"
-        >
-          <Input
-            dir="ltr"
-            inputMode="numeric"
-            autoComplete="off"
-            {...form.register("whatsappPhoneNumberId")}
-          />
-        </FormField>
+        {/* The brand's own WhatsApp sender waits for launch (PRELAUNCH); a saved one is kept as is. */}
+        {whatsapp && (
+          <FormField
+            name="whatsappPhoneNumberId"
+            label={t("whatsappSender")}
+            optional
+            hint={t("whatsappSenderHint")}
+            className="sm:col-span-2"
+          >
+            <Input
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="off"
+              {...form.register("whatsappPhoneNumberId")}
+            />
+          </FormField>
+        )}
       </div>
       <Switch
         label={t("isDefault")}
@@ -195,12 +200,13 @@ function BrandPreview({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("staff.brands.form");
+  const whatsapp = useWhatsApp();
   const name = values.nameEn || t("namePlaceholder");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         title={t("previewDialogTitle")}
-        description={t("previewDialogDescription")}
+        description={t(whatsapp ? "previewDialogDescription" : "previewDialogDescriptionPlain")}
         className="max-w-lg"
       >
         <section className="flex flex-col gap-2">
@@ -221,16 +227,18 @@ function BrandPreview({
             </div>
           </div>
         </section>
-        <section className="flex flex-col gap-2">
-          <h3 className="text-[0.8125rem] font-medium text-muted">{t("previewDriver")}</h3>
-          <div className="rounded-xl bg-primary-soft/60 p-4 text-sm text-foreground">
-            {t("previewWhatsApp", { name })}
-            <br />—{" "}
-            {[values.nameEn, values.phone && displayPhone(values.phone)]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-        </section>
+        {whatsapp && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-[0.8125rem] font-medium text-muted">{t("previewDriver")}</h3>
+            <div className="rounded-xl bg-primary-soft/60 p-4 text-sm text-foreground">
+              {t("previewWhatsApp", { name })}
+              <br />—{" "}
+              {[values.nameEn, values.phone && displayPhone(values.phone)]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+          </section>
+        )}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="secondary">{t("closePreview")}</Button>

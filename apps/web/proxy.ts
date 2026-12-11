@@ -1,9 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sectionOf, type Section } from "@/lib/hosts";
 import { forwardedHeaders, internalEndpoint } from "@/lib/api/server";
-import { adminRoutes, staffRoutes, withNext } from "@/lib/session/routes";
+import { adminRoutes, siteRoutes, staffRoutes, withNext } from "@/lib/session/routes";
 
 type Gated = "admin" | "staff";
+// Each audience's cookies (`${cookie}_access`, `${cookie}_refresh`) and its refresh route, /v1/${api}/auth/refresh.
+type Audience = { cookie: string; api: string };
+const audiences: Record<Gated | "site", Audience> = {
+  admin: { cookie: "admin", api: "admin" },
+  staff: { cookie: "staff", api: "staff" },
+  site: { cookie: "customer", api: "site" },
+};
+
+// The customer site is open to everyone except these pages (and what's under them), which need a customer, or for
+// trips a guest who booked.
+const siteGated = [siteRoutes.trips, siteRoutes.account];
+const siteGuestOk = [siteRoutes.trips];
+const under = (pathname: string, paths: string[]) =>
+  paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 // The admin and dashboard hosts: each serves one audience, whose session cookies the API sets on that host. Their sign-in
 // pages, and the pages there that don't need a session. Everything else on those hosts is behind sign-in.
@@ -38,8 +52,9 @@ const staticFile = /\.(?:ico|png|jpe?g|gif|webp|avif|svg|txt|xml|webmanifest|wof
 // every path means one host's pages can't be reached from another. Each host's /api goes to the API before this runs
 // (the edge Caddy, or next.config.ts in development).
 //
-// On the admin and dashboard hosts this also settles the session before the page renders, so a signed-in page comes
-// back signed in and anyone else goes straight to sign in, instead of a skeleton while the browser asks. It only looks
+// On the admin and dashboard hosts, and the site's own account pages, this also settles the session before the page
+// renders, so a signed-in page comes back signed in and anyone else goes straight to sign in, instead of a skeleton while
+// the browser asks. It only looks
 // at the cookies (and refreshes an expired access token): the layouts and the API still check the session itself.
 export async function proxy(request: NextRequest) {
   const section = sectionOf(request.headers.get("host"));
@@ -49,25 +64,44 @@ export async function proxy(request: NextRequest) {
 
   // Static files and the pages open to anyone pass. Files by a known extension, not any dot: a page path with a dot in it
   // (dashboard.terhal.co/trips/a.b) must still go through sign in.
-  if (!isGated(section) || gates[section].open.includes(pathname) || staticFile.test(pathname)) {
+  if (staticFile.test(pathname)) return NextResponse.rewrite(url);
+
+  // On the site only the gated pages send anyone away; every other page is open, but still gets a fresh token so it
+  // renders signed in. A guest's session (an opaque cookie, no refresh) is enough for their trips.
+  let gated: boolean;
+  if (section === "site") {
+    gated =
+      under(pathname, siteGated) &&
+      !(under(pathname, siteGuestOk) && request.cookies.has("guest_session"));
+  } else if (isGated(section)) {
+    if (gates[section].open.includes(pathname)) return NextResponse.rewrite(url);
+    gated = true;
+  } else {
     return NextResponse.rewrite(url);
   }
+  const audience = audiences[section];
+  const signIn = section === "site" ? siteRoutes.signIn : gates[section].signIn;
 
   const toSignIn = (setCookie: string[] = []) => {
+    if (!gated) {
+      const response = NextResponse.rewrite(url);
+      for (const cookie of setCookie) response.headers.append("set-cookie", cookie);
+      return response;
+    }
     const response = NextResponse.redirect(
-      new URL(withNext(gates[section].signIn, `${pathname}${search}`), request.url),
+      new URL(withNext(signIn, `${pathname}${search}`), request.url),
     );
     for (const cookie of setCookie) response.headers.append("set-cookie", cookie);
     return response;
   };
 
-  const access = request.cookies.get(`${section}_access`)?.value;
+  const access = request.cookies.get(`${audience.cookie}_access`)?.value;
   if (access && !expiresSoon(access)) return NextResponse.rewrite(url);
 
-  const refreshToken = request.cookies.get(`${section}_refresh`)?.value;
+  const refreshToken = request.cookies.get(`${audience.cookie}_refresh`)?.value;
   if (!refreshToken) return toSignIn();
 
-  const refreshed = await refresh(section, refreshToken, request.headers);
+  const refreshed = await refresh(audience, refreshToken, request.headers);
   // Refused: the session is over, or this request lost a race to a refresh that already rotated the token. Either way
   // sign in sorts it out, and sends anyone whose browser has the new cookies straight back.
   // The API's answer comes along: it clears the cookies of an account that can't be used any more.
@@ -111,7 +145,7 @@ type Refreshed =
 const recent = new Map<string, Promise<Refreshed>>();
 const REUSE_MS = 10_000;
 
-const refresh = (audience: Gated, token: string, from: Headers) => {
+const refresh = (audience: Audience, token: string, from: Headers) => {
   const known = recent.get(token);
   if (known) return known;
 
@@ -121,12 +155,12 @@ const refresh = (audience: Gated, token: string, from: Headers) => {
   return pending;
 };
 
-const send = async (audience: Gated, token: string, from: Headers): Promise<Refreshed> => {
+const send = async (audience: Audience, token: string, from: Headers): Promise<Refreshed> => {
   let response: Response;
   try {
-    response = await fetch(`${internalEndpoint}/v1/${audience}/auth/refresh`, {
+    response = await fetch(`${internalEndpoint}/v1/${audience.api}/auth/refresh`, {
       method: "POST",
-      headers: forwardedHeaders(from, `${audience}_refresh=${token}`),
+      headers: forwardedHeaders(from, `${audience.cookie}_refresh=${token}`),
       signal: AbortSignal.timeout(5_000),
     });
   } catch {

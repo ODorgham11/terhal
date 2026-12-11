@@ -21,12 +21,15 @@ export const staffRoutes = {
 
 export const siteRoutes = {
   home: "/",
+  book: "/book",
+  trips: "/trips",
+  trip: (id: string) => `/trips/${id}`,
+  account: "/account",
   signIn: "/sign-in",
-  // A customer who signed up confirms their email here.
-  verify: "/verify",
-  // Where a guest enters their details to book without an account, and confirms the emailed code.
-  guest: "/guest",
-  guestVerify: "/guest/verify",
+  signUp: "/sign-up",
+  forgotPassword: "/forgot-password",
+  // The emailed link: the API builds it as /reset-password?token=.
+  resetPassword: "/reset-password",
 } as const;
 
 // The page to come back to after signing in, carried as ?next=. Only a path on this host: never another origin

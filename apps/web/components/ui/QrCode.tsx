@@ -15,7 +15,7 @@ type QrCodeProps = {
 };
 
 // Drawn in the browser, so a secret like an authenticator's never goes to a third-party QR service. Always dark on
-// white, even in dark mode: scanners expect it. Show the same value as text next to it for people who can't scan.
+// white, whatever the theme: scanners expect it. Show the same value as text next to it for people who can't scan.
 export function QrCode({ value, label, size = 192, className }: QrCodeProps) {
   const [rendered, setRendered] = useState<{ value: string; svg: string } | null>(null);
 
