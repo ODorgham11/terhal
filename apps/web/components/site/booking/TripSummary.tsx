@@ -175,7 +175,7 @@ export function TripSummary({
               className={cn(
                 "tracking-tight transition-[font-size] duration-200",
                 total !== null
-                  ? "font-display text-[32px] leading-10"
+                  ? "font-display text-2xl leading-8"
                   : "text-base font-semibold text-muted",
               )}
             >
