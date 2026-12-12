@@ -172,9 +172,16 @@ describe("the s3 driver", () => {
 describe("configuration", () => {
   // Loads env.ts in a fresh process, which exits when the variables are invalid.
   const start = (overrides: Record<string, string>) =>
+    // Node itself with tsx's loader rather than `pnpm exec tsx`: on Windows pnpm is pnpm.cmd, which Node won't start
+    // without a shell, and a shell would mangle the script's quotes and `=>`.
     spawnSync(
-      "pnpm",
-      ["exec", "tsx", "-e", "import('./src/platform/config/env.ts').then(() => console.log('ok'))"],
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "-e",
+        "import('./src/platform/config/env.ts').then(() => console.log('ok'))",
+      ],
       { env: { ...process.env, ...overrides }, encoding: "utf8" },
     );
 
