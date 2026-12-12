@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,7 +22,9 @@ export default async function setup() {
   const storageDir = await mkdtemp(join(tmpdir(), "terhal-storage-"));
 
   const template = postgres.getConnectionUri();
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
+  // One fixed command line run through the shell, so it also works on Windows, where pnpm is pnpm.cmd and Node only
+  // starts it through a shell.
+  execSync("pnpm exec prisma migrate deploy", {
     env: { ...process.env, DATABASE_URL: template, DATABASE_URL_UNPOOLED: template },
     stdio: "pipe",
   });
