@@ -6,6 +6,10 @@ import { outerRing, polygonText, simplifyRing, type Geometry } from "../domain/o
 import { forget } from "../../../platform/cache/cache";
 import { LOOKUP_TAG } from "../../../platform/cache/tags";
 
+// Seeds run from a laptop against a remote database, often just woken up: each step's few round trips can take far longer
+// than an API request's, so their transactions get room the app's don't.
+export const SEED_TRANSACTION = { maxWait: 60_000, timeout: 120_000 };
+
 export interface GovernorateFeature {
   iso: string;
   geometry: Geometry;
@@ -88,7 +92,7 @@ export const seedGovernorates = async (
         tx,
       );
       result.outlined.push(governorate.nameEn);
-    });
+    }, SEED_TRANSACTION);
   }
 
   // The outlines went in as raw SQL, which the client's write hook doesn't see.

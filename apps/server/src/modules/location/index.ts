@@ -3,4 +3,5 @@
 export { coveringLocationId, resolvePin } from "./application/coverage";
 export { chainsOf, flexibleGovernorate, isLiveLocation, resolvedFrom } from "./application/queries";
 export { seedGovernorates, type GovernorateFeature } from "./application/seed-governorates";
+export { seedLocations, seedPlaces } from "./application/seed-locations";
 export { adminLocationRoutes, siteLocationRoutes, staffLocationRoutes } from "./http/routes";
