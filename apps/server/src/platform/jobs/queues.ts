@@ -10,7 +10,7 @@ export interface JobData {
   trips: Record<string, never>;
   // The fleet module's scheduled jobs (sweep-uploads).
   fleet: Record<string, never>;
-  // The analytics module's monthly report (monthly-report).
+  // The analytics module's monthly report (monthly-report) and the cars' mileage reports (mileage-reports).
   analytics: Record<string, never>;
   // The notifications module's jobs, told apart by the job's name: `deliver` sends one delivery row, `remind` checks a
   // trip's reminder when it's due, and the scheduled `sweep-notifications` queues what the outbox holds.

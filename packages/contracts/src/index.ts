@@ -3,6 +3,7 @@
 export * from "./account";
 export * from "./admin";
 export * from "./analytics";
+export * from "./mileage";
 export * from "./audit";
 export * from "./brands";
 export * from "./cars";

@@ -226,8 +226,12 @@ describe("the monthly report job", () => {
     await scheduleAnalyticsJobs(queues.analytics, now);
     await scheduleAnalyticsJobs(queues.analytics, now);
 
-    const schedulers = await queues.analytics.getJobSchedulers();
-    expect(schedulers).toHaveLength(1);
+    const all = await queues.analytics.getJobSchedulers();
+    expect(all.map((scheduler) => scheduler.key).sort()).toEqual([
+      "mileage-reports",
+      MONTHLY_REPORT_JOB,
+    ]);
+    const schedulers = all.filter((scheduler) => scheduler.key === MONTHLY_REPORT_JOB);
     expect(schedulers[0]).toMatchObject({
       key: MONTHLY_REPORT_JOB,
       name: MONTHLY_REPORT_JOB,
@@ -253,7 +257,11 @@ describe("the monthly report job", () => {
     // The catch-up job for October, added once.
     const catchUp = await queues.analytics.getJob(`${MONTHLY_REPORT_JOB}-2026-10`);
     expect(catchUp?.name).toBe(MONTHLY_REPORT_JOB);
-    expect(await queues.analytics.getWaitingCount()).toBe(1);
+    // The catch-up, and the mileage reports' first run (an `every` schedule starts straight away).
+    expect((await queues.analytics.getWaiting()).map((job) => job.name).sort()).toEqual([
+      "mileage-reports",
+      MONTHLY_REPORT_JOB,
+    ]);
   });
 
   it("writes the previous month's report once, skipping a month that has one", async () => {
