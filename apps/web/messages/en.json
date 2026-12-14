@@ -1323,7 +1323,10 @@
             "CASH_AT_OFFICE": "Cash at the office",
             "TRANSFER": "Bank transfer",
             "CARD": "Card"
-          }
+          },
+          "route": "Route",
+          "extraStops": "{count, plural, one {# extra pickup point} other {# extra pickup points}} × {price}",
+          "waiting": "Waiting past the included hours, {duration}"
         },
         "assignment": {
           "title": "Assignment",
@@ -1496,7 +1499,9 @@
         "payment": "Payment",
         "noPayment": "Not set",
         "paid": "Paid",
-        "brand": "Send messages under"
+        "brand": "Send messages under",
+        "extraStops": "Extra pickup points",
+        "extraStopsHint": "{price} each, on top of the price. The driver's report has the final count."
       }
     },
     "list": {
