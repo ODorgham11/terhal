@@ -7,6 +7,7 @@ import {
   IconBuildingStore,
   IconCalendar,
   IconCar,
+  IconClockPlay,
   IconLink,
   IconLuggage,
   IconUnlink,
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { call, staffApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { usePhoneLink } from "@/components/providers/Prelaunch";
+import { useDuration } from "../AutoRunFields";
 import { useLocalName, useTripDates } from "../format";
 import { TripStatusBadge } from "../TripStatusBadge";
 
@@ -348,7 +350,15 @@ export function AssignmentCard({
   const t = useTranslations("staff.trips.detail.assignment");
   const phoneLink = usePhoneLink();
   const assignment = useTranslations("staff.trips.assignment");
+  const autoRun = useTranslations("staff.trips.autoRun");
+  const duration = useDuration();
   const empty = !trip.driver && !trip.vehicle && !trip.office;
+  // How it starts and ends: automatically after its duration, or by hand.
+  const running = !trip.autoRun
+    ? autoRun("off")
+    : trip.durationMinutes === null
+      ? autoRun("needsDuration")
+      : autoRun("on", { duration: duration(trip.durationMinutes) });
 
   return (
     <SectionCard
@@ -409,6 +419,10 @@ export function AssignmentCard({
           )}
         </ul>
       )}
+      <p className="flex items-center gap-2 text-xs text-muted">
+        <IconClockPlay aria-hidden className="size-4 shrink-0" stroke={1.75} />
+        {running}
+      </p>
     </SectionCard>
   );
 }
