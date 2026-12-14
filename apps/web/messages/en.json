@@ -2460,13 +2460,17 @@
         "return": "Book a return trip",
         "returnHint": "Same route, reversed. It's priced and assigned separately.",
         "returnDate": "Return date",
-        "returnTime": "Return time"
+        "returnTime": "Return time",
+        "extraStops": "Extra pickup points",
+        "returnExtraStops": "Extra pickup points on the way back",
+        "extraStopsHint": "{price} each, on top of the price."
       },
       "quote": {
         "title": "Quote",
         "pickRoute": "Pick a pickup and a drop-off to see the price.",
         "outbound": "Outbound",
         "return": "Return",
+        "extraStops": "{count, plural, one {# extra pickup point} other {# extra pickup points}}",
         "total": "Total",
         "onRequest": "Price on request",
         "price": "Price",

@@ -10,6 +10,8 @@ import { IconArrowsExchange, IconChevronRight } from "@tabler/icons-react";
 import {
   carBodies,
   carCapacity,
+  EXTRA_STOPS_MAX,
+  extrasOf,
   fitsCar,
   type CarBody,
   type CustomerDetail,
@@ -25,7 +27,7 @@ import { CustomerPicker } from "@/components/staff/booking/CustomerPicker";
 import { PlaceField, type Place } from "@/components/staff/booking/PlaceField";
 import { Stepper } from "@/components/staff/booking/Stepper";
 import { PRICE } from "@/components/staff/pricing/PriceDrawer";
-import { tripClassesQuery } from "@/components/staff/queries";
+import { extraRatesQuery, tripClassesQuery } from "@/components/staff/queries";
 import {
   AutoRunFields,
   autoRunInput,
@@ -94,6 +96,10 @@ function Booking({ customerId }: { customerId?: string }) {
   const [returnTime, setReturnTime] = useState("18:00");
   const [price, setPrice] = useState("");
   const [returnPrice, setReturnPrice] = useState("");
+  // Pickup points beyond the first, each leg its own, charged on top of the price (docs/decisions.md, Extras).
+  const [extraStops, setExtraStops] = useState(0);
+  const [returnExtraStops, setReturnExtraStops] = useState(0);
+  const rates = useQuery(extraRatesQuery).data;
   const [backdated, setBackdated] = useState(false);
   // On by default: the trip starts at pickup and ends after its duration once it's assigned.
   const [autoRun, setAutoRun] = useState(() => autoRunOf(null));
@@ -149,9 +155,20 @@ function Booking({ customerId }: { customerId?: string }) {
   const inPast = pickupAt !== null && pickupAt.getTime() < Date.now();
   const outboundPrice = cleanPrice(price) || option?.price || null;
   const backPrice = withReturn ? cleanPrice(returnPrice) || option?.returnPrice || null : null;
+  const stops = extraStops + (withReturn ? returnExtraStops : 0);
+  const extrasPrice = rates
+    ? Number(
+        extrasOf({
+          stops,
+          waitingMinutes: 0,
+          extraStopRate: rates.extraStop,
+          waitingHourRate: rates.waitingHour,
+        }).total,
+      )
+    : 0;
   const total =
     outboundPrice && (!withReturn || backPrice)
-      ? Number(outboundPrice) + Number(backPrice ?? 0)
+      ? Number(outboundPrice) + Number(backPrice ?? 0) + extrasPrice
       : null;
 
   const problems = {
@@ -196,10 +213,12 @@ function Booking({ customerId }: { customerId?: string }) {
             brandId: chosenBrand,
             backdated: inPast,
             ...autoRunInput(autoRun),
+            ...(extraStops > 0 && { extraStops }),
             ...(withReturn &&
               returnAt && {
                 return: {
                   pickupDate: returnAt.toISOString(),
+                  ...(returnExtraStops > 0 && { extraStops: returnExtraStops }),
                   ...(cleanPrice(returnPrice) && {
                     totalPrice: Number(cleanPrice(returnPrice)).toFixed(2),
                   }),
@@ -450,6 +469,12 @@ function Booking({ customerId }: { customerId?: string }) {
                 placeholder={t("extras.notesPlaceholder")}
               />
             </Field>
+            <ExtraStopsField
+              label={t("extras.extraStops")}
+              value={extraStops}
+              onChange={setExtraStops}
+              rate={rates?.extraStop}
+            />
             <AutoRunFields
               value={autoRun}
               onChange={setAutoRun}
@@ -481,6 +506,14 @@ function Booking({ customerId }: { customerId?: string }) {
                     <Field label={t("extras.returnTime")}>
                       <TimePicker value={returnTime} onChange={setReturnTime} step={15} />
                     </Field>
+                    <div className="sm:col-span-2">
+                      <ExtraStopsField
+                        label={t("extras.returnExtraStops")}
+                        value={returnExtraStops}
+                        onChange={setReturnExtraStops}
+                        rate={rates?.extraStop}
+                      />
+                    </div>
                   </div>
                 </motion.div>
               )}
@@ -501,6 +534,7 @@ function Booking({ customerId }: { customerId?: string }) {
             listPrice={option?.price ?? null}
             listReturnPrice={option?.returnPrice ?? null}
             withReturn={withReturn}
+            extras={stops > 0 ? { stops, price: extrasPrice.toFixed(2) } : null}
             total={total}
           >
             <Field
@@ -576,6 +610,7 @@ function QuoteCard({
   listPrice,
   listReturnPrice,
   withReturn,
+  extras,
   total,
   children,
 }: {
@@ -590,6 +625,7 @@ function QuoteCard({
   listPrice: string | null;
   listReturnPrice: string | null;
   withReturn: boolean;
+  extras: { stops: number; price: string } | null;
   total: number | null;
   children: ReactNode;
 }) {
@@ -635,6 +671,14 @@ function QuoteCard({
           <div className="flex flex-col gap-3">
             {leg(t("outbound"), pickup, dropoff, when, listPrice)}
             {withReturn && leg(t("return"), dropoff, pickup, returnWhen, listReturnPrice)}
+            {extras && (
+              <div className="flex justify-between gap-3 text-sm">
+                <span className="text-muted">{t("extraStops", { count: extras.stops })}</span>
+                <span className="font-medium text-foreground tabular-nums">
+                  {price(extras.price)}
+                </span>
+              </div>
+            )}
             <div className="flex items-baseline justify-between border-t border-border pt-3">
               <span className="text-base font-semibold text-foreground">{t("total")}</span>
               <span className="text-xl font-semibold text-foreground tabular-nums">
@@ -648,5 +692,27 @@ function QuoteCard({
       </Swap>
       {children}
     </SectionCard>
+  );
+}
+
+// Extra pickup points for one leg, with what each costs.
+function ExtraStopsField({
+  label,
+  value,
+  onChange,
+  rate,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  rate: string | undefined;
+}) {
+  const t = useTranslations("staff.booking.extras");
+  const { price } = useTripDates();
+  return (
+    <div className="flex flex-col gap-1.5 sm:max-w-56">
+      <Stepper label={label} value={value} onChange={onChange} max={EXTRA_STOPS_MAX} />
+      {rate && <p className="text-xs text-muted">{t("extraStopsHint", { price: price(rate) })}</p>}
+    </div>
   );
 }
