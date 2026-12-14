@@ -744,6 +744,57 @@ describe("round-trip prices", () => {
   });
 });
 
+describe("the extras' rates", () => {
+  it("are the defaults until saved, then the saved ones, audited", async () => {
+    const { agent, staff } = await signedInStaff(["pricing"]);
+    const read = async () =>
+      (await (await agent.request("/v1/staff/pricing/extras")).json()) as {
+        extraStop: string;
+        waitingHour: string;
+        includedWaitingMinutes: number;
+        updatedAt: string | null;
+      };
+    expect(await read()).toEqual({
+      extraStop: "100.00",
+      waitingHour: "150.00",
+      includedWaitingMinutes: 180,
+      updatedAt: null,
+    });
+
+    const saved = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "120", waitingHour: "0" },
+    });
+    expect(saved.status).toBe(200);
+    expect(await read()).toMatchObject({ extraStop: "120.00", waitingHour: "0.00" });
+    expect(
+      await prisma.auditLog.findFirstOrThrow({
+        where: { action: auditActions.EXTRA_RATES_UPDATED },
+      }),
+    ).toMatchObject({
+      staffId: staff.id,
+      before: { extraStop: "100.00", waitingHour: "150.00" },
+      after: { extraStop: "120.00", waitingHour: "0.00" },
+    });
+
+    const bad = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "-5", waitingHour: "150" },
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("are read with `trips` and changed only with `pricing`", async () => {
+    const { agent } = await signedInStaff(["trips"]);
+    expect((await agent.request("/v1/staff/pricing/extras")).status).toBe(200);
+    const put = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "120", waitingHour: "150" },
+    });
+    expect(put.status).toBe(403);
+  });
+});
+
 describe("the CSV export", () => {
   it("downloads every row with names, safe for spreadsheets", async () => {
     const { agent } = await signedInStaff(["pricing"]);

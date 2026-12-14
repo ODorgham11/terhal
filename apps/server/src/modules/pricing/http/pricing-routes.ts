@@ -3,9 +3,11 @@ import {
   BulkPricing,
   BulkPricingResult,
   CreatePricing,
+  ExtraRates,
   ListPricing,
   PricingCreated,
   PricingRow,
+  UpdateExtraRates,
   UpdatePricing,
   page,
 } from "@terhal/contracts";
@@ -25,6 +27,7 @@ import {
   listPricing,
   updatePricing,
 } from "../application/pricing";
+import { extraRates, setExtraRates } from "../application/extras";
 import { IdParam, perStaff, security, signedIn, staffActor } from "./shared";
 
 const tags = ["Pricing"];
@@ -49,6 +52,36 @@ const exportCsv = createRoute({
       description: "The price list",
       content: { "text/csv": { schema: z.string() } },
     },
+    ...signedIn,
+    429: problemResponse("RATE_LIMITED"),
+  },
+});
+
+const getRates = createRoute({
+  method: "get",
+  path: "/staff/pricing/extras",
+  tags,
+  summary: "Read the extras' rates",
+  description:
+    "What an extra pickup point and an hour of waiting past the included hours cost, on every route. Trips copy them when booked. Needs `pricing` or `trips`.",
+  middleware: read,
+  security,
+  responses: { 200: { description: "The rates", ...json(ExtraRates) }, ...signedIn },
+});
+
+const putRates = createRoute({
+  method: "put",
+  path: "/staff/pricing/extras",
+  tags,
+  summary: "Change the extras' rates",
+  description:
+    "From the next booking on; trips already booked keep theirs. Zero turns a charge off. Needs `pricing`.",
+  middleware: write,
+  security,
+  request: body(UpdateExtraRates),
+  responses: {
+    200: { description: "Saved", ...json(ExtraRates) },
+    400: problemResponse("VALIDATION_FAILED"),
     ...signedIn,
     429: problemResponse("RATE_LIMITED"),
   },
@@ -159,6 +192,10 @@ export const pricingRoutes = createRouter()
         "Content-Disposition": 'attachment; filename="pricing.csv"',
         "Cache-Control": "no-store",
       }) as unknown as Response & TypedResponse<string, 200, "text">,
+  )
+  .openapi(getRates, async (c) => c.json(await extraRates(), 200))
+  .openapi(putRates, async (c) =>
+    c.json(await setExtraRates(c.req.valid("json"), staffActor(c)), 200),
   )
   .openapi(list, async (c) => c.json(await listPricing(c.req.valid("query")), 200))
   .openapi(create, async (c) =>
