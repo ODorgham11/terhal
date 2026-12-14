@@ -10,7 +10,7 @@ import {
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { chainsOf, flexibleGovernorate, resolvePin } from "../../location/index";
-import { optionKey, pickPrices, walkOrder, type Place } from "../domain/walk";
+import { optionKey, pickPrices, returnLegPrice, walkOrder, type Place } from "../domain/walk";
 import { cached } from "../../../platform/cache/cache";
 import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
@@ -39,13 +39,26 @@ const pricesBetween = async (
       from: { deletedAt: null },
       to: { deletedAt: null },
     },
-    select: { fromId: true, toId: true, classId: true, car: true, price: true },
+    select: {
+      fromId: true,
+      toId: true,
+      classId: true,
+      car: true,
+      price: true,
+      roundTripPrice: true,
+    },
   });
   return pickPrices(
-    rows.map((row) => ({ ...row, price: row.price.toFixed(2) })),
+    rows.map((row) => ({
+      ...row,
+      price: row.price.toFixed(2),
+      roundTripPrice: row.roundTripPrice?.toFixed(2) ?? null,
+    })),
     walkOrder(pickup, dropoff),
   );
 };
+
+const ids = (chain: readonly Place[]) => chain.map((place) => place.id);
 
 const outOfCoverage = (end: "pickup" | "dropoff", leg: Leg) =>
   new AppError({
@@ -116,44 +129,78 @@ export const quote = async (request: QuoteRequest): Promise<Quote> => {
       )
     : null;
 
+  const backChains = back && { pickup: chainOf(back.pickup), dropoff: chainOf(back.dropoff) };
   const [classes, prices, returnPrices] = await Promise.all([
     liveClasses(),
     pricesBetween(chainOf(outbound.pickup), chainOf(outbound.dropoff)),
-    back ? pricesBetween(chainOf(back.pickup), chainOf(back.dropoff)) : null,
+    backChains ? pricesBetween(backChains.pickup, backChains.dropoff) : null,
   ]);
 
   return {
     ...outbound,
     return: back,
     options: classes.flatMap((tripClass) =>
-      carBodies.map((car) => ({
-        class: tripClass,
-        car,
-        fits: fitsCar(car, request),
-        price: prices.get(optionKey(tripClass.id, car)) ?? null,
-        returnPrice: returnPrices?.get(optionKey(tripClass.id, car)) ?? null,
-      })),
+      carBodies.map((car) => {
+        const key = optionKey(tripClass.id, car);
+        const there = prices.get(key);
+        const returnLeg = backChains
+          ? returnLegPrice(
+              there,
+              { pickup: ids(backChains.pickup), dropoff: ids(backChains.dropoff) },
+              returnPrices?.get(key),
+            )
+          : { price: null, roundTripPrice: null };
+        return {
+          class: tripClass,
+          car,
+          fits: fitsCar(car, request),
+          price: there?.price ?? null,
+          returnPrice: returnLeg.price,
+          roundTripPrice: returnLeg.roundTripPrice,
+        };
+      }),
     ),
   };
 };
 
-// The current price of one option between two resolved places, for booking to compare with the price the customer saw
-// (Q4: expectedPrice, PRICE_CHANGED). Null when there's no price, the class is archived or either place is unknown.
-export const priceFor = async ({
-  pickupId,
-  dropoffId,
+interface Route {
+  pickupId: string;
+  dropoffId: string;
+}
+
+// The current price of each leg of one option between resolved places, for booking to compare with the prices the
+// customer saw (Q4: expectedPrice, PRICE_CHANGED): the return by the same rule as the quote's. Null when there's no
+// price, the class is archived or a place is unknown.
+export const pricesFor = async ({
+  outbound,
+  back,
   classId,
   car,
 }: {
-  pickupId: string;
-  dropoffId: string;
+  outbound: Route;
+  back: Route | null;
   classId: string;
   car: CarBody;
-}): Promise<string | null> => {
-  const chains = await chainsOf([pickupId, dropoffId]);
-  const pickup = chains.get(pickupId);
-  const dropoff = chains.get(dropoffId);
-  if (!pickup || !dropoff) return null;
-  const prices = await pricesBetween(pickup, dropoff, { classId, car });
-  return prices.get(optionKey(classId, car)) ?? null;
+}): Promise<{ outbound: string | null; return: string | null }> => {
+  const chains = await chainsOf(
+    [outbound, back].flatMap((route) => (route ? [route.pickupId, route.dropoffId] : [])),
+  );
+  const pricesOf = async ({ pickupId, dropoffId }: Route) => {
+    const pickup = chains.get(pickupId);
+    const dropoff = chains.get(dropoffId);
+    if (!pickup || !dropoff) return undefined;
+    const prices = await pricesBetween(pickup, dropoff, { classId, car });
+    return prices.get(optionKey(classId, car));
+  };
+  const [there, reverse] = await Promise.all([pricesOf(outbound), back && pricesOf(back)]);
+  if (!back) return { outbound: there?.price ?? null, return: null };
+  const returnLeg = returnLegPrice(
+    there,
+    {
+      pickup: ids(chains.get(back.pickupId) ?? []),
+      dropoff: ids(chains.get(back.dropoffId) ?? []),
+    },
+    reverse ?? undefined,
+  );
+  return { outbound: there?.price ?? null, return: returnLeg.price };
 };
