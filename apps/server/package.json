@@ -18,7 +18,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
-    "db:seed:governorates": "tsx prisma/seed-governorates.ts",
+    "db:seed:locations": "tsx prisma/seed-locations.ts",
     "db:seed:reference": "tsx prisma/seed-reference.ts",
     "env:secrets": "tsx scripts/env-secrets.ts",
     "whatsapp:templates": "tsx scripts/whatsapp-templates.ts",

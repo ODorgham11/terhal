@@ -1,5 +1,5 @@
 // Fills a local database with about a year of sample trips, so the analytics page, the trip lists and the fleet pages
-// have something to show. Run with `pnpm --filter @terhal/server db:seed:reference`, after `db:seed:governorates` and once a
+// have something to show. Run with `pnpm --filter @terhal/server db:seed:reference`, after `db:seed:locations` and once a
 // staff member and a trip class exist (the trips are booked by the first staff member).
 //
 // Local development only: it refuses unless APP_ENV is development and DATABASE_URL points at this machine, and it
@@ -114,7 +114,7 @@ const main = async () => {
   const placeByName = new Map(places.map((place) => [place.nameEn, place]));
   const missing = Object.keys(centres).filter((name) => !placeByName.has(name));
   if (missing.length > 0) {
-    throw new Error(`Run db:seed:governorates first; missing: ${missing.join(", ")}.`);
+    throw new Error(`Run db:seed:locations first; missing: ${missing.join(", ")}.`);
   }
 
   // The fleet: four of the company's drivers and cars, and an office with one of each.

@@ -1,13 +1,15 @@
-// Loads Egypt's 27 governorates and their outlines. Run with
-//   pnpm --filter @terhal/server db:seed:governorates <path to the GeoJSON>
+// Loads everything the platform serves: Egypt's 27 governorates and their outlines, then the client's places under them
+// (src/modules/location/domain/places.ts), with Cairo, Giza and Alexandria bookable as a whole. Run with
+//   pnpm --filter @terhal/server db:seed:locations <path to the GeoJSON>
 // The file is geoBoundaries' ADM1 release for Egypt (gbOpen, derived from OpenStreetMap, ODbL 1.0), not kept in the repo:
 //   curl -L -o egypt-adm1.geojson \
 //     https://github.com/wmgeolab/geoBoundaries/raw/9469f09/releaseData/gbOpen/EGY/ADM1/geoBoundaries-EGY-ADM1.geojson
 // (https://www.geoboundaries.org/api/current/gbOpen/EGY/ADM1/ names the current file as gjDownloadURL.)
-// Idempotent: governorates are matched by name, created when missing, and an outline is only written when it changed.
+// Idempotent: governorates and places are matched by name and created when missing; an outline is only written when it
+// changed, and a place already there (its center or radius perhaps corrected by staff) is left alone.
 // Outlines are simplified to at most 300 points, rounded to 5 decimals, and only a multipolygon's largest part is kept.
 import { readFile } from "node:fs/promises";
-import { seedGovernorates, type GovernorateFeature } from "../src/modules/location/index";
+import { seedLocations, type GovernorateFeature } from "../src/modules/location/index";
 import { exitScript } from "../src/platform/lifecycle/exit-script";
 
 interface FeatureCollection {
@@ -22,7 +24,7 @@ const main = async () => {
   const path = process.argv[2] ?? process.env.GOVERNORATES_GEOJSON;
   if (!path) {
     throw new Error(
-      "Pass the geoBoundaries GeoJSON's path (or set GOVERNORATES_GEOJSON). See the top of prisma/seed-governorates.ts.",
+      "Pass the geoBoundaries GeoJSON's path (or set GOVERNORATES_GEOJSON). See the top of prisma/seed-locations.ts.",
     );
   }
 
@@ -37,14 +39,17 @@ const main = async () => {
       : [],
   );
 
-  const result = await seedGovernorates(features);
-  console.log(`Created: ${result.created.join(", ") || "none"}.`);
-  console.log(`Outlines written: ${result.outlined.join(", ") || "none"}.`);
-  console.log(`Outlines unchanged: ${String(result.unchanged.length)}.`);
-  if (result.missing.length > 0) {
-    console.log(`No outline in the file for: ${result.missing.join(", ")}.`);
+  const { governorates, places } = await seedLocations(features);
+  console.log(`Governorates created: ${governorates.created.join(", ") || "none"}.`);
+  console.log(`Outlines written: ${governorates.outlined.join(", ") || "none"}.`);
+  console.log(`Outlines unchanged: ${String(governorates.unchanged.length)}.`);
+  if (governorates.missing.length > 0) {
+    console.log(`No outline in the file for: ${governorates.missing.join(", ")}.`);
     process.exitCode = 1;
   }
+  console.log(`Places created: ${places.created.join(", ") || "none"}.`);
+  console.log(`Places already there: ${String(places.existing.length)}.`);
+  console.log(`Bookable as a whole: ${places.flexible.join(", ") || "no change"}.`);
 };
 
 main()
