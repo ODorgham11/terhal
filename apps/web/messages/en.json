@@ -514,6 +514,7 @@
         "outbound": "{class} {car}, one way",
         "returnLeg": "The way back",
         "total": "Total",
+        "roundTrip": "The round-trip price: the way back costs less.",
         "onRequest": "On request",
         "payDriver": "Pay the driver in cash when you ride.",
         "requestHint": "We don't have a set price for this route yet. We send you one to accept before we confirm.",
