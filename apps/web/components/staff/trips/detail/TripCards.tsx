@@ -315,9 +315,25 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
   );
 }
 
+// The trip's price plus its extras, in pounds with two places.
+const charged = (price: string, extras: string) =>
+  ((Math.round(Number(price) * 100) + Math.round(Number(extras) * 100)) / 100).toFixed(2);
+
+function Line({ label, amount }: { label: string; amount: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-medium text-foreground tabular-nums">{amount}</dd>
+    </div>
+  );
+}
+
 export function PriceCard({ trip }: { trip: TripDetail }) {
   const t = useTranslations("staff.trips.detail.price");
   const { price } = useTripDates();
+  const duration = useDuration();
+  const extras = trip.extras;
+  const hasExtras = Number(extras.total) > 0;
 
   return (
     <SectionCard title={t("title")} contentClassName="gap-1">
@@ -325,10 +341,28 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
         <p className="text-sm font-medium text-accent">{t("requested")}</p>
       ) : (
         <p className="text-2xl leading-8 font-semibold text-foreground tabular-nums">
-          {price(trip.totalPrice)}
+          {price(charged(trip.totalPrice, extras.total))}
         </p>
       )}
       <p className="text-xs text-muted">{t(`states.${trip.priceState}`)}</p>
+      {hasExtras && (
+        // What the total is made of: the route's price and each extra (docs/decisions.md, Extras).
+        <dl className="mt-2 flex flex-col gap-1.5 border-t border-border pt-3 text-sm">
+          {trip.totalPrice !== null && <Line label={t("route")} amount={price(trip.totalPrice)} />}
+          {extras.stops > 0 && (
+            <Line
+              label={t("extraStops", { count: extras.stops, price: price(extras.extraStopRate) })}
+              amount={price(extras.stopsPrice)}
+            />
+          )}
+          {extras.chargedWaitingMinutes > 0 && (
+            <Line
+              label={t("waiting", { duration: duration(extras.chargedWaitingMinutes) })}
+              amount={price(extras.waitingPrice)}
+            />
+          )}
+        </dl>
+      )}
       {trip.paymentMethod && (
         <p className="text-sm text-foreground">
           {t(`payment.${trip.paymentMethod}`)}
