@@ -8,6 +8,7 @@ import {
 import type { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
+import { validationFailed } from "../../../platform/errors/validation";
 import { assignableFleet, lockAssignees } from "../../fleet/index";
 import { LIVE_STATUSES, conflictWindow } from "../domain/rules";
 import { changeTrip, type TripEventData } from "./events";
@@ -51,7 +52,8 @@ const conflictsAround = async (
 // locked first, so an archive can't slip in between the check and the write (A5). The vehicle must be the trip's body
 // or larger (A2 b). With an office, the driver and vehicle are optional and must come through it (A4 a; the
 // Trip_assignment_matches_office trigger backs this up). A newly set driver or vehicle with another live trip within
-// 3 hours is refused with the clashes unless acknowledged (A3). A new driver revokes the report link (D1 b).
+// 3 hours is refused with the clashes unless acknowledged (A3). A new driver revokes the report link (D1 b). The
+// automatic start and its duration are set with it, when given (docs/decisions.md, Automatic trips).
 export const assignTrip = async (id: string, staffId: string, input: AssignTrip) => {
   const wanted = {
     driverId: input.driverId ?? null,
@@ -116,9 +118,25 @@ export const assignTrip = async (id: string, staffId: string, input: AssignTrip)
         }
         acknowledged = conflicts;
         driverChanged = wanted.driverId !== current.driverId;
+
+        // Turning the automatic start on needs a duration, given now or already on the trip.
+        const duration =
+          input.durationMinutes === undefined ? current.durationMinutes : input.durationMinutes;
+        if (input.autoRun === true && duration === null) {
+          throw validationFailed([
+            {
+              in: "json",
+              code: "custom",
+              path: "durationMinutes",
+              message: "Give a duration to start and end the trip automatically.",
+            },
+          ]);
+        }
       },
       set: (current) => ({
         ...wanted,
+        ...(input.autoRun !== undefined && { autoRun: input.autoRun }),
+        ...(input.durationMinutes !== undefined && { durationMinutes: input.durationMinutes }),
         // The report link belongs to the driver it was sent to.
         ...(wanted.driverId !== current.driverId && {
           reportTokenHash: null,

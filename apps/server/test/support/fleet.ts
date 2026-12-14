@@ -66,12 +66,16 @@ export const createTrip = async ({
   vehicleId,
   officeId,
   pickupDate = new Date(Date.now() + 24 * 60 * 60 * 1000),
+  autoRun,
+  durationMinutes,
 }: {
   status?: "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "AWAITING_REPORT" | "COMPLETED" | "CANCELLED";
   driverId?: string;
   vehicleId?: string;
   officeId?: string;
   pickupDate?: Date;
+  autoRun?: boolean;
+  durationMinutes?: number;
 }) => {
   const booker =
     (await prisma.staff.findFirst({ where: { email: "booker@terhal.co" } })) ??
@@ -97,6 +101,8 @@ export const createTrip = async ({
       clientName: "Client",
       clientPhone: "+201000000000",
       pickupDate,
+      autoRun,
+      durationMinutes,
       smallLuggage: 0,
       mediumLuggage: 0,
       largeLuggage: 0,

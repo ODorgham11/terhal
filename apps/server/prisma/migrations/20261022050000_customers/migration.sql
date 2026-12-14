@@ -75,6 +75,12 @@ CREATE INDEX "Customer_email_idx" ON "Customer"("email");
 CREATE INDEX "Customer_phone_idx" ON "Customer"("phone");
 
 -- CreateIndex
+CREATE INDEX "Customer_createdAt_id_idx" ON "Customer"("createdAt" DESC, "id" DESC);
+
+-- CreateIndex
+CREATE INDEX "Customer_status_createdAt_id_idx" ON "Customer"("status", "createdAt" DESC, "id" DESC);
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Customer_passwordResetHash_key" ON "Customer"("passwordResetHash");
 
 -- CreateIndex
@@ -125,3 +131,12 @@ CREATE UNIQUE INDEX "Customer_pending_phone" ON "Customer" ("phone")
 -- An active account was confirmed through at least one of its contacts.
 ALTER TABLE "Customer" ADD CONSTRAINT "Customer_active_verified"
     CHECK ("status" <> 'ACTIVE' OR num_nonnulls("emailVerifiedAt", "phoneVerifiedAt") >= 1);
+
+-- Wrong codes are counted up from zero.
+ALTER TABLE "Customer" ADD CONSTRAINT "Customer_verificationAttempts_nonnegative"
+    CHECK ("verificationAttempts" >= 0);
+ALTER TABLE "GuestSession" ADD CONSTRAINT "GuestSession_verificationAttempts_nonnegative"
+    CHECK ("verificationAttempts" >= 0);
+
+-- Searching a customer by part of their name, phone or email (see Location_search_trgm_idx).
+CREATE INDEX "Customer_search_trgm_idx" ON "Customer" USING gin ("search" gin_trgm_ops);

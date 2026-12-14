@@ -130,6 +130,20 @@ describe("the analytics figures", () => {
     expect(result.costs.total).toBe("450.50");
   });
 
+  it("counts a trip's extras in its revenue, booked value and what's unpaid", async () => {
+    const { agent } = await signedInStaff(["analytics"]);
+    const { last } = await november();
+    await prisma.trip.update({ where: { id: last.id }, data: { extrasPrice: "165.00" } });
+
+    const result = await figures(agent, "from=2026-11-01&to=2026-11-30&groupBy=month");
+    expect(result.totals).toMatchObject({
+      revenue: "1665.00",
+      bookedValue: "2465.00",
+      unpaid: { trips: 1, amount: "665.00" },
+    });
+    expect(result.trend[0]).toMatchObject({ revenue: "1665.00" });
+  });
+
   it("buckets the trend by Cairo day and by Sunday weeks, empty buckets included", async () => {
     const { agent } = await signedInStaff(["analytics"]);
     await november();

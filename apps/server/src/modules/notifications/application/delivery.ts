@@ -14,6 +14,8 @@ import { dashboardTripLink, tripLink } from "./trips";
 
 const email = async (deliveryId: string, recipient: string, notification: Notification) => {
   const data = notification.data as unknown as NoticeData;
+  // Only trip notices are emailed: a car's milestone has no deliveries.
+  if (notification.kind === "CAR_MILESTONE") throw new Error("A car's milestone is never emailed.");
   const { html } = renderNotification(notification.kind, notification.locale, data);
   // A branded trip's email comes from the brand (its domain verified with Resend); otherwise from Terhal's address.
   const brand = data.brand;

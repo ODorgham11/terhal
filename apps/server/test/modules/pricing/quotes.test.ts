@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { priceFor } from "../../../src/modules/pricing/index";
+import { pricesFor } from "../../../src/modules/pricing/index";
 import { prisma } from "../../../src/platform/db/prisma";
 import { resetDatabase } from "../../support/database";
 import { SITE_ORIGIN, createAgent } from "../../support/http";
@@ -51,9 +51,16 @@ const world = async () => {
   return { cairo, alexandria, maadi, degla, smouha, economy, vip };
 };
 
-const price = (fromId: string, toId: string, classId: string, value: string, car = "SEDAN") =>
+const price = (
+  fromId: string,
+  toId: string,
+  classId: string,
+  value: string,
+  car = "SEDAN",
+  roundTripPrice: string | null = null,
+) =>
   prisma.pricing.create({
-    data: { fromId, toId, classId, car: car as "SEDAN", price: value },
+    data: { fromId, toId, classId, car: car as "SEDAN", price: value, roundTripPrice },
   });
 
 interface Option {
@@ -62,6 +69,7 @@ interface Option {
   fits: boolean;
   price: string | null;
   returnPrice: string | null;
+  roundTripPrice: string | null;
 }
 
 const ask = async (json: Record<string, unknown>) => {
@@ -209,6 +217,59 @@ describe("quotes", () => {
     expect(sedan(elsewhere.options as Option[])?.returnPrice).toBe("800.00");
   });
 
+  it("price a return that comes back the same way from the route's round trip", async () => {
+    const { cairo, alexandria, degla, smouha, economy } = await world();
+    await price(cairo.id, alexandria.id, economy.id, "1700", "SEDAN", "3050");
+    // More specific than the round trip's row, but a return within its places still takes the round trip.
+    await price(smouha.id, degla.id, economy.id, "750");
+
+    const reversed = (await ask({ pickup: pins.degla, dropoff: pins.smouha, return: {} })).body;
+    expect(sedan(reversed.options as Option[])).toMatchObject({
+      price: "1700.00",
+      returnPrice: "1350.00",
+      roundTripPrice: "3050.00",
+    });
+
+    // Anywhere in Alexandria back to anywhere in Cairo is the same way.
+    const nearby = (
+      await ask({
+        pickup: pins.degla,
+        dropoff: pins.smouha,
+        return: { pickup: pins.alexandriaOnly, dropoff: pins.cairoOnly },
+      })
+    ).body;
+    expect(sedan(nearby.options as Option[])).toMatchObject({
+      returnPrice: "1350.00",
+      roundTripPrice: "3050.00",
+    });
+    // Without a return there's no round trip.
+    const oneWay = (await ask({ pickup: pins.degla, dropoff: pins.smouha })).body;
+    expect(sedan(oneWay.options as Option[])).toMatchObject({
+      returnPrice: null,
+      roundTripPrice: null,
+    });
+  });
+
+  it("price a return that leaves the round trip's places from the reverse route", async () => {
+    const { cairo, alexandria, degla, smouha, economy } = await world();
+    // The round trip is between Degla and Smouha only.
+    await price(degla.id, smouha.id, economy.id, "1500", "SEDAN", "2600");
+    await price(alexandria.id, cairo.id, economy.id, "800");
+
+    const elsewhere = (
+      await ask({
+        pickup: pins.degla,
+        dropoff: pins.smouha,
+        return: { pickup: pins.alexandriaOnly, dropoff: pins.cairoOnly },
+      })
+    ).body;
+    expect(sedan(elsewhere.options as Option[])).toMatchObject({
+      price: "1500.00",
+      returnPrice: "800.00",
+      roundTripPrice: null,
+    });
+  });
+
   it("refuse a pin outside coverage and two pins in the same place", async () => {
     await world();
 
@@ -312,18 +373,45 @@ describe("quotes", () => {
   });
 });
 
-describe("priceFor", () => {
+describe("pricesFor", () => {
   it("recomputes one option's price for booking", async () => {
     const { cairo, alexandria, degla, smouha, economy, vip } = await world();
     await price(cairo.id, alexandria.id, economy.id, "1000");
     await price(cairo.id, alexandria.id, vip.id, "2000");
 
-    const option = { pickupId: degla.id, dropoffId: smouha.id, car: "SEDAN" as const };
-    expect(await priceFor({ ...option, classId: economy.id })).toBe("1000.00");
-    expect(await priceFor({ ...option, classId: vip.id, car: "SUV" })).toBeNull();
+    const option = {
+      outbound: { pickupId: degla.id, dropoffId: smouha.id },
+      back: null,
+      car: "SEDAN" as const,
+    };
+    const outbound = async (overrides: Partial<Parameters<typeof pricesFor>[0]>) =>
+      (await pricesFor({ ...option, classId: economy.id, ...overrides })).outbound;
+    expect(await outbound({})).toBe("1000.00");
+    expect(await outbound({ classId: vip.id, car: "SUV" })).toBeNull();
 
     await prisma.tripClass.update({ where: { id: vip.id }, data: { archivedAt: new Date() } });
-    expect(await priceFor({ ...option, classId: vip.id })).toBeNull();
-    expect(await priceFor({ ...option, pickupId: "nope", classId: economy.id })).toBeNull();
+    expect(await outbound({ classId: vip.id })).toBeNull();
+    expect(await outbound({ outbound: { pickupId: "nope", dropoffId: smouha.id } })).toBeNull();
+  });
+
+  it("prices the return like the quote: from the round trip, or the reverse route", async () => {
+    const { cairo, alexandria, degla, smouha, economy, vip } = await world();
+    await price(cairo.id, alexandria.id, economy.id, "1700", "SEDAN", "3050");
+    await price(cairo.id, alexandria.id, vip.id, "2000");
+    await price(alexandria.id, cairo.id, vip.id, "1800");
+
+    const legs = {
+      outbound: { pickupId: degla.id, dropoffId: smouha.id },
+      back: { pickupId: smouha.id, dropoffId: degla.id },
+      car: "SEDAN" as const,
+    };
+    expect(await pricesFor({ ...legs, classId: economy.id })).toEqual({
+      outbound: "1700.00",
+      return: "1350.00",
+    });
+    expect(await pricesFor({ ...legs, classId: vip.id })).toEqual({
+      outbound: "2000.00",
+      return: "1800.00",
+    });
   });
 });

@@ -12,6 +12,7 @@ CREATE TABLE "Location" (
     "latitude" DECIMAL(9,6),
     "longitude" DECIMAL(9,6),
     "radius" INTEGER,
+    "flexible" BOOLEAN NOT NULL DEFAULT false,
     "deletedAt" TIMESTAMP(3),
     "deletedWithId" TEXT,
     "search" TEXT NOT NULL DEFAULT '',
@@ -116,3 +117,16 @@ CREATE UNIQUE INDEX "Location_live_sibling_nameEn" ON "Location" (coalesce("pare
     WHERE "deletedAt" IS NULL;
 CREATE UNIQUE INDEX "Location_live_sibling_nameAr" ON "Location" (coalesce("parentId", ''), search_normalize("nameAr"))
     WHERE "deletedAt" IS NULL;
+
+-- A flexible governorate can be booked as a whole: "Alexandria" as a trip's pickup or drop-off, the exact spot agreed
+-- with the client by the driver. Only a governorate with its outline can be (the outline's centre pins such a trip on a
+-- map); districts and areas are always bookable by their centre, so the flag means nothing for them and stays off.
+ALTER TABLE "Location" ADD CONSTRAINT "Location_flexible" CHECK (
+    NOT "flexible" OR ("locality" = 'GOVERNORATE' AND "boundary" IS NOT NULL)
+);
+
+-- Searching inside text (contains, which is LIKE or ILIKE '%…%') can't use a B-tree. Trigram indexes serve it for 3
+-- characters and more: locations here, customers and trips in their migrations. Not in schema.prisma (Prisma can't
+-- declare operator classes without a preview feature), like the partial indexes.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX "Location_search_trgm_idx" ON "Location" USING gin ("search" gin_trgm_ops);

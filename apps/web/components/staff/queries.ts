@@ -38,3 +38,10 @@ export const tripClassesQuery = queryOptions({
   queryFn: () => call(staffApi["trip-classes"].$get({ query: {} })),
   staleTime: 5 * 60_000,
 });
+
+// The extras' rates: what an extra pickup point and an hour of waiting cost on every route.
+export const extraRatesQuery = queryOptions({
+  queryKey: ["staff", "pricing", "extras"],
+  queryFn: () => call(staffApi.pricing.extras.$get()),
+  staleTime: 5 * 60_000,
+});

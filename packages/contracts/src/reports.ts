@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CarBody } from "./cars";
+import { ExtraStops, WaitingMinutes } from "./extras";
 import { Latitude, Longitude } from "./locations";
 import { Locale } from "./locale";
 import { MAX_PRICE, Price } from "./pricing";
@@ -181,6 +182,14 @@ const checkStops = (
 const Stops = z
   .array(ReportStop, { error: "Stops are required (an empty list when none)." })
   .max(REPORT_MAX_STOPS, `A report has ${String(REPORT_MAX_STOPS)} stops at most.`);
+// The driver's extras: the extra pickup points made (left out keeps the booked count) and the time spent waiting.
+const reportExtras = {
+  extraStops: ExtraStops.nullable()
+    .optional()
+    .meta({ description: "Extra pickup points made. Left out or null, the booked count stands." }),
+  waitingMinutes: WaitingMinutes.default(0),
+};
+
 const Expenses = z
   .array(ReportExpense, { error: "Expenses are required (an empty list when none)." })
   .max(REPORT_MAX_EXPENSES, `A report has ${String(REPORT_MAX_EXPENSES)} expenses at most.`);
@@ -201,6 +210,7 @@ export const SubmitReport = z
     endedAt: Instant("End time"),
     endMileage: Mileage("End mileage"),
     cashCollected: Cash,
+    ...reportExtras,
     stops: Stops,
     expenses: Expenses,
   })
@@ -240,6 +250,8 @@ export const TripReport = z
     endedAt: z.iso.datetime(),
     endMileage: z.int(),
     cashCollected: z.string().meta({ example: "1500.00" }),
+    extraStops: z.int().nullable(),
+    waitingMinutes: z.int(),
     stops: z.array(
       z.object({
         id: z.string(),
@@ -295,6 +307,7 @@ export const RunTripReport = z
     dropoffAt: Instant("Drop-off time"),
     dropoffMileage: Mileage("Drop-off mileage"),
     cashCollected: Cash,
+    ...reportExtras,
     stops: Stops,
     expenses: Expenses,
   })
@@ -456,6 +469,7 @@ const DriverTripBase = z.object({
   largeLuggage: z.int(),
   mediumLuggage: z.int(),
   smallLuggage: z.int(),
+  extraStops: z.int().meta({ description: "Extra pickup points booked, to prefill the report." }),
   car: CarBody,
   class: z.object({ nameEn: z.string(), nameAr: z.string() }),
   notes: z.string().nullable(),

@@ -2,7 +2,7 @@
 CREATE TYPE "CarBody" AS ENUM ('SEDAN', 'SUV', 'MINIVAN', 'VAN');
 
 -- CreateEnum
-CREATE TYPE "DriverTransactionType" AS ENUM ('TRIP_FEE', 'EXPENSE_REIMBURSEMENT', 'CASH_COLLECTED', 'PAYOUT', 'ADJUSTMENT');
+CREATE TYPE "DriverTransactionType" AS ENUM ('TRIP_FEE', 'EXPENSE_REIMBURSEMENT', 'CASH_COLLECTED', 'PAYOUT', 'CASH_HANDED_IN', 'ADJUSTMENT');
 
 -- CreateTable
 CREATE TABLE "Office" (
@@ -85,6 +85,21 @@ CREATE TABLE "VehicleImage" (
     CONSTRAINT "VehicleImage_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "VehicleImageUpload" (
+    "id" TEXT NOT NULL,
+    "vehicleId" TEXT NOT NULL,
+    "staffId" TEXT NOT NULL,
+    "bucket" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "contentType" TEXT NOT NULL,
+    "size" INTEGER NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "VehicleImageUpload_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "Office_name_key" ON "Office"("name");
 
@@ -110,6 +125,9 @@ CREATE INDEX "DriverTransaction_driverId_createdAt_idx" ON "DriverTransaction"("
 CREATE INDEX "DriverTransaction_tripId_idx" ON "DriverTransaction"("tripId");
 
 -- CreateIndex
+CREATE INDEX "DriverTransaction_staffId_idx" ON "DriverTransaction"("staffId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Vehicle_plateNumber_key" ON "Vehicle"("plateNumber");
 
 -- CreateIndex
@@ -123,6 +141,18 @@ CREATE UNIQUE INDEX "VehicleImage_key_key" ON "VehicleImage"("key");
 
 -- CreateIndex
 CREATE INDEX "VehicleImage_vehicleId_idx" ON "VehicleImage"("vehicleId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "VehicleImageUpload_key_key" ON "VehicleImageUpload"("key");
+
+-- CreateIndex
+CREATE INDEX "VehicleImageUpload_vehicleId_idx" ON "VehicleImageUpload"("vehicleId");
+
+-- CreateIndex
+CREATE INDEX "VehicleImageUpload_staffId_idx" ON "VehicleImageUpload"("staffId");
+
+-- CreateIndex
+CREATE INDEX "VehicleImageUpload_expiresAt_idx" ON "VehicleImageUpload"("expiresAt");
 
 -- AddForeignKey
 ALTER TABLE "Office" ADD CONSTRAINT "Office_locationId_fkey" FOREIGN KEY ("locationId") REFERENCES "Location"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -142,6 +172,12 @@ ALTER TABLE "Vehicle" ADD CONSTRAINT "Vehicle_officeId_fkey" FOREIGN KEY ("offic
 -- AddForeignKey
 ALTER TABLE "VehicleImage" ADD CONSTRAINT "VehicleImage_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+-- AddForeignKey
+ALTER TABLE "VehicleImageUpload" ADD CONSTRAINT "VehicleImageUpload_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "VehicleImageUpload" ADD CONSTRAINT "VehicleImageUpload_staffId_fkey" FOREIGN KEY ("staffId") REFERENCES "Staff"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
 -- Only an external driver or vehicle can come through an office. Prisma can't express this, so the database holds it.
 ALTER TABLE "Driver" ADD CONSTRAINT "Driver_office_is_external"
     CHECK ("officeId" IS NULL OR "isExternal");
@@ -149,14 +185,16 @@ ALTER TABLE "Driver" ADD CONSTRAINT "Driver_office_is_external"
 ALTER TABLE "Vehicle" ADD CONSTRAINT "Vehicle_office_is_external"
     CHECK ("officeId" IS NULL OR "isExternal");
 
--- Each kind of ledger entry moves the balance one way: fees and reimbursements raise what the company owes the driver,
--- cash collected and payouts lower it, an adjustment goes either way but is never zero.
+-- Each kind of ledger entry moves the balance one way: fees, reimbursements and cash the driver hands in (the company's
+-- cash they were holding) raise what the company owes the driver, cash collected and payouts lower it, an adjustment
+-- goes either way but is never zero.
 ALTER TABLE "DriverTransaction" ADD CONSTRAINT "DriverTransaction_sign" CHECK (
     CASE "type"
         WHEN 'TRIP_FEE' THEN "amount" > 0
         WHEN 'EXPENSE_REIMBURSEMENT' THEN "amount" > 0
         WHEN 'CASH_COLLECTED' THEN "amount" < 0
         WHEN 'PAYOUT' THEN "amount" < 0
+        WHEN 'CASH_HANDED_IN' THEN "amount" > 0
         ELSE "amount" <> 0
     END
 );
@@ -211,3 +249,26 @@ CREATE TRIGGER "Driver_amount_owed_from_ledger"
 
 -- A vehicle has at most 5 images, ordered from 0 (the cover).
 ALTER TABLE "VehicleImage" ADD CONSTRAINT "VehicleImage_position" CHECK ("position" BETWEEN 0 AND 4);
+
+-- The same bounds as the contracts' VehicleFields.
+ALTER TABLE "Vehicle" ADD CONSTRAINT "Vehicle_year_range"
+    CHECK ("year" IS NULL OR "year" BETWEEN 1980 AND 2100);
+
+-- A national ID is an Egyptian one: exactly 14 digits.
+ALTER TABLE "Driver" ADD CONSTRAINT "Driver_national_id_format"
+    CHECK ("nationalId" IS NULL OR "nationalId" ~ '^[0-9]{14}$');
+
+-- One driver per national ID and per licence, archived ones included (as with the phone): an archived driver comes
+-- back by restoring them, not by adding them again. Licence numbers match whatever their case.
+CREATE UNIQUE INDEX "Driver_nationalId_key" ON "Driver"("nationalId");
+CREATE UNIQUE INDEX "Driver_licenseNumber_key" ON "Driver"(lower("licenseNumber"));
+
+-- An internal driver needs a licence number and expiry; an external one can go without (docs/decisions.md, Licences).
+ALTER TABLE "Driver" ADD CONSTRAINT "Driver_internal_license"
+    CHECK ("isExternal" OR ("licenseNumber" IS NOT NULL AND "licenseExpiresAt" IS NOT NULL));
+
+-- An upload's type and size, as its link was signed for: JPEG, PNG or WebP, 5 MB at most.
+ALTER TABLE "VehicleImageUpload" ADD CONSTRAINT "VehicleImageUpload_size"
+    CHECK ("size" > 0 AND "size" <= 5242880);
+ALTER TABLE "VehicleImageUpload" ADD CONSTRAINT "VehicleImageUpload_content_type"
+    CHECK ("contentType" IN ('image/jpeg', 'image/png', 'image/webp'));

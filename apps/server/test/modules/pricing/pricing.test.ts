@@ -55,6 +55,7 @@ describe("adding prices", () => {
         class: { id: economy.id, nameEn: "Economy", nameAr: "اقتصادي", archived: false },
         car: "SEDAN",
         price: "1250.00",
+        roundTripPrice: null,
         link: null,
         active: true,
         updatedAt: expect.any(String) as unknown,
@@ -541,6 +542,259 @@ describe("linked return prices", () => {
   });
 });
 
+describe("round-trip prices", () => {
+  const patch = (agent: Agent, id: string, json: Record<string, unknown>) =>
+    agent.request(`/v1/staff/pricing/${id}`, { method: "PATCH", json });
+  const stored = async (id: string) => {
+    const row = await prisma.pricing.findUniqueOrThrow({ where: { id } });
+    return [row.price.toFixed(2), row.roundTripPrice?.toFixed(2) ?? null];
+  };
+  const issuesOf = async (response: Response) =>
+    ((await response.json()) as { errors: { path: string; message: string }[] }).errors;
+
+  it("adds one, more than the price and at most twice it, audited", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const entry = { fromId: cairo.id, toId: alexandria.id, classId: economy.id, car: "SEDAN" };
+
+    for (const roundTripPrice of ["1700", "3401"]) {
+      const refused = await post(agent, { ...entry, price: "1700", roundTripPrice });
+      expect(refused.status).toBe(400);
+      expect((await issuesOf(refused))[0]).toMatchObject({ path: "roundTripPrice" });
+    }
+
+    const response = await post(agent, { ...entry, price: "1700", roundTripPrice: "3050" });
+    expect(response.status).toBe(201);
+    const { data } = (await response.json()) as { data: { roundTripPrice: string }[] };
+    expect(data[0]?.roundTripPrice).toBe("3050.00");
+    expect(
+      await prisma.auditLog.findFirstOrThrow({ where: { action: auditActions.PRICING_CREATED } }),
+    ).toMatchObject({ after: { price: "1700.00", roundTripPrice: "3050.00" } });
+  });
+
+  it("gives a linked way back the same round trip when it's in range for its price", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const entry = { classId: economy.id, car: "SEDAN", price: "1700", bothWays: true };
+
+    const same = await post(agent, {
+      ...entry,
+      fromId: cairo.id,
+      toId: alexandria.id,
+      roundTripPrice: "3050",
+    });
+    const { data } = (await same.json()) as { data: { roundTripPrice: string | null }[] };
+    expect(data.map((row) => row.roundTripPrice)).toEqual(["3050.00", "3050.00"]);
+
+    // ×0.5 makes the way back 850, so 3050 would be more than two of it.
+    const suv = await post(agent, {
+      ...entry,
+      car: "SUV",
+      fromId: cairo.id,
+      toId: alexandria.id,
+      roundTripPrice: "3050",
+      multiplier: "0.5",
+    });
+    const halved = (await suv.json()) as {
+      data: { price: string; roundTripPrice: string | null }[];
+    };
+    expect(halved.data.map((row) => [row.price, row.roundTripPrice])).toEqual([
+      ["1700.00", "3050.00"],
+      ["850.00", null],
+    ]);
+  });
+
+  it("keeps, changes or removes it with the price, dropping it when the price leaves it out of range", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const created = await post(agent, {
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "SEDAN",
+      price: "1700",
+      roundTripPrice: "3050",
+    });
+    const id = ((await created.json()) as { data: { id: string }[] }).data[0]?.id ?? "";
+
+    // Left out, it's kept while it's still in range.
+    expect((await patch(agent, id, { price: "1800" })).status).toBe(200);
+    expect(await stored(id)).toEqual(["1800.00", "3050.00"]);
+    expect((await patch(agent, id, { price: "1800", roundTripPrice: "3200" })).status).toBe(200);
+    expect(await stored(id)).toEqual(["1800.00", "3200.00"]);
+
+    // Sent with a price it doesn't fit: refused.
+    const refused = await patch(agent, id, { price: "1000", roundTripPrice: "3200" });
+    expect(refused.status).toBe(400);
+    expect(await stored(id)).toEqual(["1800.00", "3200.00"]);
+
+    // Left out, a price that makes it out of range drops it, audited.
+    expect((await patch(agent, id, { price: "3500" })).status).toBe(200);
+    expect(await stored(id)).toEqual(["3500.00", null]);
+    expect(
+      await prisma.auditLog.findFirstOrThrow({
+        where: { entityId: id, action: auditActions.PRICING_UPDATED },
+        orderBy: { createdAt: "desc" },
+      }),
+    ).toMatchObject({
+      before: { price: "1800.00", roundTripPrice: "3200.00" },
+      after: { price: "3500.00" },
+    });
+
+    expect((await patch(agent, id, { price: "1700", roundTripPrice: "3000" })).status).toBe(200);
+    expect((await patch(agent, id, { price: "1700", roundTripPrice: null })).status).toBe(200);
+    expect(await stored(id)).toEqual(["1700.00", null]);
+  });
+
+  it("drops a linked partner's round trip when the price it follows leaves it out of range", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const created = await post(agent, {
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "SEDAN",
+      price: "1700",
+      roundTripPrice: "3050",
+      bothWays: true,
+    });
+    const [there, back] = ((await created.json()) as { data: { id: string }[] }).data;
+
+    expect((await patch(agent, there?.id ?? "", { price: "1600" })).status).toBe(200);
+    expect(await stored(back?.id ?? "")).toEqual(["1600.00", "3050.00"]);
+    // At 1500 the way back's 3050 is more than two of it.
+    expect(
+      (await patch(agent, there?.id ?? "", { price: "1500", roundTripPrice: "2900" })).status,
+    ).toBe(200);
+    expect(await stored(back?.id ?? "")).toEqual(["1500.00", null]);
+  });
+
+  it("takes it in a bulk upload: set, kept when left out, removed with null", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    const row = (fields: Record<string, unknown>) => ({
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "SEDAN",
+      price: "1700",
+      ...fields,
+    });
+    const upload = (rows: unknown[]) =>
+      agent.request("/v1/staff/pricing", { method: "PUT", json: { rows } });
+    const id = async () =>
+      (await prisma.pricing.findFirstOrThrow({ where: { fromId: cairo.id } })).id;
+
+    expect(await (await upload([row({ roundTripPrice: "3050" })])).json()).toMatchObject({
+      created: 1,
+    });
+    expect(await stored(await id())).toEqual(["1700.00", "3050.00"]);
+
+    // Only the round trip changes: that's an update.
+    expect(await (await upload([row({ roundTripPrice: "3000" })])).json()).toEqual({
+      created: 0,
+      updated: 1,
+      followed: 0,
+      unchanged: 0,
+    });
+    expect(await (await upload([row({})])).json()).toMatchObject({ unchanged: 1 });
+    expect(await stored(await id())).toEqual(["1700.00", "3000.00"]);
+
+    const refused = await upload([row({ price: "1400", roundTripPrice: "3000" })]);
+    expect(refused.status).toBe(400);
+    expect((await issuesOf(refused))[0]).toMatchObject({ path: "rows.0.roundTripPrice" });
+
+    expect(await (await upload([row({ roundTripPrice: null })])).json()).toMatchObject({
+      updated: 1,
+    });
+    expect(await stored(await id())).toEqual(["1700.00", null]);
+  });
+
+  it("refuses a round trip that a followed price would leave out of range", async () => {
+    const { agent } = await signedInStaff(["pricing"]);
+    const { cairo, alexandria, economy } = await world();
+    await post(agent, {
+      fromId: cairo.id,
+      toId: alexandria.id,
+      classId: economy.id,
+      car: "SEDAN",
+      price: "1700",
+      bothWays: true,
+    });
+    const row = (fromId: string, toId: string, fields: Record<string, unknown>) => ({
+      fromId,
+      toId,
+      classId: economy.id,
+      car: "SEDAN",
+      ...fields,
+    });
+
+    // The way back follows the way there to 1000, so its 3050 can't stand.
+    const refused = await agent.request("/v1/staff/pricing", {
+      method: "PUT",
+      json: {
+        rows: [
+          row(cairo.id, alexandria.id, { price: "1000" }),
+          row(alexandria.id, cairo.id, { price: "1700", roundTripPrice: "3050" }),
+        ],
+      },
+    });
+    expect(refused.status).toBe(400);
+    expect((await issuesOf(refused))[0]).toMatchObject({ path: "rows.1.roundTripPrice" });
+  });
+});
+
+describe("the extras' rates", () => {
+  it("are the defaults until saved, then the saved ones, audited", async () => {
+    const { agent, staff } = await signedInStaff(["pricing"]);
+    const read = async () =>
+      (await (await agent.request("/v1/staff/pricing/extras")).json()) as {
+        extraStop: string;
+        waitingHour: string;
+        includedWaitingMinutes: number;
+        updatedAt: string | null;
+      };
+    expect(await read()).toEqual({
+      extraStop: "100.00",
+      waitingHour: "150.00",
+      includedWaitingMinutes: 180,
+      updatedAt: null,
+    });
+
+    const saved = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "120", waitingHour: "0" },
+    });
+    expect(saved.status).toBe(200);
+    expect(await read()).toMatchObject({ extraStop: "120.00", waitingHour: "0.00" });
+    expect(
+      await prisma.auditLog.findFirstOrThrow({
+        where: { action: auditActions.EXTRA_RATES_UPDATED },
+      }),
+    ).toMatchObject({
+      staffId: staff.id,
+      before: { extraStop: "100.00", waitingHour: "150.00" },
+      after: { extraStop: "120.00", waitingHour: "0.00" },
+    });
+
+    const bad = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "-5", waitingHour: "150" },
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("are read with `trips` and changed only with `pricing`", async () => {
+    const { agent } = await signedInStaff(["trips"]);
+    expect((await agent.request("/v1/staff/pricing/extras")).status).toBe(200);
+    const put = await agent.request("/v1/staff/pricing/extras", {
+      method: "PUT",
+      json: { extraStop: "120", waitingHour: "150" },
+    });
+    expect(put.status).toBe(403);
+  });
+});
+
 describe("the CSV export", () => {
   it("downloads every row with names, safe for spreadsheets", async () => {
     const { agent } = await signedInStaff(["pricing"]);
@@ -557,8 +811,8 @@ describe("the CSV export", () => {
     const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await response.arrayBuffer());
     expect(text.startsWith("﻿")).toBe(true);
     expect(text.slice(1).split("\r\n")).toEqual([
-      "fromId,fromNameEn,fromNameAr,toId,toNameEn,toNameAr,classId,classNameEn,classNameAr,car,price,active",
-      `${sneaky.id},'=HYPERLINK(1),خبيث,${cairo.id},Cairo,القاهرة,${economy.id},Economy,اقتصادي,SEDAN,75.50,true`,
+      "fromId,fromNameEn,fromNameAr,toId,toNameEn,toNameAr,classId,classNameEn,classNameAr,car,price,roundTripPrice,active",
+      `${sneaky.id},'=HYPERLINK(1),خبيث,${cairo.id},Cairo,القاهرة,${economy.id},Economy,اقتصادي,SEDAN,75.50,,true`,
       "",
     ]);
   });

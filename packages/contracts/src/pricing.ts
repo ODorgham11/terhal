@@ -43,6 +43,20 @@ export const ReturnMultiplier = z
   )
   .meta({ id: "ReturnMultiplier", example: "0.70", description: "Way back = way there × this." });
 
+// The round trip's range, relative to the one-way price: more, so the return leg has a price, and at most twice. The
+// database holds the same range (Pricing_round_trip_range).
+export const roundTripProblem = (price: string, roundTrip: string) =>
+  Number(roundTrip) <= Number(price)
+    ? "A round trip must cost more than the one-way price."
+    : Number(roundTrip) > 2 * Number(price)
+      ? "A round trip can cost at most twice the one-way price."
+      : undefined;
+
+const RoundTripPrice = Price.nullable().meta({
+  description:
+    "What the route there and back costs as one booking: the outbound leg costs `price`, the return the rest. More than `price`, at most twice it. Null for none.",
+});
+
 const Id = (label: string) =>
   z
     .string({ error: `${label} is required.` })
@@ -72,6 +86,11 @@ export const PricingRow = z
     }),
     car: CarBody,
     price: z.string().meta({ example: "1250.00" }),
+    roundTripPrice: z.string().nullable().meta({
+      example: "2250.00",
+      description:
+        "What the route there and back costs as one booking, or null. The return leg costs this minus `price`.",
+    }),
     link: z
       .object({
         partnerId: z.string().meta({ description: "The same route reversed." }),
@@ -120,24 +139,38 @@ export type ListPricing = z.output<typeof ListPricing>;
 
 // One price for a route. An area can't be priced to itself (P3: a trip within one area isn't bookable), but a district
 // or a governorate can ("Cairo → Cairo" covers trips across Cairo).
-export const PricingEntry = z.object({
+const pricingEntry = z.object({
   fromId: Id("From"),
   toId: Id("To"),
   classId: Id("Class"),
   car: CarBody,
   price: Price,
+  roundTripPrice: RoundTripPrice.optional(),
 });
+const roundTripInRange = (
+  { price, roundTripPrice }: { price: string; roundTripPrice?: string | null },
+  context: z.core.$RefinementCtx,
+) => {
+  const problem = roundTripPrice && roundTripProblem(price, roundTripPrice);
+  if (problem) context.addIssue({ code: "custom", path: ["roundTripPrice"], message: problem });
+};
+export const PricingEntry = pricingEntry.superRefine(roundTripInRange);
 export type PricingEntry = z.output<typeof PricingEntry>;
 
 const BothWays = z.boolean({ error: "Both ways must be true or false." });
 
-export const CreatePricing = PricingEntry.extend({
-  bothWays: BothWays.default(false).meta({
-    description:
-      "Also add the reverse direction, linked: its price is this one times `multiplier`, and changing either changes the other.",
-  }),
-  multiplier: ReturnMultiplier.optional().meta({ description: "With bothWays; 1 when left out." }),
-}).meta({ id: "CreatePricing" });
+export const CreatePricing = pricingEntry
+  .extend({
+    bothWays: BothWays.default(false).meta({
+      description:
+        "Also add the reverse direction, linked: its price is this one times `multiplier`, and changing either changes the other.",
+    }),
+    multiplier: ReturnMultiplier.optional().meta({
+      description: "With bothWays; 1 when left out.",
+    }),
+  })
+  .superRefine(roundTripInRange)
+  .meta({ id: "CreatePricing" });
 export type CreatePricing = z.output<typeof CreatePricing>;
 
 export const PricingCreated = z
@@ -147,6 +180,10 @@ export const PricingCreated = z
 export const UpdatePricing = z
   .object({
     price: Price,
+    roundTripPrice: RoundTripPrice.optional().meta({
+      description:
+        "What the route there and back costs as one booking; null removes it, left out keeps it (removed if the new price leaves it out of range).",
+    }),
     bothWays: BothWays.optional().meta({
       description:
         "True links this row with the same route reversed (adding that row if it's missing), false unlinks them; left out keeps the link as it is. A linked partner's price follows this one.",
@@ -156,6 +193,7 @@ export const UpdatePricing = z
         "The link's multiplier, way back = way there × this; null resets it to 1. Left out keeps it, or 1 for a new link.",
     }),
   })
+  .superRefine(roundTripInRange)
   .meta({ id: "UpdatePricing" });
 export type UpdatePricing = z.output<typeof UpdatePricing>;
 

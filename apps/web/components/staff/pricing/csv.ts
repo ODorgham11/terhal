@@ -1,4 +1,10 @@
-import { BULK_PRICING_LIMIT, carBodies, type CarBody, type PricingEntry } from "@terhal/contracts";
+import {
+  BULK_PRICING_LIMIT,
+  carBodies,
+  roundTripProblem,
+  type CarBody,
+  type PricingEntry,
+} from "@terhal/contracts";
 
 // Splits CSV text into rows of cells: quoted cells may hold commas, newlines and doubled quotes.
 export function parseCsv(text: string): string[][] {
@@ -42,8 +48,11 @@ export type ImportPlan = {
 
 const REQUIRED = ["fromId", "toId", "classId", "car", "price"] as const;
 
+const PRICE = /^\d{1,7}(\.\d{1,2})?$/;
+
 // The price list export's id, car and price columns, as the bulk upload takes them. Other columns are ignored, so an
-// edited export can be sent back as it is.
+// edited export can be sent back as it is. roundTripPrice is optional: an empty cell removes a route's round trip, and
+// a file without the column (made before it existed) leaves every round trip as it is.
 export function planImport(text: string): ImportPlan {
   const [header = [], ...lines] = parseCsv(text.replace(/^﻿/, ""));
   const columns = header.map((name) => name.trim());
@@ -51,11 +60,13 @@ export function planImport(text: string): ImportPlan {
   if (missingColumns.length > 0) return { entries: [], skipped: [], missingColumns };
 
   const at = (cells: string[], name: string) => (cells[columns.indexOf(name)] ?? "").trim();
+  const hasRoundTrip = columns.includes("roundTripPrice");
   const entries: PricingEntry[] = [];
   const skipped: number[] = [];
   lines.forEach((cells, index) => {
     const car = at(cells, "car").toUpperCase();
     const price = at(cells, "price").replace(/,/g, "");
+    const roundTrip = at(cells, "roundTripPrice").replace(/,/g, "");
     const entry = {
       fromId: at(cells, "fromId"),
       toId: at(cells, "toId"),
@@ -68,13 +79,21 @@ export function planImport(text: string): ImportPlan {
       !entry.toId ||
       !entry.classId ||
       !(carBodies as readonly string[]).includes(car) ||
-      !/^\d{1,7}(\.\d{1,2})?$/.test(price) ||
-      Number(price) <= 0
+      !PRICE.test(price) ||
+      Number(price) <= 0 ||
+      (roundTrip !== "" && (!PRICE.test(roundTrip) || roundTripProblem(price, roundTrip)))
     ) {
       skipped.push(index + 2);
       return;
     }
-    entries.push({ ...entry, car: car as CarBody, price: Number(price).toFixed(2) });
+    entries.push({
+      ...entry,
+      car: car as CarBody,
+      price: Number(price).toFixed(2),
+      ...(hasRoundTrip && {
+        roundTripPrice: roundTrip === "" ? null : Number(roundTrip).toFixed(2),
+      }),
+    });
   });
   return { entries, skipped, missingColumns };
 }

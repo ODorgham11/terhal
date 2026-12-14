@@ -130,7 +130,7 @@
       "BRAND_NAME_TAKEN": "Another active brand already has this name.",
       "PRICING_EXISTS": "This route already has a price for this class and car. Change that price instead.",
       "QUOTE_SAME_PLACE": "The pickup and the drop-off are in the same place. Choose a different drop-off.",
-      "PICKUP_TIME_INVALID": "Choose a pickup time at least 3 hours and at most 90 days ahead, on the quarter hour.",
+      "PICKUP_TIME_INVALID": "Choose a pickup time at least 2 hours and at most 90 days ahead, on the quarter hour.",
       "LOAD_DOES_NOT_FIT": "The passengers or luggage don't fit this car. Choose a bigger one.",
       "PENDING_TRIP_LIMIT": "You already have 3 trips waiting for confirmation. Wait for one to be confirmed, or cancel one.",
       "PRICE_CHANGED": "The price has changed since you saw it. Check the new price and try again.",
@@ -189,7 +189,7 @@
   },
   "site": {
     "title": "Terhal",
-    "description": "Book a car with a driver for trips across Egypt, between cities or across town.",
+    "description": "Book a car with a driver in Alexandria, Cairo, Giza, Beheira, Matrouh, the North Coast and the Red Sea, across town or between cities, at a fixed price.",
     "header": {
       "sections": "Sections",
       "services": "Services",
@@ -360,7 +360,7 @@
         "problems": {
           "missing": "Choose a date and a time.",
           "missingReturn": "Choose when to pick you up for the way back.",
-          "tooSoon": "That's too soon. Book at least 3 hours ahead.",
+          "tooSoon": "That's too soon. Book at least 2 hours ahead.",
           "tooFar": "That's too far ahead. Book up to 90 days ahead.",
           "offGrid": "Choose a time on the quarter hour.",
           "beforeOutbound": "The way back has to be after the first pickup."
@@ -514,6 +514,7 @@
         "outbound": "{class} {car}, one way",
         "returnLeg": "The way back",
         "total": "Total",
+        "roundTrip": "The round-trip price: the way back costs less.",
         "onRequest": "On request",
         "payDriver": "Pay the driver in cash when you ride.",
         "requestHint": "We don't have a set price for this route yet. We send you one to accept before we confirm.",
@@ -718,6 +719,9 @@
       "priceRequestedBody": "We're pricing this trip and send you a price to accept on WhatsApp.",
       "priceBody": "Fixed. Pay the driver in cash at the end of the trip.",
       "priceBodyReturn": "Fixed. Pay the driver in cash at the end of the trip. The return trip is {price}.",
+      "tripPrice": "Trip",
+      "extraStops": "{count, plural, one {# extra pickup point} other {# extra pickup points}} × {price}",
+      "waiting": "Waiting past 3 hours, {hours} h {minutes} min",
       "priceCancelled": "Nothing to pay: this trip is cancelled.",
       "proposed": "We proposed this price. Accept it to have the trip confirmed.",
       "proposedBoth": "We proposed prices for both trips, {price} in all. Accept them to have the booking confirmed.",
@@ -885,6 +889,15 @@
       "vehicleOut": "Picking up the car",
       "theTrip": "The trip",
       "vehicleBack": "Returning the car",
+      "extras": "Extras",
+      "extraStops": "Extra pickup points",
+      "extraStopsHint": "Pickup points beyond the first. It starts at what was booked: change it if plans changed.",
+      "waiting": "Waiting time",
+      "waitingHint": "How long you waited for the passenger in all. The first {hours} hours are included.",
+      "waitingHours": "Hours",
+      "waitingMinutes": "Minutes",
+      "hoursShort": "h",
+      "minutesShort": "min",
       "money": "Cash and expenses",
       "startedAt": "Picked up the car at",
       "vehiclePickup": "Where you picked it up",
@@ -945,6 +958,9 @@
       "distance": "Distance",
       "passenger": "With the passenger",
       "passengerTimes": "{from} – {to}",
+      "extras": "Extras",
+      "extraStops": "{count, plural, =0 {No extra pickup points} one {# extra pickup point} other {# extra pickup points}}",
+      "waited": "Waited {hours} h {minutes} min",
       "cash": "Cash collected",
       "stops": "{count, plural, =0 {No stops} one {# stop} other {# stops}}",
       "expenses": "Expenses",
@@ -1167,6 +1183,21 @@
         "noDriver": "No driver yet",
         "unassigned": "Unassigned"
       },
+      "autoRun": {
+        "label": "Start and end automatically",
+        "description": "Once it's confirmed and assigned, the trip starts at pickup and ends after its duration. Off, the driver or staff start and end it.",
+        "hours": "Duration, hours",
+        "minutes": "Minutes",
+        "hint": "How long the trip takes.",
+        "error": "Give a duration of up to 48 hours.",
+        "minuteOption": "{minutes} min",
+        "hoursShort": "{count} h",
+        "minutesShort": "{count} min",
+        "join": "{hours} {minutes}",
+        "on": "Starts at pickup and ends after {duration}.",
+        "needsDuration": "Set to start automatically, but it needs a duration.",
+        "off": "The driver or staff start and end it."
+      },
       "price": {
         "needsPrice": "Needs a price",
         "proposed": "Proposed, waiting"
@@ -1307,7 +1338,10 @@
             "CASH_AT_OFFICE": "Cash at the office",
             "TRANSFER": "Bank transfer",
             "CARD": "Card"
-          }
+          },
+          "route": "Route",
+          "extraStops": "{count, plural, one {# extra pickup point} other {# extra pickup points}} × {price}",
+          "waiting": "Waiting past the included hours, {duration}"
         },
         "assignment": {
           "title": "Assignment",
@@ -1355,15 +1389,22 @@
           "officeHint": "Their driver and vehicle are optional.",
           "officeLabel": "Office",
           "chooseOffice": "Choose an office",
+          "noOffices": "No partner offices yet.",
           "driver": "Driver",
           "chooseDriver": "Choose a driver",
+          "addDriver": "New driver",
+          "noDrivers": "No drivers to choose. Add one with New driver.",
           "vehicle": "Vehicle",
           "chooseVehicle": "Choose a vehicle",
+          "addVehicle": "New vehicle",
+          "noVehicles": "No vehicles big enough for this trip. Add one with New vehicle.",
           "vehicleHint": "The trip's car or larger.",
-          "busy": "has a trip close by",
+          "busy": "Trip close by",
           "conflictTitle": "Already on a trip within 3 hours",
           "acknowledge": "Assign anyway",
           "conflictRefused": "That driver or vehicle has a trip close by. Tick “Assign anyway” to go ahead.",
+          "addedDriverHidden": "The driver was added but isn't listed for this trip.",
+          "addedVehicleHidden": "The vehicle was added but isn't big enough for this trip, so it isn't listed.",
           "submit": "Save assignment"
         },
         "reportLink": {
@@ -1473,7 +1514,9 @@
         "payment": "Payment",
         "noPayment": "Not set",
         "paid": "Paid",
-        "brand": "Send messages under"
+        "brand": "Send messages under",
+        "extraStops": "Extra pickup points",
+        "extraStopsHint": "{price} each, on top of the price. The driver's report has the final count."
       }
     },
     "list": {
@@ -1554,7 +1597,9 @@
       "clear": "Clear",
       "placeholder": "Search an area, district or governorate",
       "searching": "Searching…",
-      "noResults": "No places match."
+      "noResults": "No places match.",
+      "noneBookable": "No place can be booked yet. In Locations, add districts or areas, or turn on Book the whole governorate for one.",
+      "openLocations": "Open Locations"
     },
     "locations": {
       "localities": {
@@ -1829,6 +1874,14 @@
           "tooBig": "{name} is larger than 5 MB.",
           "added": "{count, plural, one {Photo added} other {# photos added}}",
           "progress": "Uploading {name}, {percent}%"
+        },
+        "mileage": {
+          "title": "Mileage reports",
+          "emptyTitle": "No reports yet",
+          "emptyBody": "One is written every {step} km the car drives, from its drivers' reports. Fleet staff are told when it's ready.",
+          "stretch": "{from} – {to} km",
+          "figures": "{trips, plural, one {# trip} other {# trips}} · {distance} km · {revenue} revenue · {costs} costs",
+          "download": "Download"
         }
       },
       "offices": {
@@ -1897,12 +1950,14 @@
         "class": "Class",
         "car": "Car",
         "price": "Price",
+        "roundTrip": "Round trip",
         "updated": "Updated"
       },
       "empty": "No prices here",
       "emptyHint": "Add a price, import a CSV, or change the filters.",
       "deletedPlace": "deleted",
       "inactive": "Inactive",
+      "roundTripShort": "{price} round trip",
       "rowMenu": "Price actions",
       "deleted": "{count, plural, one {Price deleted} other {# prices deleted}}",
       "deleteTitle": "{count, plural, one {Delete this price?} other {Delete # prices?}}",
@@ -1929,6 +1984,33 @@
         "cancel": "Cancel",
         "submit": "Save price",
         "saved": "{count, plural, one {Price saved} other {# prices saved}}"
+      },
+      "roundTrip": {
+        "label": "Round trip",
+        "hint": "There and back in one booking, if it costs less than two one-way trips. The return costs the rest.",
+        "returnCosts": "The return then costs {price}.",
+        "invalid": "Enter an amount, like 3050.",
+        "tooLow": "Has to be more than the one-way price, {price}.",
+        "tooHigh": "Can be {max} at most, two one-way trips."
+      },
+      "extras": {
+        "title": "Extras",
+        "description": "Charged on top of the route's price, on every route.",
+        "extraStop": "Extra pickup point",
+        "perStop": "{price} each",
+        "waiting": "Waiting past {hours} hours",
+        "perHour": "{price} an hour",
+        "change": "Change rates",
+        "dialogTitle": "Extras' rates",
+        "dialogDescription": "One rate each for every route.",
+        "extraStopLabel": "Each extra pickup point",
+        "extraStopHint": "Staff add them when booking; the driver records how many were made.",
+        "waitingLabel": "Each hour of waiting",
+        "waitingHint": "After the first {hours} hours, charged by the minute, rounded to the nearest 5 EGP. The driver records it.",
+        "booked": "New rates apply to trips booked from now on. 0 turns a charge off.",
+        "cancel": "Cancel",
+        "save": "Save rates",
+        "saved": "Rates saved"
       },
       "import": {
         "title": "Import prices",
@@ -2406,18 +2488,23 @@
         "return": "Book a return trip",
         "returnHint": "Same route, reversed. It's priced and assigned separately.",
         "returnDate": "Return date",
-        "returnTime": "Return time"
+        "returnTime": "Return time",
+        "extraStops": "Extra pickup points",
+        "returnExtraStops": "Extra pickup points on the way back",
+        "extraStopsHint": "{price} each, on top of the price."
       },
       "quote": {
         "title": "Quote",
         "pickRoute": "Pick a pickup and a drop-off to see the price.",
         "outbound": "Outbound",
         "return": "Return",
+        "extraStops": "{count, plural, one {# extra pickup point} other {# extra pickup points}}",
         "total": "Total",
         "onRequest": "Price on request",
         "price": "Price",
         "priceHint": "Left empty, the price list's is used.",
-        "returnPrice": "Return price"
+        "returnPrice": "Return price",
+        "roundTrip": "From the round trip: {price} there and back."
       },
       "onRequest": {
         "title": "If a route has no price",

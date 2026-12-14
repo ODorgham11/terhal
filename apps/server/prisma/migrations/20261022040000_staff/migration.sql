@@ -71,6 +71,9 @@ CREATE UNIQUE INDEX "StaffInvitation_tokenHash_key" ON "StaffInvitation"("tokenH
 -- CreateIndex
 CREATE INDEX "StaffInvitation_email_idx" ON "StaffInvitation"("email");
 
+-- CreateIndex
+CREATE INDEX "StaffInvitation_invitorId_idx" ON "StaffInvitation"("invitorId");
+
 -- AddForeignKey
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_staffId_fkey" FOREIGN KEY ("staffId") REFERENCES "Staff"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

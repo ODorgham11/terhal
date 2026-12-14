@@ -30,6 +30,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cairoHour } from "@/lib/cairo";
 import { cn } from "@/lib/cn";
+import { useHydrated } from "@/lib/useHydrated";
 
 export function Overview() {
   return (
@@ -56,7 +57,11 @@ function ElsewhereHome({ staff }: { staff: Staff }) {
 function TripsOverview({ staff }: { staff: Staff }) {
   const t = useTranslations("staff.overview");
   const format = useFormatter();
-  const counts = useQuery(overviewQuery).data;
+  // The sidebar asks for the same counts and comes alive first, so they can be here before this part hydrates: held back
+  // until it has, to match the server's skeleton.
+  const hydrated = useHydrated();
+  const loaded = useQuery(overviewQuery).data;
+  const counts = hydrated ? loaded : undefined;
   const hour = cairoHour();
   const greeting = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
 

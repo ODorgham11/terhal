@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { IconMapPin, IconX } from "@tabler/icons-react";
@@ -58,6 +59,15 @@ export function LocationPicker({
     staleTime: 60_000,
   });
   const options = results.data?.data ?? [];
+  // Nothing found while booking: is it the search, or can no place be booked at all yet (a new database has only bare
+  // governorates)? The second needs setting up in Locations, so it says so.
+  const anyBookable = useQuery({
+    queryKey: ["staff", "locations", "any-bookable"],
+    queryFn: () => call(staffApi.locations.$get({ query: { limit: "1", bookable: "true" } })),
+    enabled: bookable && results.isSuccess && options.length === 0,
+    staleTime: 60_000,
+  });
+  const noneBookable = anyBookable.data?.data.length === 0;
 
   const pick = (location: PickedLocation) => {
     onChange(location);
@@ -131,6 +141,18 @@ export function LocationPicker({
         >
           {results.isPending ? (
             <li className="px-3 py-2 text-sm text-muted">{t("searching")}</li>
+          ) : options.length === 0 && noneBookable ? (
+            <li className="px-3 py-2 text-sm text-muted">
+              {t("noneBookable")}{" "}
+              {/* Keeps the field focused on press, so the list stays open until the click lands. */}
+              <Link
+                href="/locations"
+                onMouseDown={(event) => event.preventDefault()}
+                className="font-medium text-primary hover:underline"
+              >
+                {t("openLocations")}
+              </Link>
+            </li>
           ) : options.length === 0 ? (
             <li className="px-3 py-2 text-sm text-muted">{t("noResults")}</li>
           ) : (

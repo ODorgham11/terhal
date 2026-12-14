@@ -58,13 +58,17 @@ const completed = Prisma.sql`t.status = 'COMPLETED'`;
 const notCancelled = Prisma.sql`t.status <> 'CANCELLED'`;
 
 // How a group of trips did: the Performance shape in contracts.
+// What a trip charges: its price plus its extras (docs/decisions.md, Extras). Null while the price is requested, so
+// sums skip it as before.
+const charged = Prisma.sql`(t."totalPrice" + t."extrasPrice")`;
+
 const performance = Prisma.sql`
   count(*) FILTER (WHERE ${notCancelled})::int AS trips,
   count(*) FILTER (WHERE ${completed})::int AS completed,
-  ${money(Prisma.sql`sum(t."totalPrice") FILTER (WHERE ${completed})`)} AS revenue`;
+  ${money(Prisma.sql`sum(${charged}) FILTER (WHERE ${completed})`)} AS revenue`;
 
 // Ties on trips go to the group that earned more. An ORDER BY expression can't use an output column's name.
-const byRevenue = Prisma.sql`sum(t."totalPrice") FILTER (WHERE ${completed}) DESC NULLS LAST`;
+const byRevenue = Prisma.sql`sum(${charged}) FILTER (WHERE ${completed}) DESC NULLS LAST`;
 
 interface PerformanceRow {
   trips: number;
@@ -94,10 +98,10 @@ const totals = async (query: AnalyticsQuery) => {
       count(*)::int AS trips,
       count(*) FILTER (WHERE ${completed})::int AS completed,
       count(*) FILTER (WHERE t.status = 'CANCELLED')::int AS cancelled,
-      ${money(Prisma.sql`sum(t."totalPrice") FILTER (WHERE ${completed})`)} AS revenue,
-      ${money(Prisma.sql`sum(t."totalPrice") FILTER (WHERE ${notCancelled})`)} AS booked,
+      ${money(Prisma.sql`sum(${charged}) FILTER (WHERE ${completed})`)} AS revenue,
+      ${money(Prisma.sql`sum(${charged}) FILTER (WHERE ${notCancelled})`)} AS booked,
       count(*) FILTER (WHERE ${completed} AND t."paidAt" IS NULL)::int AS unpaid_trips,
-      ${money(Prisma.sql`sum(t."totalPrice") FILTER (WHERE ${completed} AND t."paidAt" IS NULL)`)} AS unpaid_amount
+      ${money(Prisma.sql`sum(${charged}) FILTER (WHERE ${completed} AND t."paidAt" IS NULL)`)} AS unpaid_amount
     FROM "Trip" t
     WHERE ${inRange(query)}`;
   if (!row) throw new Error("An aggregate always returns a row.");
@@ -163,8 +167,8 @@ const trend = async (query: AnalyticsQuery) => {
         count(*)::int AS trips,
         count(*) FILTER (WHERE ${completed})::int AS completed,
         count(*) FILTER (WHERE t.status = 'CANCELLED')::int AS cancelled,
-        sum(t."totalPrice") FILTER (WHERE ${completed}) AS revenue,
-        sum(t."totalPrice") FILTER (WHERE ${notCancelled}) AS booked
+        sum(${charged}) FILTER (WHERE ${completed}) AS revenue,
+        sum(${charged}) FILTER (WHERE ${notCancelled}) AS booked
       FROM "Trip" t
       WHERE ${inRange(query)}
       GROUP BY 1

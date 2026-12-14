@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/Table";
 import { call, isApiError, staffApi, useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { sumAmounts } from "@/lib/money";
 
 export function CustomerDetailPage({ id }: { id: string }) {
   return (
@@ -238,7 +239,9 @@ function TripRow({ trip }: { trip: z.infer<typeof CustomerTrip> }) {
       </TableCell>
       <TableCell className="whitespace-nowrap text-muted">{dateTime(trip.pickupDate)}</TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">
-        {trip.totalPrice ? price(trip.totalPrice) : t("priceRequested")}
+        {trip.totalPrice
+          ? price(sumAmounts(trip.totalPrice, trip.extrasPrice))
+          : t("priceRequested")}
       </TableCell>
       <TableCell>
         <TripStatusBadge status={trip.status} />

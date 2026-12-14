@@ -2,7 +2,7 @@ import type { CarBody } from "@terhal/contracts";
 import { describe, expect, it } from "vitest";
 import { toCsv } from "../../../src/modules/pricing/domain/csv";
 import { entryKey, entryProblems } from "../../../src/modules/pricing/domain/entries";
-import { pickPrices, walkOrder } from "../../../src/modules/pricing/domain/walk";
+import { pickPrices, returnLegPrice, walkOrder } from "../../../src/modules/pricing/domain/walk";
 
 // Degla (area) in Maadi (district) in Cairo; Dokki (district) in Giza; the airport (area) directly in Cairo.
 const degla = [
@@ -59,9 +59,41 @@ describe("the pricing walk", () => {
       ],
       order,
     );
-    expect(Object.fromEntries(prices)).toEqual({
+    expect(Object.fromEntries([...prices].map(([key, picked]) => [key, picked.price]))).toEqual({
       "economy:SEDAN": "95.00",
       "economy:VAN": "300.00",
+    });
+  });
+});
+
+describe("the return leg", () => {
+  const there = { fromId: "cairo", toId: "giza", price: "1700.00", roundTripPrice: "3050.00" };
+  const reverse = { fromId: "giza", toId: "cairo", price: "1600.00", roundTripPrice: null };
+  // Dokki in Giza back to Degla, in Maadi, in Cairo.
+  const sameWay = { pickup: ["dokki", "giza"], dropoff: ["degla", "maadi", "cairo"] };
+
+  it("costs the round trip minus the one-way when it comes back the same way", () => {
+    expect(returnLegPrice(there, sameWay, reverse)).toEqual({
+      price: "1350.00",
+      roundTripPrice: "3050.00",
+    });
+    // Exact to the piastre.
+    const piastres = { ...there, price: "1700.10", roundTripPrice: "3050.30" };
+    expect(returnLegPrice(piastres, sameWay, reverse).price).toBe("1350.20");
+  });
+
+  it("costs the reverse route's price otherwise", () => {
+    const elsewhere = { pickup: ["dokki", "giza"], dropoff: ["alexandria"] };
+    expect(returnLegPrice(there, elsewhere, reverse)).toEqual({
+      price: "1600.00",
+      roundTripPrice: null,
+    });
+    expect(returnLegPrice({ ...there, roundTripPrice: null }, sameWay, reverse).price).toBe(
+      "1600.00",
+    );
+    expect(returnLegPrice(undefined, sameWay, undefined)).toEqual({
+      price: null,
+      roundTripPrice: null,
     });
   });
 });

@@ -8,14 +8,15 @@ import { reportLinkExpiry } from "../domain/report";
 import { EDITABLE_STATUSES, PRICE_EDITABLE_STATUSES } from "../domain/rules";
 import { changeTrip, type TripFields } from "./events";
 import { readTrip } from "./lifecycle";
-import { loadDoesNotFit, statusConflict, tripNotFound } from "./shared";
+import { loadDoesNotFit, refreshExtras, statusConflict, tripNotFound } from "./shared";
 
 // Staff editing a trip (B10 a): its details while pending or confirmed, its price and payment until it's completed.
 // Nothing reprices on its own: a new route, class or body keeps the price until staff change it. Every change is one
 // event with each field's before and after.
 
 const PAYMENT_FIELDS = new Set(["paymentMethod", "paidAt"]);
-const PRICE_FIELDS = new Set(["totalPrice", ...PAYMENT_FIELDS]);
+// Booked extra pickup points change what the trip charges, so they change like its price.
+const PRICE_FIELDS = new Set(["totalPrice", "extraStops", ...PAYMENT_FIELDS]);
 // Fields that can change until the trip is completed, not only while it's pending or confirmed.
 const LATE_FIELDS = new Set([...PRICE_FIELDS, "brandId"]);
 
@@ -40,6 +41,7 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
     clientName: input.clientName,
     clientPhone: input.clientPhone,
     totalPrice: input.totalPrice,
+    extraStops: input.extraStops,
     paymentMethod: input.paymentMethod,
     paidAt: input.paidAt === undefined ? undefined : input.paidAt && new Date(input.paidAt),
   };
@@ -135,8 +137,8 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
     .map(([key]) => key);
   const onlyPayment = touched.every((key) => PAYMENT_FIELDS.has(key));
 
-  await prisma.$transaction((tx) =>
-    changeTrip(tx, {
+  await prisma.$transaction(async (tx) => {
+    await changeTrip(tx, {
       tripId: id,
       actor: { staffId },
       action: onlyPayment ? tripEventActions.PAYMENT_RECORDED : tripEventActions.UPDATED,
@@ -175,7 +177,8 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
         }
       },
       set,
-    }),
-  );
+    });
+    await refreshExtras(tx, id);
+  });
   return readTrip(id);
 };

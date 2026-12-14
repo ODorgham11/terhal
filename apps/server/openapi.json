@@ -1069,6 +1069,11 @@
             "description": "EGP with two decimals. Null while a price is requested.",
             "example": "1250.00"
           },
+          "extrasPrice": {
+            "type": "string",
+            "description": "Extras charged on top of `totalPrice` (extra pickup points, waiting).",
+            "example": "0.00"
+          },
           "priceState": {
             "type": "string",
             "enum": [
@@ -1094,6 +1099,7 @@
           "car",
           "passengers",
           "totalPrice",
+          "extrasPrice",
           "priceState",
           "createdAt"
         ],
@@ -1192,7 +1198,8 @@
               "brand.restored",
               "pricing.created",
               "pricing.updated",
-              "pricing.deleted"
+              "pricing.deleted",
+              "extra_rates.updated"
             ]
           },
           "entityType": {
@@ -4190,6 +4197,56 @@
           }
         }
       },
+      "ExtraRates": {
+        "type": "object",
+        "properties": {
+          "extraStop": {
+            "type": "string",
+            "example": "100.00",
+            "description": "EGP per extra pickup point."
+          },
+          "waitingHour": {
+            "type": "string",
+            "example": "150.00",
+            "description": "EGP per hour of waiting past the included hours, charged by the minute."
+          },
+          "includedWaitingMinutes": {
+            "type": "integer",
+            "example": 180
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null while the defaults apply."
+          }
+        },
+        "required": [
+          "extraStop",
+          "waitingHour",
+          "includedWaitingMinutes",
+          "updatedAt"
+        ]
+      },
+      "UpdateExtraRates": {
+        "type": "object",
+        "properties": {
+          "extraStop": {
+            "type": "string",
+            "pattern": "^\\d{1,7}(\\.\\d{1,2})?$"
+          },
+          "waitingHour": {
+            "type": "string",
+            "pattern": "^\\d{1,7}(\\.\\d{1,2})?$"
+          }
+        },
+        "required": [
+          "extraStop",
+          "waitingHour"
+        ]
+      },
       "PricingRow": {
         "type": "object",
         "properties": {
@@ -4280,6 +4337,14 @@
             "type": "string",
             "example": "1250.00"
           },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2250.00",
+            "description": "What the route there and back costs as one booking, or null. The return leg costs this minus `price`."
+          },
           "link": {
             "type": [
               "object",
@@ -4327,6 +4392,7 @@
           "class",
           "car",
           "price",
+          "roundTripPrice",
           "link",
           "active",
           "updatedAt"
@@ -4370,6 +4436,14 @@
           },
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1250.00",
+            "description": "What the route there and back costs as one booking: the outbound leg costs `price`, the return the rest. More than `price`, at most twice it. Null for none."
           },
           "bothWays": {
             "type": "boolean",
@@ -4447,6 +4521,14 @@
                 },
                 "price": {
                   "$ref": "#/components/schemas/Price"
+                },
+                "roundTripPrice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "example": "1250.00",
+                  "description": "What the route there and back costs as one booking: the outbound leg costs `price`, the return the rest. More than `price`, at most twice it. Null for none."
                 }
               },
               "required": [
@@ -4470,6 +4552,14 @@
         "properties": {
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1250.00",
+            "description": "What the route there and back costs as one booking; null removes it, left out keeps it (removed if the new price leaves it out of range)."
           },
           "bothWays": {
             "type": "boolean",
@@ -4617,7 +4707,15 @@
               "string",
               "null"
             ],
-            "description": "The return leg's price, from the reverse route. Null without a return or a price."
+            "description": "The return leg's price: the round trip minus `price` when `roundTripPrice` is set, otherwise the reverse route's. Null without a return or a price."
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2250.00",
+            "description": "Set when the return comes back the same way and the route has a round-trip price: what both legs cost together (`price` + `returnPrice`)."
           }
         },
         "required": [
@@ -4625,7 +4723,8 @@
           "car",
           "fits",
           "price",
-          "returnPrice"
+          "returnPrice",
+          "roundTripPrice"
         ]
       },
       "SiteQuoteRequest": {
@@ -4827,6 +4926,56 @@
             "example": "1250.00",
             "description": "EGP. Null while a price is requested."
           },
+          "extraStops": {
+            "type": "integer",
+            "description": "Extra pickup points as booked."
+          },
+          "extras": {
+            "type": "object",
+            "properties": {
+              "stops": {
+                "type": "integer"
+              },
+              "extraStopRate": {
+                "type": "string",
+                "example": "100.00"
+              },
+              "stopsPrice": {
+                "type": "string",
+                "example": "200.00"
+              },
+              "waitingMinutes": {
+                "type": "integer"
+              },
+              "chargedWaitingMinutes": {
+                "type": "integer",
+                "description": "Past the included hours."
+              },
+              "waitingHourRate": {
+                "type": "string",
+                "example": "150.00"
+              },
+              "waitingPrice": {
+                "type": "string",
+                "example": "75.00"
+              },
+              "total": {
+                "type": "string",
+                "example": "275.00"
+              }
+            },
+            "required": [
+              "stops",
+              "extraStopRate",
+              "stopsPrice",
+              "waitingMinutes",
+              "chargedWaitingMinutes",
+              "waitingHourRate",
+              "waitingPrice",
+              "total"
+            ],
+            "description": "Charged on top of `totalPrice` and paid with it: the trip charges both."
+          },
           "clientName": {
             "type": "string"
           },
@@ -4954,6 +5103,8 @@
           "status",
           "priceState",
           "totalPrice",
+          "extraStops",
+          "extras",
           "clientName",
           "clientPhone",
           "class",
@@ -5280,6 +5431,56 @@
             "example": "1250.00",
             "description": "EGP. Null while a price is requested."
           },
+          "extraStops": {
+            "type": "integer",
+            "description": "Extra pickup points as booked."
+          },
+          "extras": {
+            "type": "object",
+            "properties": {
+              "stops": {
+                "type": "integer"
+              },
+              "extraStopRate": {
+                "type": "string",
+                "example": "100.00"
+              },
+              "stopsPrice": {
+                "type": "string",
+                "example": "200.00"
+              },
+              "waitingMinutes": {
+                "type": "integer"
+              },
+              "chargedWaitingMinutes": {
+                "type": "integer",
+                "description": "Past the included hours."
+              },
+              "waitingHourRate": {
+                "type": "string",
+                "example": "150.00"
+              },
+              "waitingPrice": {
+                "type": "string",
+                "example": "75.00"
+              },
+              "total": {
+                "type": "string",
+                "example": "275.00"
+              }
+            },
+            "required": [
+              "stops",
+              "extraStopRate",
+              "stopsPrice",
+              "waitingMinutes",
+              "chargedWaitingMinutes",
+              "waitingHourRate",
+              "waitingPrice",
+              "total"
+            ],
+            "description": "Charged on top of `totalPrice` and paid with it: the trip charges both."
+          },
           "clientName": {
             "type": "string"
           },
@@ -5443,6 +5644,17 @@
             ],
             "format": "date-time"
           },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Started at pickup and ended after its duration by a job, once it has a duration."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How long the trip takes, in minutes."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5454,6 +5666,8 @@
           "status",
           "priceState",
           "totalPrice",
+          "extraStops",
+          "extras",
           "clientName",
           "clientPhone",
           "class",
@@ -5477,6 +5691,8 @@
           "brand",
           "paymentMethod",
           "paidAt",
+          "autoRun",
+          "durationMinutes",
           "updatedAt"
         ]
       },
@@ -5636,6 +5852,12 @@
             "default": false,
             "description": "Needed for a pickup time in the past (recording a trip that already happened)."
           },
+          "extraStops": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Pickup points beyond the first, charged on top of the price. 0 when left out."
+          },
           "return": {
             "type": "object",
             "properties": {
@@ -5698,12 +5920,31 @@
               },
               "totalPrice": {
                 "$ref": "#/components/schemas/Price"
+              },
+              "extraStops": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10,
+                "description": "Pickup points beyond the first, each charged at the extra stop rate."
               }
             },
             "required": [
               "pickupDate"
             ],
-            "description": "Also book the way back, linked to this one."
+            "description": "Also book the way back, linked to this one, with the same automatic start and duration."
+          },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Start the trip at its pickup and end it after its duration, by a job."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "How long the trip takes, in minutes: when it ends automatically."
           }
         },
         "required": [
@@ -5808,6 +6049,56 @@
             ],
             "example": "1250.00",
             "description": "EGP. Null while a price is requested."
+          },
+          "extraStops": {
+            "type": "integer",
+            "description": "Extra pickup points as booked."
+          },
+          "extras": {
+            "type": "object",
+            "properties": {
+              "stops": {
+                "type": "integer"
+              },
+              "extraStopRate": {
+                "type": "string",
+                "example": "100.00"
+              },
+              "stopsPrice": {
+                "type": "string",
+                "example": "200.00"
+              },
+              "waitingMinutes": {
+                "type": "integer"
+              },
+              "chargedWaitingMinutes": {
+                "type": "integer",
+                "description": "Past the included hours."
+              },
+              "waitingHourRate": {
+                "type": "string",
+                "example": "150.00"
+              },
+              "waitingPrice": {
+                "type": "string",
+                "example": "75.00"
+              },
+              "total": {
+                "type": "string",
+                "example": "275.00"
+              }
+            },
+            "required": [
+              "stops",
+              "extraStopRate",
+              "stopsPrice",
+              "waitingMinutes",
+              "chargedWaitingMinutes",
+              "waitingHourRate",
+              "waitingPrice",
+              "total"
+            ],
+            "description": "Charged on top of `totalPrice` and paid with it: the trip charges both."
           },
           "clientName": {
             "type": "string"
@@ -5972,6 +6263,17 @@
             ],
             "format": "date-time"
           },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Started at pickup and ended after its duration by a job, once it has a duration."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How long the trip takes, in minutes."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -6027,6 +6329,8 @@
           "status",
           "priceState",
           "totalPrice",
+          "extraStops",
+          "extras",
           "clientName",
           "clientPhone",
           "class",
@@ -6050,6 +6354,8 @@
           "brand",
           "paymentMethod",
           "paidAt",
+          "autoRun",
+          "durationMinutes",
           "updatedAt",
           "events",
           "previousTrip",
@@ -6210,6 +6516,15 @@
           "endMileage": {
             "type": "integer"
           },
+          "extraStops": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitingMinutes": {
+            "type": "integer"
+          },
           "expenses": {
             "type": "array",
             "items": {
@@ -6253,6 +6568,8 @@
           "vehicleDropoff",
           "endedAt",
           "endMileage",
+          "extraStops",
+          "waitingMinutes",
           "expenses",
           "updatedAt"
         ]
@@ -6376,6 +6693,12 @@
             "example": "1250.00",
             "description": "Editable until the trip is completed."
           },
+          "extraStops": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Extra pickup points as booked; a driver's report has the final count."
+          },
           "paymentMethod": {
             "$ref": "#/components/schemas/PaymentMethod"
           },
@@ -6475,6 +6798,19 @@
             "type": "boolean",
             "default": false,
             "description": "Assign even though the driver or vehicle has a trip close by."
+          },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Start the trip at its pickup and end it after its duration, by a job."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "How long the trip takes, in minutes: when it ends automatically."
           }
         },
         "description": "The whole assignment: what's left out or null is cleared. With an office, the driver and vehicle are optional and must come through it."
@@ -6675,6 +7011,10 @@
           "smallLuggage": {
             "type": "integer"
           },
+          "extraStops": {
+            "type": "integer",
+            "description": "Extra pickup points booked, to prefill the report."
+          },
           "car": {
             "$ref": "#/components/schemas/CarBody"
           },
@@ -6798,6 +7138,15 @@
                 "type": "string",
                 "example": "1500.00"
               },
+              "extraStops": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "waitingMinutes": {
+                "type": "integer"
+              },
               "stops": {
                 "type": "array",
                 "items": {
@@ -6899,6 +7248,8 @@
               "endedAt",
               "endMileage",
               "cashCollected",
+              "extraStops",
+              "waitingMinutes",
               "stops",
               "expenses",
               "submittedAt",
@@ -6954,6 +7305,7 @@
           "largeLuggage",
           "mediumLuggage",
           "smallLuggage",
+          "extraStops",
           "car",
           "class",
           "notes",
@@ -7017,6 +7369,10 @@
           "smallLuggage": {
             "type": "integer"
           },
+          "extraStops": {
+            "type": "integer",
+            "description": "Extra pickup points booked, to prefill the report."
+          },
           "car": {
             "$ref": "#/components/schemas/CarBody"
           },
@@ -7140,6 +7496,15 @@
                 "type": "string",
                 "example": "1500.00"
               },
+              "extraStops": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "waitingMinutes": {
+                "type": "integer"
+              },
               "stops": {
                 "type": "array",
                 "items": {
@@ -7241,6 +7606,8 @@
               "endedAt",
               "endMileage",
               "cashCollected",
+              "extraStops",
+              "waitingMinutes",
               "stops",
               "expenses",
               "submittedAt",
@@ -7261,6 +7628,7 @@
           "largeLuggage",
           "mediumLuggage",
           "smallLuggage",
+          "extraStops",
           "car",
           "class",
           "notes",
@@ -7438,6 +7806,15 @@
             "type": "string",
             "example": "1500.00"
           },
+          "extraStops": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "waitingMinutes": {
+            "type": "integer"
+          },
           "stops": {
             "type": "array",
             "items": {
@@ -7539,6 +7916,8 @@
           "endedAt",
           "endMileage",
           "cashCollected",
+          "extraStops",
+          "waitingMinutes",
           "stops",
           "expenses",
           "submittedAt",
@@ -7612,6 +7991,22 @@
             "type": "string",
             "example": "1500.00",
             "description": "EGP collected from the customer; 0 when none."
+          },
+          "extraStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Extra pickup points made. Left out or null, the booked count stands."
+          },
+          "waitingMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "default": 0,
+            "description": "Minutes the driver waited. The first 180 are included."
           },
           "stops": {
             "type": "array",
@@ -7793,6 +8188,22 @@
             "type": "string",
             "example": "1500.00",
             "description": "EGP collected from the customer; 0 when none."
+          },
+          "extraStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Extra pickup points made. Left out or null, the booked count stands."
+          },
+          "waitingMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "default": 0,
+            "description": "Minutes the driver waited. The first 180 are included."
           },
           "stops": {
             "type": "array",
@@ -8527,6 +8938,80 @@
           "expiresAt"
         ]
       },
+      "MileageReport": {
+        "type": "object",
+        "properties": {
+          "milestone": {
+            "type": "integer",
+            "description": "The odometer mark passed, in km (50000)."
+          },
+          "fromMileage": {
+            "type": "integer",
+            "description": "Where the stretch starts: the previous mark, or the car's first reading when it came in partway."
+          },
+          "trips": {
+            "type": "integer",
+            "description": "Trips whose report ends in the stretch."
+          },
+          "distance": {
+            "type": "integer",
+            "description": "Kilometres driven on those trips."
+          },
+          "revenue": {
+            "type": "string",
+            "description": "What they charged, price plus extras (EGP)."
+          },
+          "costs": {
+            "type": "string",
+            "description": "Their reports' costs (EGP)."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last generated."
+          }
+        },
+        "required": [
+          "milestone",
+          "fromMileage",
+          "trips",
+          "distance",
+          "revenue",
+          "costs",
+          "size",
+          "createdAt",
+          "generatedAt"
+        ]
+      },
+      "MileageReportLink": {
+        "type": "object",
+        "properties": {
+          "milestone": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "Downloads the workbook until it expires."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "milestone",
+          "url",
+          "expiresAt"
+        ]
+      },
       "StaffNotification": {
         "type": "object",
         "properties": {
@@ -8561,6 +9046,25 @@
             ],
             "description": "The trip it's about, to link to."
           },
+          "vehicle": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "plate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "plate"
+            ],
+            "description": "The car it's about (CAR_MILESTONE), to link to."
+          },
           "readAt": {
             "type": [
               "string",
@@ -8579,6 +9083,7 @@
           "title",
           "body",
           "trip",
+          "vehicle",
           "readAt",
           "createdAt"
         ]
@@ -8593,9 +9098,10 @@
           "CANCELLED_BY_BOOKER",
           "CANCELLED_BY_SYSTEM",
           "TRIP_UNASSIGNED",
-          "REPORT_SUBMITTED"
+          "REPORT_SUBMITTED",
+          "CAR_MILESTONE"
         ],
-        "description": "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report."
+        "description": "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report. CAR_MILESTONE: a company car passed a 10,000 km mark and its mileage report is ready."
       },
       "UnreadCount": {
         "type": "object",
@@ -11756,7 +12262,8 @@
                     "brand.restored",
                     "pricing.created",
                     "pricing.updated",
-                    "pricing.deleted"
+                    "pricing.deleted",
+                    "extra_rates.updated"
                   ]
                 },
                 {
@@ -11826,7 +12333,8 @@
                       "brand.restored",
                       "pricing.created",
                       "pricing.updated",
-                      "pricing.deleted"
+                      "pricing.deleted",
+                      "extra_rates.updated"
                     ]
                   }
                 }
@@ -20380,6 +20888,126 @@
         }
       }
     },
+    "/v1/staff/pricing/extras": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Read the extras' rates",
+        "description": "What an extra pickup point and an hour of waiting past the included hours cost, on every route. Trips copy them when booked. Needs `pricing` or `trips`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraRates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Change the extras' rates",
+        "description": "From the next booking on; trips already booked keep theirs. Zero turns a charge off. Needs `pricing`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExtraRates"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraRates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/staff/pricing": {
       "get": {
         "tags": [
@@ -21022,7 +21650,7 @@
           "Trips"
         ],
         "summary": "Book a trip",
-        "description": "For a customer or a verified guest. The pickup must be 3 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
+        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
         "security": [
           {
             "customerCookie": []
@@ -25334,6 +25962,177 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/vehicles/{id}/mileage-reports": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "List a car's mileage reports",
+        "description": "One per 10,000 km its odometer passed with us, newest first, with the stretch's figures. Written automatically once a driver's report shows the car past a mark. Needs `fleet` or `analytics`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MileageReport"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: there's no such vehicle.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/vehicles/{id}/mileage-reports/{milestone}": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Get a link to a mileage report",
+        "description": "A signed link to the stretch's XLSX workbook, valid for 15 minutes. Needs `fleet` or `analytics`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "milestone",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MileageReportLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the car has no report for that mark.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -28,6 +28,7 @@ const select = {
   priceState: true,
   source: true,
   totalPrice: true,
+  extrasPrice: true,
   pickupDate: true,
   clientName: true,
   pickupSnapshot: true,
@@ -134,7 +135,8 @@ export const loadTrip = async (db: Db, tripId: string): Promise<NotifiableTrip |
       pickupAt: trip.pickupDate.toISOString(),
       pickup: { en: trip.pickupSnapshot, ar: trip.pickupSnapshotAr },
       dropoff: { en: trip.dropoffSnapshot, ar: trip.dropoffSnapshotAr },
-      price: trip.totalPrice?.toFixed(2) ?? null,
+      // What the trip charges: its price plus any extras booked (docs/decisions.md, Extras).
+      price: trip.totalPrice?.plus(trip.extrasPrice).toFixed(2) ?? null,
       assignment: assignment(trip),
       link: booker ? tripLink(trip.id) : null,
       brand: trip.brand,

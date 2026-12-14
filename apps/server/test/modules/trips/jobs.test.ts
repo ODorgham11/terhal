@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   advanceOverdueTrips,
+  endDueTrips,
   expirePendingTrips,
+  startDueTrips,
 } from "../../../src/modules/trips/application/jobs";
 import { processTripJob } from "../../../src/modules/trips/index";
 import { prisma } from "../../../src/platform/db/prisma";
@@ -140,5 +142,129 @@ describe("advance-overdue-trips", () => {
     await expect(
       processTripJob({ name: "unknown" } as Parameters<typeof processTripJob>[0]),
     ).rejects.toThrow();
+  });
+});
+
+describe("start-due-trips", () => {
+  it("starts confirmed, assigned automatic trips with a duration at their pickup, as the system", async () => {
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const office = await prisma.office.create({
+      data: { name: "Partner", contact: "Ali", phone: "+201000000009", address: "Cairo" },
+    });
+    const own = await fleet();
+    const due = await createTrip({
+      pickupDate: past,
+      driverId: own.driver.id,
+      vehicleId: own.vehicle.id,
+      durationMinutes: 90,
+    });
+    const handedOff = await createTrip({
+      pickupDate: past,
+      officeId: office.id,
+      durationMinutes: 60,
+    });
+    const later = await createTrip({
+      pickupDate: new Date(now.getTime() + HOUR),
+      officeId: office.id,
+      durationMinutes: 60,
+    });
+    const manual = await createTrip({
+      pickupDate: past,
+      officeId: office.id,
+      autoRun: false,
+      durationMinutes: 60,
+    });
+    // On, but no duration given yet (booked on the site): left alone.
+    const noDuration = await createTrip({ pickupDate: past, officeId: office.id });
+    const unassigned = await createTrip({ pickupDate: past, durationMinutes: 60 });
+    const pending = await createTrip({
+      status: "PENDING",
+      pickupDate: past,
+      officeId: office.id,
+      durationMinutes: 60,
+    });
+
+    expect(await startDueTrips(now)).toBe(2);
+    expect(await statusOf(due.id)).toBe("IN_PROGRESS");
+    expect(await statusOf(handedOff.id)).toBe("IN_PROGRESS");
+    for (const trip of [later, manual, noDuration, unassigned]) {
+      expect(await statusOf(trip.id)).toBe("CONFIRMED");
+    }
+    expect(await statusOf(pending.id)).toBe("PENDING");
+    expect(await events(due.id)).toMatchObject([
+      {
+        action: "trip.started",
+        system: "start-due-trips",
+        data: { from: "CONFIRMED", to: "IN_PROGRESS", reason: "AUTOMATIC" },
+      },
+    ]);
+
+    expect(await startDueTrips(now)).toBe(0);
+  });
+
+  it("leaves a trip whose driver is still on another trip, and starts the rest", async () => {
+    const now = new Date();
+    const { driver, vehicle } = await fleet();
+    const spare = await fleet();
+    await createTrip({
+      status: "IN_PROGRESS",
+      pickupDate: new Date(now.getTime() - 2 * HOUR),
+      driverId: driver.id,
+      vehicleId: vehicle.id,
+    });
+    const blocked = await createTrip({
+      pickupDate: new Date(now.getTime() - 60_000),
+      driverId: driver.id,
+      vehicleId: spare.vehicle.id,
+      durationMinutes: 60,
+    });
+    const free = await createTrip({
+      pickupDate: new Date(now.getTime() - 60_000),
+      driverId: spare.driver.id,
+      vehicleId: (await fleet()).vehicle.id,
+      durationMinutes: 60,
+    });
+
+    expect(await startDueTrips(now)).toBe(1);
+    expect(await statusOf(blocked.id)).toBe("CONFIRMED");
+    expect(await statusOf(free.id)).toBe("IN_PROGRESS");
+  });
+});
+
+describe("end-due-trips", () => {
+  it("ends started automatic trips once their duration has passed, as the system", async () => {
+    const now = new Date();
+    const office = await prisma.office.create({
+      data: { name: "Partner", contact: "Ali", phone: "+201000000009", address: "Cairo" },
+    });
+    const trip = (minutesAgo: number, extra: { autoRun?: boolean; durationMinutes?: number }) =>
+      createTrip({
+        status: "IN_PROGRESS",
+        pickupDate: new Date(now.getTime() - minutesAgo * 60_000),
+        officeId: office.id,
+        ...extra,
+      });
+    const done = await trip(91, { durationMinutes: 90 });
+    const exactly = await trip(90, { durationMinutes: 90 });
+    const running = await trip(89, { durationMinutes: 90 });
+    const manual = await trip(200, { durationMinutes: 90, autoRun: false });
+    const noDuration = await trip(200, {});
+
+    expect(await endDueTrips(now)).toBe(2);
+    expect(await statusOf(done.id)).toBe("AWAITING_REPORT");
+    expect(await statusOf(exactly.id)).toBe("AWAITING_REPORT");
+    for (const left of [running, manual, noDuration]) {
+      expect(await statusOf(left.id)).toBe("IN_PROGRESS");
+    }
+    expect(await events(done.id)).toMatchObject([
+      {
+        action: "trip.ended",
+        system: "end-due-trips",
+        data: { from: "IN_PROGRESS", to: "AWAITING_REPORT", reason: "AUTOMATIC" },
+      },
+    ]);
+
+    expect(await endDueTrips(now)).toBe(0);
   });
 });

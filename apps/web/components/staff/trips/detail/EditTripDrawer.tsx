@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
 import {
   carBodies,
+  EXTRA_STOPS_MAX,
   fitsCar,
   paymentMethods,
   type CarBody,
@@ -27,12 +27,12 @@ import { call, staffApi, useErrorMessage } from "@/lib/api";
 import { toLatinDigits } from "@/lib/digits";
 import { Segmented } from "../../Segmented";
 import { BrandChoice } from "../../booking/BrandChoice";
+import { ClassDropdown } from "../../booking/ClassDropdown";
 import { cairoInstant, cairoParts } from "../../booking/cairo";
 import { PlaceField, type Place } from "../../booking/PlaceField";
 import { Stepper } from "../../booking/Stepper";
 import { PRICE } from "../../pricing/PriceDrawer";
-import { tripClassesQuery } from "../../queries";
-import { useLocalName } from "../format";
+import { useTripDates } from "../format";
 import { useTripChanged } from "./cache";
 
 type Props = { trip: Trip; open: boolean; onOpenChange: (open: boolean) => void };
@@ -74,10 +74,9 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const fields = useTranslations("common.fields");
   const cars = useTranslations("staff.trips.car");
   const payments = useTranslations("staff.trips.detail.price.payment");
-  const name = useLocalName();
+  const { price: money } = useTripDates();
   const errorMessage = useErrorMessage();
   const changed = useTripChanged();
-  const classes = useQuery(tripClassesQuery);
   const details = trip.status === "PENDING" || trip.status === "CONFIRMED";
   const staffBooking = trip.source === "STAFF";
   // A pending site booking's new price goes to the booker as a proposal (Change the price), never straight in.
@@ -100,6 +99,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const [clientPhone, setClientPhone] = useState(trip.clientPhone);
   const [notes, setNotes] = useState(trip.notes ?? "");
   const [price, setPrice] = useState(trip.totalPrice ?? "");
+  const [extraStops, setExtraStops] = useState(trip.extraStops);
   const [payment, setPayment] = useState(trip.paymentMethod ?? "");
   const [paid, setPaid] = useState(trip.paidAt !== null);
   const [brandId, setBrandId] = useState<string | null>(trip.brand?.id ?? null);
@@ -139,6 +139,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
       if (Number(typed).toFixed(2) !== trip.totalPrice)
         update.totalPrice = Number(typed).toFixed(2);
     }
+    if (extraStops !== trip.extraStops) update.extraStops = extraStops;
     if ((payment || null) !== trip.paymentMethod)
       update.paymentMethod = (payment || null) as UpdateTrip["paymentMethod"];
     if (paid !== (trip.paidAt !== null)) update.paidAt = paid ? new Date().toISOString() : null;
@@ -183,16 +184,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
               <TimePicker value={time} onChange={setTime} step={15} />
             </Field>
             <Field label={fields("class")}>
-              <Select value={classId} onChange={(event) => setClassId(event.target.value)}>
-                {!classes.data?.data.some((tripClass) => tripClass.id === trip.class.id) && (
-                  <option value={trip.class.id}>{name(trip.class)}</option>
-                )}
-                {classes.data?.data.map((tripClass) => (
-                  <option key={tripClass.id} value={tripClass.id}>
-                    {name(tripClass)}
-                  </option>
-                ))}
-              </Select>
+              <ClassDropdown value={classId} onChange={setClassId} current={trip.class} />
             </Field>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">{t("car")}</span>
@@ -273,6 +265,17 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
             ))}
           </Select>
         </Field>
+      </div>
+      <div className="flex flex-col gap-1.5 sm:max-w-56">
+        <Stepper
+          label={t("extraStops")}
+          value={extraStops}
+          onChange={setExtraStops}
+          max={EXTRA_STOPS_MAX}
+        />
+        <p className="text-xs text-muted">
+          {t("extraStopsHint", { price: money(trip.extras.extraStopRate) })}
+        </p>
       </div>
       <Checkbox
         label={t("paid")}
