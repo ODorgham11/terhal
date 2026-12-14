@@ -476,6 +476,27 @@ The client charges for extra pickup points and long waits (Omar's QA review); th
 - **Paid with the trip,** by the same method. Cash handed to the driver goes in the report's cash collected and from
   there into the driver's ledger, as before.
 
+### Mileage reports (2026-12-14)
+
+The owner wants each company car's figures every 10,000 km it drives, and to hear when one is ready. Agreed on
+2026-12-14.
+
+- **Marks are odometer marks:** 10,000, 20,000 and so on, read from drivers' trip reports. A car first read at 47,300
+  gets its first report at 50,000, covering 47,300 to 50,000; a mark the car was already at when it first came in
+  isn't one it passed with us.
+- **A trip counts toward the stretch its report ends in:** a trip ending at 50,000 is in 40,000–50,000, one ending at
+  50,200 (crossing the mark) in the next. A mark is passed once a report reaches it. Cancelled trips are left out, and
+  so are outside offices' cars, whose costs aren't ours.
+- **The report** (`MileageReport`, a workbook in storage like the monthly one) has a summary (trips, kilometres on
+  trips, revenue as price plus extras, costs by type, margin, revenue, costs and fuel per km), a sheet per driver, the
+  trips and their expenses. Its figures are kept on the row too, so the car's page lists them without the file.
+- **Written by a job** (`mileage-reports` on the analytics queue, every 5 minutes, gated on trip changes). A stretch with
+  no trips gets no report, so an odometer typo far ahead doesn't write dozens. A trip or report changing inside a
+  reported stretch rewrites its workbook. A trip moved out of a stretch (its car or its odometer corrected) doesn't
+  rewrite the stretch it left.
+- **The alert:** an inbox entry (`CAR_MILESTONE`) for every active staff member with `fleet`, linking to the car, sent
+  once per car and mark. No email or WhatsApp. Staff with `fleet` or `analytics` can list and download the reports.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie
