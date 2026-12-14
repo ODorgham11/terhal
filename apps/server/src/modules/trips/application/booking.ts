@@ -74,7 +74,7 @@ interface Booking {
 
 const pickupTimeInvalid = (reason: PickupProblem | "BEFORE_OUTBOUND", leg: Leg) => {
   const details: Record<PickupProblem | "BEFORE_OUTBOUND", string> = {
-    TOO_SOON: "A pickup must be at least 3 hours from now.",
+    TOO_SOON: "A pickup must be at least 2 hours from now.",
     TOO_FAR: "A pickup can be at most 90 days from now.",
     OFF_GRID: "A pickup must be on a quarter hour (:00, :15, :30 or :45).",
     IN_PAST: "This pickup time has passed. Mark the booking as backdated to record it.",

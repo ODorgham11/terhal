@@ -37,7 +37,7 @@ const onGrid = (pickup: Date) =>
   pickup.getUTCMilliseconds() === 0 &&
   pickup.getUTCMinutes() % PICKUP_GRID_MINUTES === 0;
 
-// Customers and guests (B2 a): at least 3 hours ahead, at most 90 days ahead, on a quarter hour.
+// Customers and guests (B2 a): at least 2 hours ahead, at most 90 days ahead, on a quarter hour.
 export const onlinePickupProblem = (pickup: Date, now: Date): PickupProblem | null => {
   if (!onGrid(pickup)) return "OFF_GRID";
   if (pickup.getTime() < now.getTime() + BOOKING_LEAD_HOURS * HOUR) return "TOO_SOON";

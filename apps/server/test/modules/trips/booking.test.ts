@@ -99,7 +99,7 @@ describe("booking on the site", () => {
   it("enforces the pickup time rules: lead time, grid, horizon", async () => {
     const { agent } = await signedInCustomer();
     const cases: [Date, string][] = [
-      [pickupIn(2), "TOO_SOON"],
+      [pickupIn(1), "TOO_SOON"],
       [new Date(pickupIn(24).getTime() + 5 * 60 * 1000), "OFF_GRID"],
       [pickupIn(24 * 91), "TOO_FAR"],
     ];
@@ -112,9 +112,9 @@ describe("booking on the site", () => {
         leg: "outbound",
       });
     }
-    // Just over 3 hours and just under 90 days are fine.
+    // Just over 2 hours and just under 90 days are fine.
     expect(
-      (await book(agent, booking(world, { pickupDate: pickupIn(3.25).toISOString() }))).status,
+      (await book(agent, booking(world, { pickupDate: pickupIn(2.25).toISOString() }))).status,
     ).toBe(201);
     expect(
       (await book(agent, booking(world, { pickupDate: pickupIn(24 * 89.9).toISOString() }))).status,

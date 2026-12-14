@@ -11,8 +11,8 @@ import { TripEventAction } from "./trip-events";
 
 // --- Rules shared by the API and the site ---
 
-// Customers and guests book at least 3 hours ahead, at most 90 days ahead, on a 15-minute grid (B2), in Cairo time.
-export const BOOKING_LEAD_HOURS = 3;
+// Customers and guests book at least 2 hours ahead, at most 90 days ahead, on a 15-minute grid (B2), in Cairo time.
+export const BOOKING_LEAD_HOURS = 2;
 export const BOOKING_HORIZON_DAYS = 90;
 export const PICKUP_GRID_MINUTES = 15;
 

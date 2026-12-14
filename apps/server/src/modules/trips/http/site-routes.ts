@@ -41,7 +41,7 @@ const book = createRoute({
   tags,
   summary: "Book a trip",
   description: [
-    "For a customer or a verified guest. The pickup must be 3 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.",
+    "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.",
     "`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).",
     "With `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.",
     "Send an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
