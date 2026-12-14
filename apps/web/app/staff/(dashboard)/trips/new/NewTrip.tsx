@@ -25,6 +25,12 @@ import { PlaceField, type Place } from "@/components/staff/booking/PlaceField";
 import { Stepper } from "@/components/staff/booking/Stepper";
 import { PRICE } from "@/components/staff/pricing/PriceDrawer";
 import { tripClassesQuery } from "@/components/staff/queries";
+import {
+  AutoRunFields,
+  autoRunInput,
+  autoRunInvalid,
+  autoRunOf,
+} from "@/components/staff/trips/AutoRunFields";
 import { useLocalName, useTripDates } from "@/components/staff/trips/format";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -89,6 +95,8 @@ function Booking({ customerId }: { customerId?: string }) {
   const [price, setPrice] = useState("");
   const [returnPrice, setReturnPrice] = useState("");
   const [backdated, setBackdated] = useState(false);
+  // On by default: the trip starts at pickup and ends after its duration once it's assigned.
+  const [autoRun, setAutoRun] = useState(() => autoRunOf(null));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +168,7 @@ function Booking({ customerId }: { customerId?: string }) {
     // Booking on the staff member's own needs a price: there's no booker to accept one later.
     guestPrice: booker === "guest" && (!outboundPrice || (withReturn && !backPrice)),
     load: !fits,
+    duration: autoRunInvalid(autoRun),
   };
   const blocked = Object.values(problems).some(Boolean);
 
@@ -186,6 +195,7 @@ function Booking({ customerId }: { customerId?: string }) {
             ...(cleanPrice(price) && { totalPrice: Number(cleanPrice(price)).toFixed(2) }),
             brandId: chosenBrand,
             backdated: inPast,
+            ...autoRunInput(autoRun),
             ...(withReturn &&
               returnAt && {
                 return: {
@@ -446,6 +456,11 @@ function Booking({ customerId }: { customerId?: string }) {
                 placeholder={t("extras.notesPlaceholder")}
               />
             </Field>
+            <AutoRunFields
+              value={autoRun}
+              onChange={setAutoRun}
+              invalid={show(problems.duration)}
+            />
             <Switch
               label={t("extras.return")}
               description={t("extras.returnHint")}
