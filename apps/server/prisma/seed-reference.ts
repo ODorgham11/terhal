@@ -12,6 +12,7 @@ import type { SubmitRunReport } from "@terhal/contracts";
 import { newReportLink } from "../src/modules/trips/application/report-link";
 import { joinRun, putRunReport } from "../src/modules/trips/application/runs";
 import { prisma } from "../src/platform/db/prisma";
+import { exitScript } from "../src/platform/lifecycle/exit-script";
 
 type Car = "SEDAN" | "SUV" | "MINIVAN" | "VAN";
 type Status = "PENDING" | "CONFIRMED" | "AWAITING_REPORT" | "COMPLETED" | "CANCELLED";
@@ -552,8 +553,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  // Exit once done: the app modules it imports open Redis connections that would keep the process waiting.
-  .finally(async () => {
-    await prisma.$disconnect();
-    process.exit();
-  });
+  .finally(exitScript);

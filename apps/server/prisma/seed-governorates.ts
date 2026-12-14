@@ -8,7 +8,7 @@
 // Outlines are simplified to at most 300 points, rounded to 5 decimals, and only a multipolygon's largest part is kept.
 import { readFile } from "node:fs/promises";
 import { seedGovernorates, type GovernorateFeature } from "../src/modules/location/index";
-import { prisma } from "../src/platform/db/prisma";
+import { exitScript } from "../src/platform/lifecycle/exit-script";
 
 interface FeatureCollection {
   type?: string;
@@ -52,8 +52,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  // Exit once done: the app modules it imports open Redis connections that would keep the process waiting.
-  .finally(async () => {
-    await prisma.$disconnect();
-    process.exit();
-  });
+  .finally(exitScript);
