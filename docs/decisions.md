@@ -456,6 +456,26 @@ one-way the other way too.
   trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when
   it's in range for its price. A bulk row that sets one a followed price would put out of range is refused.
 
+### Extras (2026-12-14)
+
+The client charges for extra pickup points and long waits (Omar's QA review); the owner agreed the rules on 2026-12-14.
+
+- **Rates:** one rate each for every route, on the Prices page (`GET`/`PUT /staff/pricing/extras`, `pricing` to change,
+  audited): 100 EGP an extra pickup point and 150 EGP an hour of waiting until the owner saves others (`ExtraRates`, a
+  single row; the defaults are in `@terhal/contracts`). Zero turns a charge off. A trip copies both rates when it's
+  booked, so new rates never reprice a booked trip.
+- **Extra pickup points:** staff book them (`extraStops` on the booking, each leg its own, and on the trip's edit, like
+  its price until it's completed); customers on the site don't. The driver's report records how many were made, which
+  replaces the booked count; left out, the booked count stands. Each costs the rate.
+- **Waiting:** only the driver records it, in the report (`waitingMinutes`). The first 3 hours are included; past them
+  it's charged pro rata, minutes ÷ 60 × the hourly rate, rounded to the nearest 5 EGP (5 minutes at 150 is 12.50, so
+  15).
+- **Charged on top:** extras are their own lines, not folded into `totalPrice`. `Trip.extrasPrice` holds their total,
+  kept in step whenever the booked count, the report or its correction changes; a trip charges `totalPrice +
+  extrasPrice`. Revenue, booked value, what's unpaid, the trips export and trip messages count both.
+- **Paid with the trip,** by the same method. Cash handed to the driver goes in the report's cash collected and from
+  there into the driver's ledger, as before.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie
