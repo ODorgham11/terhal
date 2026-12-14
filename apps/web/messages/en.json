@@ -2452,7 +2452,8 @@
         "onRequest": "Price on request",
         "price": "Price",
         "priceHint": "Left empty, the price list's is used.",
-        "returnPrice": "Return price"
+        "returnPrice": "Return price",
+        "roundTrip": "From the round trip: {price} there and back."
       },
       "onRequest": {
         "title": "If a route has no price",

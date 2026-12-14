@@ -62,6 +62,7 @@ function Booking({ customerId }: { customerId?: string }) {
   const t = useTranslations("staff.booking");
   const fields = useTranslations("common.fields");
   const cars = useTranslations("staff.trips.car");
+  const { price: money } = useTripDates();
   const nav = useTranslations("staff.nav");
   const errorMessage = useErrorMessage();
   const router = useRouter();
@@ -530,7 +531,16 @@ function Booking({ customerId }: { customerId?: string }) {
                   transition={fade.transition}
                   className="-mt-4 overflow-hidden"
                 >
-                  <Field label={t("quote.returnPrice")} optional className="pt-4">
+                  <Field
+                    label={t("quote.returnPrice")}
+                    optional
+                    className="pt-4"
+                    hint={
+                      option?.roundTripPrice
+                        ? t("quote.roundTrip", { price: money(option.roundTripPrice) })
+                        : undefined
+                    }
+                  >
                     <MoneyInput
                       value={returnPrice}
                       placeholder={option?.returnPrice ?? ""}
