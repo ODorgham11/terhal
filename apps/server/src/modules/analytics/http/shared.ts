@@ -59,3 +59,6 @@ export const csvResponse = (
     "Content-Disposition": `attachment; filename="${filename}"`,
     "Cache-Control": "no-store",
   }) as unknown as Response & TypedResponse<string, 200, "text">;
+
+// A car's mileage reports: for staff who run the fleet, or who read the analytics.
+export const mileageRead = [requireStaff, requireAnyPermission("fleet", "analytics")];

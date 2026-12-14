@@ -50,7 +50,7 @@ await Promise.all([
     queues.notifications.upsertJobScheduler(name, { every }, { name, data: {}, opts: scheduled }),
   ),
 ]);
-// The monthly report, on a cron in Cairo time.
+// The monthly report, on a cron in Cairo time, and the cars' mileage reports.
 await scheduleAnalyticsJobs(queues.analytics);
 
 logger.info({ queues: workers.map((w) => w.name) }, "worker started");

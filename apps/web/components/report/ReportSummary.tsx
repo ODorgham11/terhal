@@ -44,6 +44,21 @@ export function ReportSummary({ report, title }: { report: TripReport; title?: s
             {format.number(report.startMileage)} → {format.number(report.endMileage)}
           </span>
         </Row>
+        {(report.extraStops !== null || report.waitingMinutes > 0) && (
+          <Row label={t("extras")}>
+            {report.extraStops !== null && (
+              <span className="block">{t("extraStops", { count: report.extraStops })}</span>
+            )}
+            {report.waitingMinutes > 0 && (
+              <span className="block">
+                {t("waited", {
+                  hours: Math.floor(report.waitingMinutes / 60),
+                  minutes: report.waitingMinutes % 60,
+                })}
+              </span>
+            )}
+          </Row>
+        )}
         <Row label={t("cash")}>{price(report.cashCollected)}</Row>
         <Row label={t("expenses")}>
           {report.expenses.length === 0

@@ -157,7 +157,7 @@ function WhenFields({
   const { soonest, latest } = bounds;
   const choose = (day: string) => onChange({ date: day, time: timeFor(day, time, bounds) });
   // Three days to pick in one tap, from the first one with a slot left: late in the evening "today" has none (nothing
-  // is 3 hours away before midnight), so the buttons start from tomorrow.
+  // is 2 hours away before midnight), so the buttons start from tomorrow.
   const chips = [0, 1, 2, 3]
     .map((days) => ({ days, day: cairoDay(days) }))
     .filter(({ day }) => day >= soonest.date && day <= latest.date)

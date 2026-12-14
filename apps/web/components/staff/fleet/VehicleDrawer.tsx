@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { z } from "zod";
-import { CreateVehicle, carBodies, type Vehicle } from "@terhal/contracts";
+import { CreateVehicle, carBodies, type CarBody, type Vehicle } from "@terhal/contracts";
 import { Button } from "@/components/ui/Button";
 import { Drawer, DrawerClose, DrawerContent } from "@/components/ui/Drawer";
 import { Form, FormError, FormField } from "@/components/ui/Form";
@@ -37,12 +37,14 @@ type Props = {
   vehicle?: Vehicle;
   // Adding from an office's page: the office is chosen already.
   officeId?: string;
+  // Adding for a trip: starts on the trip's car, so the new vehicle is big enough for it.
+  body?: CarBody;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: (vehicle: Vehicle) => void;
 };
 
-export function VehicleDrawer({ vehicle, officeId, open, onOpenChange, onSaved }: Props) {
+export function VehicleDrawer({ vehicle, officeId, body, open, onOpenChange, onSaved }: Props) {
   const t = useTranslations("staff.fleet.vehicleForm");
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -65,6 +67,7 @@ export function VehicleDrawer({ vehicle, officeId, open, onOpenChange, onSaved }
           <VehicleFields
             vehicle={vehicle}
             officeId={officeId}
+            body={body}
             onSaved={(saved) => {
               onOpenChange(false);
               onSaved?.(saved);
@@ -79,10 +82,12 @@ export function VehicleDrawer({ vehicle, officeId, open, onOpenChange, onSaved }
 function VehicleFields({
   vehicle,
   officeId,
+  body,
   onSaved,
 }: {
   vehicle?: Vehicle;
   officeId?: string;
+  body?: CarBody;
   onSaved: (vehicle: Vehicle) => void;
 }) {
   const t = useTranslations("staff.fleet.vehicleForm");
@@ -98,7 +103,7 @@ function VehicleFields({
       year: vehicle?.year ?? undefined,
       plateNumber: vehicle?.plateNumber ?? "",
       color: vehicle?.color ?? "",
-      body: vehicle?.body ?? "SEDAN",
+      body: vehicle?.body ?? body ?? "SEDAN",
       kind: vehicle ? kindOf(vehicle) : officeId ? "external" : "internal",
       officeId: vehicle?.office?.id ?? officeId ?? "",
     },

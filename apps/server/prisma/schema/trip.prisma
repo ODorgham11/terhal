@@ -126,8 +126,23 @@ model Trip {
   totalPrice Decimal?       @db.Decimal(12, 2)
   priceState TripPriceState @default(QUOTED)
 
+  // Extras, charged on top of totalPrice and paid with it (docs/decisions.md, Extras). Extra pickup points are booked by
+  // staff; the driver's report has the final count and the waiting time. The rates are copied from ExtraRates at
+  // booking. extrasPrice is what the extras come to, kept in step whenever any of them changes: the trip charges
+  // totalPrice + extrasPrice.
+  extraStops      Int     @default(0)
+  extraStopRate   Decimal @default(0) @db.Decimal(12, 2)
+  waitingHourRate Decimal @default(0) @db.Decimal(12, 2)
+  extrasPrice     Decimal @default(0) @db.Decimal(12, 2)
+
   paymentMethod PaymentMethod?
   paidAt        DateTime?
+
+  // Automatic start and end (docs/decisions.md, Automatic trips): with autoRun on and a duration, the trips' jobs start an
+  // assigned, confirmed trip at its pickup and end it `durationMinutes` later. Off, staff or the driver start and end it.
+  // On by default; a trip booked on the site has no duration until staff give one, so nothing runs until then.
+  autoRun         Boolean @default(true)
+  durationMinutes Int?
 
   // The booking request's Idempotency-Key, hashed together with the booker, so a retried request returns this trip.
   idempotencyKey String? @unique
@@ -299,6 +314,11 @@ model TripReport {
   // Cash the driver collected from the customer for the company; zero when none. Enters the driver's ledger on
   // completion (CASH_COLLECTED).
   cashCollected Decimal @default(0) @db.Decimal(12, 2)
+
+  // Extras the driver records (docs/decisions.md, Extras): the extra pickup points made, which replace the trip's booked
+  // count (empty keeps it), and the minutes spent waiting, charged past the included hours.
+  extraStops     Int?
+  waitingMinutes Int  @default(0)
 
   stops    TripStop[]
   expenses TripExpense[]

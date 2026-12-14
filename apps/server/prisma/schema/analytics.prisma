@@ -17,3 +17,36 @@ model AnalyticsDocument {
 
   @@unique([year, month])
 }
+
+// A company car's report for one 10,000 km of its odometer (docs/decisions.md, Mileage reports): an XLSX workbook in
+// storage, written by a job once a driver's report shows the car past the mark, and rewritten when a report inside the
+// stretch arrives late or is corrected. The figures are kept here too, so the car's page lists them without the file.
+model MileageReport {
+  id String @id @default(cuid())
+
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  vehicleId String
+
+  // The odometer mark passed (50,000), and where the stretch starts: the previous mark, or the car's first reading
+  // when it came in partway (47,300). Trips count toward the stretch their report ends in (MileageReport_range).
+  milestone   Int
+  fromMileage Int
+
+  trips    Int
+  // Kilometres driven on the stretch's trips, by their reports.
+  distance Int
+  // What the trips charged (price plus extras) and their reports' costs.
+  revenue  Decimal @db.Decimal(12, 2)
+  costs    Decimal @db.Decimal(12, 2)
+
+  bucket String
+  key    String @unique
+  // The workbook's size in bytes.
+  size   Int
+
+  createdAt DateTime @default(now())
+  // When it was last generated.
+  updatedAt DateTime @updatedAt
+
+  @@unique([vehicleId, milestone])
+}

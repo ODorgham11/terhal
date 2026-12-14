@@ -1,11 +1,13 @@
 import type { z } from "zod";
-import type {
-  CustomerTrip,
-  FleetTrip,
-  SiteTrip,
-  Trip,
-  TripConflict,
-  TripStatus,
+import {
+  extrasOf,
+  type CustomerTrip,
+  type FleetTrip,
+  type SiteTrip,
+  type Trip,
+  type TripConflict,
+  type TripExtras,
+  type TripStatus,
 } from "@terhal/contracts";
 import { Prisma } from "../../../../generated/prisma/client";
 import type { prisma } from "../../../platform/db/prisma";
@@ -90,6 +92,43 @@ export const toPage = <Row extends { id: string }, Item>(
 
 const money = (value: Prisma.Decimal | null) => value?.toFixed(2) ?? null;
 
+// --- Extras (docs/decisions.md, Extras) ---
+
+// What a trip's extras are worked out from: its booked pickup points and rates, and the driver's report.
+export const extrasSelect = {
+  extraStops: true,
+  extraStopRate: true,
+  waitingHourRate: true,
+  report: { select: { extraStops: true, waitingMinutes: true } },
+} as const satisfies Prisma.TripSelect;
+
+type ExtrasRow = Prisma.TripGetPayload<{ select: typeof extrasSelect }>;
+
+// The extras as charged: the driver's count of pickup points once reported (unless left out), otherwise the booked one,
+// and the reported waiting, at the rates copied at booking.
+export const toExtras = (row: ExtrasRow): TripExtras => {
+  const stops = row.report?.extraStops ?? row.extraStops;
+  const waitingMinutes = row.report?.waitingMinutes ?? 0;
+  const rates = {
+    extraStopRate: row.extraStopRate.toFixed(2),
+    waitingHourRate: row.waitingHourRate.toFixed(2),
+  };
+  return { stops, waitingMinutes, ...rates, ...extrasOf({ stops, waitingMinutes, ...rates }) };
+};
+
+// Keeps the trip's extrasPrice, which totals and analytics add to its price, in step with its extras. Call it after
+// writing anything they're worked out from, in the same transaction.
+export const refreshExtras = async (tx: Prisma.TransactionClient, tripId: string) => {
+  const row = await tx.trip.findUniqueOrThrow({
+    where: { id: tripId },
+    select: { ...extrasSelect, extrasPrice: true },
+  });
+  const { total } = toExtras(row);
+  if (row.extrasPrice.toFixed(2) !== total) {
+    await tx.trip.update({ where: { id: tripId }, data: { extrasPrice: total } });
+  }
+};
+
 const person = { select: { id: true, firstName: true, lastName: true, phone: true, email: true } };
 
 export const tripSelect = {
@@ -124,6 +163,9 @@ export const tripSelect = {
   subsequentTrip: { select: { id: true } },
   paymentMethod: true,
   paidAt: true,
+  autoRun: true,
+  durationMinutes: true,
+  ...extrasSelect,
   customerId: true,
   guestSessionId: true,
   staffId: true,
@@ -156,6 +198,8 @@ const commonFields = (row: TripRow) => ({
   status: row.status,
   priceState: row.priceState,
   totalPrice: money(row.totalPrice),
+  extraStops: row.extraStops,
+  extras: toExtras(row),
   clientName: row.clientName,
   clientPhone: row.clientPhone,
   class: classOf(row),
@@ -210,6 +254,8 @@ export const toTrip = (row: TripRow): Trip => ({
   brand: row.brand,
   paymentMethod: row.paymentMethod,
   paidAt: row.paidAt?.toISOString() ?? null,
+  autoRun: row.autoRun,
+  durationMinutes: row.durationMinutes,
   updatedAt: row.updatedAt.toISOString(),
 });
 
@@ -296,6 +342,7 @@ export const customerTripSelect = {
   car: true,
   passengers: true,
   totalPrice: true,
+  extrasPrice: true,
   priceState: true,
   createdAt: true,
 } as const satisfies Prisma.TripSelect;
@@ -313,6 +360,7 @@ export const toCustomerTrip = (
   car: row.car,
   passengers: row.passengers,
   totalPrice: money(row.totalPrice),
+  extrasPrice: row.extrasPrice.toFixed(2),
   priceState: row.priceState,
   createdAt: row.createdAt.toISOString(),
 });

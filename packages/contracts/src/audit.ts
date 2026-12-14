@@ -80,6 +80,8 @@ export const auditActions = {
   PRICING_CREATED: "pricing.created",
   PRICING_UPDATED: "pricing.updated",
   PRICING_DELETED: "pricing.deleted",
+  // The extras' rates, before and after.
+  EXTRA_RATES_UPDATED: "extra_rates.updated",
 } as const;
 
 export type AuditAction = (typeof auditActions)[keyof typeof auditActions];

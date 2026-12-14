@@ -330,6 +330,41 @@ describe("the driver, through the link", () => {
     expect((await problem(again)).code).toBe("REPORT_ALREADY_SUBMITTED");
   });
 
+  it("records the extra pickup points made and the waiting, which the trip then charges", async () => {
+    const { trip, token } = await assignedTrip();
+    await prisma.trip.update({ where: { id: trip.id }, data: { extraStops: 2 } });
+    const view = await json<DriverView>(await asDriver(token));
+    expect(view.extraStops).toBe(2);
+    await asDriver(token, "/start", { method: "POST" });
+
+    // One stop fewer than booked, and 65 minutes past the 3 included hours: 100 + 165.
+    const response = await submit(token, report({ extraStops: 1, waitingMinutes: 245 }));
+    expect(response.status).toBe(200);
+    const read = await json<{ extras: unknown; report: unknown }>(
+      await staff.request(`/v1/staff/trips/${trip.id}`),
+    );
+    expect(read.extras).toEqual({
+      stops: 1,
+      extraStopRate: "100.00",
+      stopsPrice: "100.00",
+      waitingMinutes: 245,
+      chargedWaitingMinutes: 65,
+      waitingHourRate: "150.00",
+      waitingPrice: "165.00",
+      total: "265.00",
+    });
+    expect(read.report).toMatchObject({ extraStops: 1, waitingMinutes: 245 });
+    expect(
+      (await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).extrasPrice.toFixed(2),
+    ).toBe("265.00");
+
+    // Staff correct it: left out, the booked count stands again.
+    expect((await putReport(trip.id, report({ waitingMinutes: 0 }))).status).toBe(200);
+    expect(
+      (await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).extrasPrice.toFixed(2),
+    ).toBe("200.00");
+  });
+
   it("can't report a trip that hasn't started", async () => {
     const { token } = await assignedTrip();
     const response = await submit(token, report());

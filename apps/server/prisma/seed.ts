@@ -3,7 +3,7 @@
 // Only works while no admin exists. Every admin after the first is invited by an admin.
 import { Email } from "@terhal/contracts";
 import { inviteFirstAdmin } from "../src/modules/identity/index";
-import { prisma } from "../src/platform/db/prisma";
+import { exitScript } from "../src/platform/lifecycle/exit-script";
 import { AppError } from "../src/platform/errors/app-error";
 
 const main = async () => {
@@ -33,8 +33,4 @@ main()
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   })
-  // Exit once done: the app modules it imports open Redis connections that would keep the process waiting.
-  .finally(async () => {
-    await prisma.$disconnect();
-    process.exit();
-  });
+  .finally(exitScript);

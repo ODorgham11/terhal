@@ -21,10 +21,16 @@ export interface TripSpec {
   car?: "SEDAN" | "SUV" | "MINIVAN" | "VAN";
   clientName?: string;
   clientPhone?: string;
-  expenses?: { type: "FUEL" | "OFFICE_FEE" | "DRIVER_FEE" | "INTERCITY_TOLL"; amount: string }[];
+  expenses?: {
+    type: "FUEL" | "OFFICE_FEE" | "DRIVER_FEE" | "INTERCITY_TOLL" | "CAR_MAINTENANCE";
+    amount: string;
+  }[];
+  // The report's odometer readings, start and end; a report is written when this or expenses are given.
+  mileage?: [number, number];
+  extrasPrice?: string;
 }
 
-export const analyticsTrip = async ({ expenses, paid, ...spec }: TripSpec) => {
+export const analyticsTrip = async ({ expenses, paid, mileage, ...spec }: TripSpec) => {
   const pickupDate = new Date(spec.pickupDate);
   const created = await createTrip({ status: "PENDING", pickupDate });
   const trip = await prisma.trip.update({
@@ -41,23 +47,24 @@ export const analyticsTrip = async ({ expenses, paid, ...spec }: TripSpec) => {
       driverId: spec.driverId,
       vehicleId: spec.vehicleId,
       officeId: spec.officeId,
+      ...(spec.extrasPrice && { extrasPrice: spec.extrasPrice }),
       ...(paid && { paymentMethod: "CASH_TO_DRIVER", paidAt: pickupDate }),
     },
   });
-  if (expenses) {
+  if (expenses || mileage) {
     const hour = 60 * 60 * 1000;
     await prisma.tripReport.create({
       data: {
         tripId: trip.id,
         startedAt: pickupDate,
         vehiclePickup: "Garage",
-        startMileage: 100,
+        startMileage: mileage?.[0] ?? 100,
         pickupAt: pickupDate,
         dropoffAt: new Date(pickupDate.getTime() + hour),
         vehicleDropoff: "Garage",
         endedAt: new Date(pickupDate.getTime() + 2 * hour),
-        endMileage: 200,
-        expenses: { create: expenses },
+        endMileage: mileage?.[1] ?? 200,
+        expenses: { create: expenses ?? [] },
       },
     });
   }

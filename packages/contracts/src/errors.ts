@@ -117,7 +117,7 @@ export const errorCodes = [
   "QUOTE_SAME_PLACE",
 
   // Booking
-  // The pickup time breaks the booking rules: `reason` is TOO_SOON (under 3 hours ahead), TOO_FAR (over 90 days ahead),
+  // The pickup time breaks the booking rules: `reason` is TOO_SOON (under 2 hours ahead), TOO_FAR (over 90 days ahead),
   // OFF_GRID (not on a quarter hour), IN_PAST (staff need `backdated`) or BEFORE_OUTBOUND (a return before its
   // outbound). `leg` says which trip.
   "PICKUP_TIME_INVALID",

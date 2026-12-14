@@ -2,9 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import type { Trip } from "@terhal/contracts";
+import { sumAmounts } from "@/lib/money";
 import { useTripDates } from "./format";
 
-// The trip's price, or where it stands while there isn't one yet.
+// What the trip charges (its price plus extras), or where it stands while there isn't a price yet.
 export function TripPrice({ trip }: { trip: Trip }) {
   const t = useTranslations("staff.trips.price");
   const { price } = useTripDates();
@@ -15,7 +16,7 @@ export function TripPrice({ trip }: { trip: Trip }) {
   return (
     <span className="flex flex-col">
       <span className="text-[0.8125rem] font-medium text-foreground tabular-nums">
-        {price(trip.totalPrice)}
+        {price(sumAmounts(trip.totalPrice, trip.extras.total))}
       </span>
       {trip.priceState === "PROPOSED" && (
         <span className="text-xs text-muted">{t("proposed")}</span>

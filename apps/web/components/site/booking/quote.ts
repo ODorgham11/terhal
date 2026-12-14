@@ -96,7 +96,7 @@ export function optionTotal(option: QuoteOption, withReturn: boolean): number | 
   return option.returnPrice === null ? null : Number(option.price) + Number(option.returnPrice);
 }
 
-// The pickup instant the draft names, and whether the API will take it: 3 hours to 90 days ahead, on a quarter hour.
+// The pickup instant the draft names, and whether the API will take it: 2 hours to 90 days ahead, on a quarter hour.
 export function pickupInstant(date: string | null, time: string | null) {
   return date && time ? cairoInstant(date, time) : null;
 }

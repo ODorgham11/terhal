@@ -53,7 +53,12 @@ export const QuoteOption = z
     }),
     returnPrice: z.string().nullable().meta({
       description:
-        "The return leg's price, from the reverse route. Null without a return or a price.",
+        "The return leg's price: the round trip minus `price` when `roundTripPrice` is set, otherwise the reverse route's. Null without a return or a price.",
+    }),
+    roundTripPrice: z.string().nullable().meta({
+      example: "2250.00",
+      description:
+        "Set when the return comes back the same way and the route has a round-trip price: what both legs cost together (`price` + `returnPrice`).",
     }),
   })
   .meta({ id: "QuoteOption" });

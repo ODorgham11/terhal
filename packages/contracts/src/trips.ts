@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TripBrand } from "./brands";
 import { CarBody } from "./cars";
+import { ExtraStops, TripExtras } from "./extras";
 import { Phone } from "./fields";
 import { Pin, TripPin } from "./locations";
 import { Price } from "./pricing";
@@ -11,8 +12,8 @@ import { TripEventAction } from "./trip-events";
 
 // --- Rules shared by the API and the site ---
 
-// Customers and guests book at least 3 hours ahead, at most 90 days ahead, on a 15-minute grid (B2), in Cairo time.
-export const BOOKING_LEAD_HOURS = 3;
+// Customers and guests book at least 2 hours ahead, at most 90 days ahead, on a 15-minute grid (B2), in Cairo time.
+export const BOOKING_LEAD_HOURS = 2;
 export const BOOKING_HORIZON_DAYS = 90;
 export const PICKUP_GRID_MINUTES = 15;
 
@@ -24,6 +25,9 @@ export const ASSIGNMENT_CONFLICT_HOURS = 3;
 
 // A confirmed or started trip still not ended this long after its pickup moves to awaiting report (T3 d).
 export const OVERDUE_AFTER_HOURS = 12;
+
+// A trip's expected duration, for its automatic end: whole minutes, at most two days (the Trip_duration_range check).
+export const TRIP_DURATION_MAX_MINUTES = 2880;
 
 export const tripStatuses = [
   "PENDING",
@@ -85,6 +89,24 @@ const PassengerName = z
   .trim()
   .min(2, "Passenger name must contain at least 2 letters.")
   .max(100, "Passenger name must contain 100 letters at most.");
+
+const DurationMinutes = z
+  .number({ error: "Duration must be a number." })
+  .int("Duration must be a whole number of minutes.")
+  .min(1, "Duration must be at least 1 minute.")
+  .max(TRIP_DURATION_MAX_MINUTES, "Duration must be 48 hours at most.");
+
+// Automatic start and end (docs/decisions.md, Automatic trips): on, the trips' jobs start the trip at its pickup once
+// it's confirmed and assigned, and end it `durationMinutes` later. Left out, a new trip has it on and an existing one
+// keeps its own. Turning it on needs a duration, given here or already on the trip.
+const autoRunFields = {
+  autoRun: z.boolean({ error: "Automatic start must be true or false." }).optional().meta({
+    description: "Start the trip at its pickup and end it after its duration, by a job.",
+  }),
+  durationMinutes: DurationMinutes.nullable().optional().meta({
+    description: "How long the trip takes, in minutes: when it ends automatically.",
+  }),
+};
 
 const Notes = z.string().trim().max(500, "Notes must contain 500 characters at most.");
 
@@ -187,10 +209,25 @@ export const StaffBookTrip = z
     backdated: z.boolean({ error: "Backdated must be true or false." }).default(false).meta({
       description: "Needed for a pickup time in the past (recording a trip that already happened).",
     }),
+    extraStops: ExtraStops.optional().meta({
+      description: "Pickup points beyond the first, charged on top of the price. 0 when left out.",
+    }),
     return: z
-      .object({ ...returnLeg(TripPin), totalPrice: Price.optional() })
+      .object({
+        ...returnLeg(TripPin),
+        totalPrice: Price.optional(),
+        extraStops: ExtraStops.optional(),
+      })
       .optional()
-      .meta({ description: "Also book the way back, linked to this one." }),
+      .meta({
+        description:
+          "Also book the way back, linked to this one, with the same automatic start and duration.",
+      }),
+    ...autoRunFields,
+  })
+  .refine((booking) => booking.autoRun !== true || typeof booking.durationMinutes === "number", {
+    path: ["durationMinutes"],
+    message: "Give a duration to start and end the trip automatically.",
   })
   .meta({ id: "StaffBookTrip" });
 export type StaffBookTrip = z.output<typeof StaffBookTrip>;
@@ -219,6 +256,10 @@ const tripFields = {
   totalPrice: z.string().nullable().meta({
     example: "1250.00",
     description: "EGP. Null while a price is requested.",
+  }),
+  extraStops: z.int().meta({ description: "Extra pickup points as booked." }),
+  extras: TripExtras.meta({
+    description: "Charged on top of `totalPrice` and paid with it: the trip charges both.",
   }),
   clientName: z.string(),
   clientPhone: z.string(),
@@ -309,6 +350,14 @@ export const Trip = z
     brand: TripBrand.nullable(),
     paymentMethod: PaymentMethod.nullable(),
     paidAt: z.iso.datetime().nullable(),
+    autoRun: z.boolean().meta({
+      description:
+        "Started at pickup and ended after its duration by a job, once it has a duration.",
+    }),
+    durationMinutes: z
+      .int()
+      .nullable()
+      .meta({ description: "How long the trip takes, in minutes." }),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Trip" });
@@ -353,6 +402,8 @@ export const TripReportSummary = z
     vehicleDropoff: z.string(),
     endedAt: z.iso.datetime(),
     endMileage: z.int(),
+    extraStops: z.int().nullable(),
+    waitingMinutes: z.int(),
     expenses: z.array(
       z.object({
         id: z.string(),
@@ -493,6 +544,9 @@ export const UpdateTrip = z
     clientName: PassengerName.optional(),
     clientPhone: Phone.optional(),
     totalPrice: Price.optional().meta({ description: "Editable until the trip is completed." }),
+    extraStops: ExtraStops.optional().meta({
+      description: "Extra pickup points as booked; a driver's report has the final count.",
+    }),
     paymentMethod: PaymentMethod.nullable().optional(),
     paidAt: z.iso.datetime({ error: "Paid at must be an ISO-8601 instant." }).nullable().optional(),
     brandId: Id("Brand").nullable().optional().meta({
@@ -559,6 +613,7 @@ export const AssignTrip = z
       .boolean({ error: "Acknowledge conflicts must be true or false." })
       .default(false)
       .meta({ description: "Assign even though the driver or vehicle has a trip close by." }),
+    ...autoRunFields,
   })
   .meta({
     id: "AssignTrip",

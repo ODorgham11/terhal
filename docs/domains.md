@@ -292,7 +292,7 @@ small/medium/large luggage (≥ 0), `expectedPrice` (Q4). Optional: notes (≤ 5
 - c) Always entered separately.
 
 **B2. Pickup time rules.**
-- a) Customers and guests: at least **3 hours** ahead, at most **90 days** ahead, on a 15-minute grid. Staff: any future
+- a) Customers and guests: at least **2 hours** ahead, at most **90 days** ahead, on a 15-minute grid. Staff: any future
   time, plus the past only with an explicit `backdated: true` (recording a trip that already happened). **(Recommended)**
 - b) Same, with a **24-hour** lead time for customers.
 - c) Your numbers: lead time ___, horizon ___, grid ___.
