@@ -438,6 +438,24 @@ link (`Pricing.returnOfId`, the way there) and a multiplier (`returnMultiplier`,
   above the cap is refused.
 - Checks: `Pricing_return_link` (link and multiplier together), `Pricing_return_multiplier_range`.
 
+### Round-trip prices (2026-12-14)
+
+The client's price list has round trips that cost less than two one-ways (Alexandria to Cairo, Sedan: 1,700 one way,
+3,050 there and back), from Omar's QA review. A linked return's multiplier can't express it: it would change the plain
+one-way the other way too.
+
+- **Stored:** an optional `Pricing.roundTripPrice`, more than the row's price and at most twice it
+  (`Pricing_round_trip_range`), in the drawer, the API and the CSV (`roundTripPrice`, empty for none).
+- **Applied:** when a booking's return comes back the same way: its pickup is in the place the outbound row ends in
+  and its drop-off in the place it starts from, at any time and with any car. The outbound keeps the one-way price and
+  the return costs the rest (1,700 + 1,350), so each leg stays its own trip and cancelling the return leaves the
+  outbound correctly priced. It wins over a more specific reverse price. Any other return is priced from the reverse
+  route as before. The quote returns it as `roundTripPrice` on the option, and booking checks the return against it.
+- **Kept in range:** left out of an update, it's kept while still in range. When a price changes without anyone
+  choosing a round trip (a linked partner following, a price saved from a trip, an update leaving it out), a round
+  trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when
+  it's in range for its price. A bulk row that sets one a followed price would put out of range is refused.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie
