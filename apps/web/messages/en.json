@@ -1576,7 +1576,9 @@
       "clear": "Clear",
       "placeholder": "Search an area, district or governorate",
       "searching": "Searching…",
-      "noResults": "No places match."
+      "noResults": "No places match.",
+      "noneBookable": "No place can be booked yet. In Locations, add districts or areas, or turn on Book the whole governorate for one.",
+      "openLocations": "Open Locations"
     },
     "locations": {
       "localities": {
