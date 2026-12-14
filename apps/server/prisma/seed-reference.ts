@@ -487,6 +487,7 @@ const main = async () => {
         dropoffAt: dropoffAt.toISOString(),
         dropoffMileage: mileage,
         cashCollected: "0",
+        waitingMinutes: 0,
         stops: [],
         expenses: [{ type: "DRIVER_FEE" as const, amount: money(Number(trip.totalPrice) * 0.15) }],
       };

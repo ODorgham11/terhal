@@ -239,6 +239,10 @@ export const CustomerTrip = z
       description: "EGP with two decimals. Null while a price is requested.",
       example: "1250.00",
     }),
+    extrasPrice: z.string().meta({
+      description: "Extras charged on top of `totalPrice` (extra pickup points, waiting).",
+      example: "0.00",
+    }),
     priceState: z.enum(["QUOTED", "REQUESTED", "PROPOSED", "ACCEPTED"]),
     createdAt: z.iso.datetime(),
   })

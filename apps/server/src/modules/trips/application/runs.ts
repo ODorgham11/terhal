@@ -386,6 +386,8 @@ export const runSegments = (input: SubmitRunReport) =>
       endMileage: next ? trip.dropoffMileage : input.endMileage,
       dropoffMileage: trip.dropoffMileage,
       cashCollected: trip.cashCollected,
+      extraStops: trip.extraStops,
+      waitingMinutes: trip.waitingMinutes,
       stops: trip.stops,
       expenses: trip.expenses,
     };

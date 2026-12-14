@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   PENDING_TRIP_LIMIT,
+  extrasOf,
   fitsCar,
   tripEventActions,
   type BookTrip,
@@ -18,7 +19,7 @@ import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import type { Booker } from "../../../platform/http/authenticate";
 import { brandForBooking } from "../../brands/index";
-import { pricesFor, resolveRoute } from "../../pricing/index";
+import { extraRates, pricesFor, resolveRoute } from "../../pricing/index";
 import {
   CODE_LENGTH,
   CODE_ALPHABET,
@@ -51,6 +52,8 @@ interface LegPlan {
   dropoff: ResolvedLocation;
   totalPrice: string | null;
   priceState: TripPriceState;
+  // Pickup points beyond the first, booked by staff (docs/decisions.md, Extras).
+  extraStops?: number;
 }
 
 // Who booked it, as the trip's columns.
@@ -213,6 +216,8 @@ const create = async (
   cap?: { key: string; guestPhone?: string },
 ): Promise<{ tripId: string; returnTripId: string | null }> => {
   const tripClass = await assertClassActive(booking.classId);
+  // Each leg keeps the extras' rates of the day it's booked.
+  const rates = await extraRates();
   const write = () =>
     prisma.$transaction(async (tx) => {
       if (cap) {
@@ -244,6 +249,15 @@ const create = async (
             ...booking.load,
             totalPrice: plan.totalPrice,
             priceState: plan.priceState,
+            extraStops: plan.extraStops ?? 0,
+            extraStopRate: rates.extraStop,
+            waitingHourRate: rates.waitingHour,
+            extrasPrice: extrasOf({
+              stops: plan.extraStops ?? 0,
+              waitingMinutes: 0,
+              extraStopRate: rates.extraStop,
+              waitingHourRate: rates.waitingHour,
+            }).total,
             notes: booking.notes ?? null,
             brandId: booking.brandId,
             ...booking.autoRun,
@@ -478,6 +492,7 @@ export const bookByStaff = async (
       dropoffPin: input.dropoff,
       ...outbound,
       ...priceOf(input.totalPrice, "outbound"),
+      extraStops: input.extraStops,
     },
   ];
   if (back && returnDate) {
@@ -486,6 +501,7 @@ export const bookByStaff = async (
       pickupDate: returnDate,
       ...back,
       ...priceOf(input.return?.totalPrice, "return"),
+      extraStops: input.return?.extraStops,
     });
   }
 

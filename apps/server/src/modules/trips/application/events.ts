@@ -70,6 +70,7 @@ export type TripFields = Partial<
     | "status"
     | "priceState"
     | "totalPrice"
+    | "extraStops"
     | "clientName"
     | "clientPhone"
     | "classId"

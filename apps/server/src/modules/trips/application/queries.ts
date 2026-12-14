@@ -225,6 +225,8 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
       vehicleDropoff: report.vehicleDropoff,
       endedAt: report.endedAt.toISOString(),
       endMileage: report.endMileage,
+      extraStops: report.extraStops,
+      waitingMinutes: report.waitingMinutes,
       expenses: report.expenses.map((expense) => ({
         id: expense.id,
         type: expense.type,

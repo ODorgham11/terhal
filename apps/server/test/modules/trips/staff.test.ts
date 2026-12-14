@@ -163,6 +163,46 @@ describe("staff booking", () => {
     expect(given.returnTrip?.totalPrice).toBe("1000.00");
   });
 
+  it("books extra pickup points at the day's rate, which the trip keeps", async () => {
+    const { agent } = await tripsStaff();
+    const booked = await json<Booked>(
+      await staffBook(
+        agent,
+        staffBooking(world, {
+          extraStops: 2,
+          return: { pickupDate: pickupIn(30).toISOString(), extraStops: 1 },
+        }),
+      ),
+    );
+    expect(booked.trip).toMatchObject({
+      totalPrice: "1500.00",
+      extraStops: 2,
+      extras: { stops: 2, extraStopRate: "100.00", stopsPrice: "200.00", total: "200.00" },
+    });
+    expect(booked.returnTrip).toMatchObject({ extraStops: 1, extras: { total: "100.00" } });
+    expect(
+      (await prisma.trip.findUniqueOrThrow({ where: { id: booked.trip.id } })).extrasPrice.toFixed(
+        2,
+      ),
+    ).toBe("200.00");
+
+    // New rates apply to the next booking only.
+    await prisma.extraRates.create({ data: { extraStop: "150", waitingHour: "150" } });
+    const edited = await agent.request(`/v1/staff/trips/${booked.trip.id}`, {
+      method: "PATCH",
+      json: { extraStops: 3 },
+    });
+    expect(await json(edited)).toMatchObject({
+      extraStops: 3,
+      extras: { extraStopRate: "100.00", total: "300.00" },
+    });
+    expect(
+      (await prisma.trip.findUniqueOrThrow({ where: { id: booked.trip.id } })).extrasPrice.toFixed(
+        2,
+      ),
+    ).toBe("300.00");
+  });
+
   it("books a return and replays the same Idempotency-Key", async () => {
     const { agent } = await tripsStaff();
     const body = staffBooking(world, { return: { pickupDate: pickupIn(30).toISOString() } });

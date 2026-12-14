@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TripBrand } from "./brands";
 import { CarBody } from "./cars";
+import { ExtraStops, TripExtras } from "./extras";
 import { Phone } from "./fields";
 import { Pin, TripPin } from "./locations";
 import { Price } from "./pricing";
@@ -208,8 +209,15 @@ export const StaffBookTrip = z
     backdated: z.boolean({ error: "Backdated must be true or false." }).default(false).meta({
       description: "Needed for a pickup time in the past (recording a trip that already happened).",
     }),
+    extraStops: ExtraStops.optional().meta({
+      description: "Pickup points beyond the first, charged on top of the price. 0 when left out.",
+    }),
     return: z
-      .object({ ...returnLeg(TripPin), totalPrice: Price.optional() })
+      .object({
+        ...returnLeg(TripPin),
+        totalPrice: Price.optional(),
+        extraStops: ExtraStops.optional(),
+      })
       .optional()
       .meta({
         description:
@@ -248,6 +256,10 @@ const tripFields = {
   totalPrice: z.string().nullable().meta({
     example: "1250.00",
     description: "EGP. Null while a price is requested.",
+  }),
+  extraStops: z.int().meta({ description: "Extra pickup points as booked." }),
+  extras: TripExtras.meta({
+    description: "Charged on top of `totalPrice` and paid with it: the trip charges both.",
   }),
   clientName: z.string(),
   clientPhone: z.string(),
@@ -390,6 +402,8 @@ export const TripReportSummary = z
     vehicleDropoff: z.string(),
     endedAt: z.iso.datetime(),
     endMileage: z.int(),
+    extraStops: z.int().nullable(),
+    waitingMinutes: z.int(),
     expenses: z.array(
       z.object({
         id: z.string(),
@@ -530,6 +544,9 @@ export const UpdateTrip = z
     clientName: PassengerName.optional(),
     clientPhone: Phone.optional(),
     totalPrice: Price.optional().meta({ description: "Editable until the trip is completed." }),
+    extraStops: ExtraStops.optional().meta({
+      description: "Extra pickup points as booked; a driver's report has the final count.",
+    }),
     paymentMethod: PaymentMethod.nullable().optional(),
     paidAt: z.iso.datetime({ error: "Paid at must be an ISO-8601 instant." }).nullable().optional(),
     brandId: Id("Brand").nullable().optional().meta({
