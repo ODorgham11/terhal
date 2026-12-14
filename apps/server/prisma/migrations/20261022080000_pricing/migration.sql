@@ -6,6 +6,7 @@ CREATE TABLE "Pricing" (
     "classId" TEXT NOT NULL,
     "car" "CarBody" NOT NULL,
     "price" DECIMAL(12,2) NOT NULL,
+    "roundTripPrice" DECIMAL(12,2),
     "returnOfId" TEXT,
     "returnMultiplier" DECIMAL(4,2),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -40,6 +41,11 @@ ALTER TABLE "Pricing" ADD CONSTRAINT "Pricing_returnOfId_fkey" FOREIGN KEY ("ret
 
 -- Prices are Egyptian pounds, positive and below a sanity cap.
 ALTER TABLE "Pricing" ADD CONSTRAINT "Pricing_price_positive" CHECK ("price" > 0 AND "price" <= 1000000);
+
+-- A round trip costs more than the one-way, so its return leg has a price, and never more than two one-ways
+-- (docs/decisions.md, Round-trip prices).
+ALTER TABLE "Pricing" ADD CONSTRAINT "Pricing_round_trip_range"
+    CHECK ("roundTripPrice" IS NULL OR ("roundTripPrice" > "price" AND "roundTripPrice" <= 2 * "price"));
 
 -- A route priced both ways can keep its two directions linked: the way back points at the way there and holds the
 -- multiplier between them (docs/decisions.md, Linked return prices). The link and its multiplier come together.
