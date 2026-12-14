@@ -2,19 +2,19 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { carBodies, type CarBody } from "@terhal/contracts";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Drawer, DrawerClose, DrawerContent } from "@/components/ui/Drawer";
 import { Field } from "@/components/ui/Field";
 import { MoneyInput } from "@/components/ui/MoneyInput";
-import { Select } from "@/components/ui/Select";
+import { Dropdown, DropdownOption } from "@/components/ui/Dropdown";
 import { toast } from "@/components/ui/Toast";
 import { call, staffApi, useErrorMessage } from "@/lib/api";
 import { toLatinDigits } from "@/lib/digits";
 import { LocationPicker, type PickedLocation } from "../LocationPicker";
-import { tripClassesQuery } from "../queries";
+import { ClassDropdown } from "../booking/ClassDropdown";
 import { useLocalName } from "../trips/format";
 import { ReturnLink, multiplierValid, otherPrice, otherPriceInRange } from "./ReturnLink";
 
@@ -40,7 +40,6 @@ function PriceFields({ onDone }: { onDone: () => void }) {
   const errorMessage = useErrorMessage();
   const name = useLocalName();
   const client = useQueryClient();
-  const classes = useQuery(tripClassesQuery);
   const [from, setFrom] = useState<PickedLocation | null>(null);
   const [to, setTo] = useState<PickedLocation | null>(null);
   const [classId, setClassId] = useState("");
@@ -104,26 +103,14 @@ function PriceFields({ onDone }: { onDone: () => void }) {
       </Field>
       <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
         <Field label={t("class")}>
-          <Select
-            value={classId}
-            onChange={(event) => setClassId(event.target.value)}
-            placeholder={t("chooseClass")}
-          >
-            {classes.data?.data.map((tripClass) => (
-              <option key={tripClass.id} value={tripClass.id}>
-                {name(tripClass)}
-              </option>
-            ))}
-          </Select>
+          <ClassDropdown value={classId} onChange={setClassId} placeholder={t("chooseClass")} />
         </Field>
         <Field label={t("car")}>
-          <Select value={car} onChange={(event) => setCar(event.target.value as CarBody)}>
+          <Dropdown value={car} onValueChange={(value) => setCar(value as CarBody)}>
             {carBodies.map((body) => (
-              <option key={body} value={body}>
-                {cars(body)}
-              </option>
+              <DropdownOption key={body} value={body} label={cars(body)} />
             ))}
-          </Select>
+          </Dropdown>
         </Field>
       </div>
       <Field label={t("price")}>
