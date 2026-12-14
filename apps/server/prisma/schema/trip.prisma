@@ -129,6 +129,12 @@ model Trip {
   paymentMethod PaymentMethod?
   paidAt        DateTime?
 
+  // Automatic start and end (docs/decisions.md, Automatic trips): with autoRun on and a duration, the trips' jobs start an
+  // assigned, confirmed trip at its pickup and end it `durationMinutes` later. Off, staff or the driver start and end it.
+  // On by default; a trip booked on the site has no duration until staff give one, so nothing runs until then.
+  autoRun         Boolean @default(true)
+  durationMinutes Int?
+
   // The booking request's Idempotency-Key, hashed together with the booker, so a retried request returns this trip.
   idempotencyKey String? @unique
 
