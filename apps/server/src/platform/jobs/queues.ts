@@ -5,7 +5,8 @@ import { createQueueConnection } from "../redis/connections";
 // Each queue's job payload, keyed by queue name. Producers (the server) and processors (the worker) both type off this.
 export interface JobData {
   email: { to: string; subject: string; html: string };
-  // The trips module's scheduled jobs (expire-pending-trips, advance-overdue-trips), told apart by the job's name.
+  // The trips module's scheduled jobs (expire-pending-trips, advance-overdue-trips, start-due-trips, end-due-trips),
+  // told apart by the job's name.
   trips: Record<string, never>;
   // The fleet module's scheduled jobs (sweep-uploads).
   fleet: Record<string, never>;

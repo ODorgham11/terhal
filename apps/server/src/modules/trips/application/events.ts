@@ -9,7 +9,8 @@ import { jsonValue, lockTrip, statusConflict, tripNotFound, tripWriteError } fro
 // (TripEvent) is complete and the hooks see everything.
 
 // The background jobs that change trips, named on their events.
-export type SystemJob = "expire-pending-trips" | "advance-overdue-trips";
+export type SystemJob =
+  "expire-pending-trips" | "advance-overdue-trips" | "start-due-trips" | "end-due-trips";
 
 // Who made a change: exactly one of these (TripEvent_one_actor). A driver acts through the trip's report link.
 export type TripActor =
