@@ -130,7 +130,7 @@
       "BRAND_NAME_TAKEN": "Another active brand already has this name.",
       "PRICING_EXISTS": "This route already has a price for this class and car. Change that price instead.",
       "QUOTE_SAME_PLACE": "The pickup and the drop-off are in the same place. Choose a different drop-off.",
-      "PICKUP_TIME_INVALID": "Choose a pickup time at least 3 hours and at most 90 days ahead, on the quarter hour.",
+      "PICKUP_TIME_INVALID": "Choose a pickup time at least 2 hours and at most 90 days ahead, on the quarter hour.",
       "LOAD_DOES_NOT_FIT": "The passengers or luggage don't fit this car. Choose a bigger one.",
       "PENDING_TRIP_LIMIT": "You already have 3 trips waiting for confirmation. Wait for one to be confirmed, or cancel one.",
       "PRICE_CHANGED": "The price has changed since you saw it. Check the new price and try again.",
@@ -360,7 +360,7 @@
         "problems": {
           "missing": "Choose a date and a time.",
           "missingReturn": "Choose when to pick you up for the way back.",
-          "tooSoon": "That's too soon. Book at least 3 hours ahead.",
+          "tooSoon": "That's too soon. Book at least 2 hours ahead.",
           "tooFar": "That's too far ahead. Book up to 90 days ahead.",
           "offGrid": "Choose a time on the quarter hour.",
           "beforeOutbound": "The way back has to be after the first pickup."
