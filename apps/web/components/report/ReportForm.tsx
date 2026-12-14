@@ -6,8 +6,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import {
+  EXTRA_STOPS_MAX,
   STAFF_ONLY_EXPENSES,
   SubmitReport,
+  WAITING_INCLUDED_MINUTES,
   expenseTypes,
   type DriverTrip,
   type ExpenseType,
@@ -15,6 +17,7 @@ import {
 } from "@terhal/contracts";
 import { ConfirmDialog } from "@/components/staff/ConfirmDialog";
 import { cairoInstant, cairoParts } from "@/components/staff/booking/cairo";
+import { Stepper } from "@/components/staff/booking/Stepper";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { DatePicker, TimePicker } from "@/components/ui/DatePicker";
@@ -54,9 +57,27 @@ type Draft = {
   vehicleDropoff: string;
   endMileage: string;
   cashCollected: string;
+  // The driver's extras (docs/decisions.md, Extras): pickup points made beyond the first, starting from the booked
+  // count, and the time spent waiting, as hours and minutes.
+  extraStops: number;
+  waitingHours: string;
+  waitingMinutes: string;
   stops: Stop[];
   expenses: Expense[];
 };
+
+// The waiting time in minutes, from what's typed: blank is none, and anything that isn't a whole number is NaN, so
+// the schema names it.
+export const waitingOf = (hours: string, minutes: string) => {
+  const part = (value: string) =>
+    value.trim() === "" ? 0 : /^\d+$/.test(value.trim()) ? Number(value) : Number.NaN;
+  return part(hours) * 60 + part(minutes);
+};
+
+export const waitingParts = (minutes: number) =>
+  minutes === 0
+    ? { waitingHours: "", waitingMinutes: "" }
+    : { waitingHours: String(Math.floor(minutes / 60)), waitingMinutes: String(minutes % 60) };
 
 export const driverExpenses = expenseTypes.filter((type) => !STAFF_ONLY_EXPENSES.includes(type));
 
@@ -70,6 +91,7 @@ export const freshDraft = (trip: {
   pickupDate: string;
   startedAt?: string | null;
   endedAt?: string | null;
+  extraStops?: number;
 }): Draft => {
   const day = cairoParts(new Date(trip.pickupDate)).date;
   return {
@@ -82,6 +104,9 @@ export const freshDraft = (trip: {
     vehicleDropoff: "",
     endMileage: "",
     cashCollected: "",
+    extraStops: trip.extraStops ?? 0,
+    waitingHours: "",
+    waitingMinutes: "",
     stops: [],
     expenses: [],
   };
@@ -110,6 +135,9 @@ const payloadOf = (draft: Draft) => ({
   endMileage: draft.endMileage === "" ? Number.NaN : Number(draft.endMileage),
   // Nothing entered means nothing collected.
   cashCollected: draft.cashCollected.trim() || "0",
+  // A draft kept on the phone from before extras existed has none: the booked count then stands.
+  extraStops: draft.extraStops ?? null,
+  waitingMinutes: waitingOf(draft.waitingHours ?? "", draft.waitingMinutes ?? ""),
   stops: stopsPayload(draft.stops),
   expenses: expensesPayload(draft.expenses),
 });
@@ -354,7 +382,7 @@ export function ReportFrame({
 }
 
 // A trip's report as sent, as a draft to correct.
-export const draftFromReport = (report: TripReport): Draft => ({
+export const draftFromReport = (report: TripReport, bookedStops = 0): Draft => ({
   startedAt: whenOf(report.startedAt, ""),
   vehiclePickup: report.vehiclePickup,
   startMileage: String(report.startMileage),
@@ -364,6 +392,8 @@ export const draftFromReport = (report: TripReport): Draft => ({
   vehicleDropoff: report.vehicleDropoff,
   endMileage: String(report.endMileage),
   cashCollected: Number(report.cashCollected) === 0 ? "" : report.cashCollected,
+  extraStops: report.extraStops ?? bookedStops,
+  ...waitingParts(report.waitingMinutes),
   stops: report.stops.map(stopFromReport),
   expenses: report.expenses.map(expenseFromReport),
 });
@@ -510,6 +540,18 @@ export function ReportEditor({
         </Field>
       </Group>
 
+      <Group title={t("extras")}>
+        <ExtrasFields
+          extraStops={draft.extraStops ?? 0}
+          onExtraStops={(value) => set("extraStops", value)}
+          hours={draft.waitingHours ?? ""}
+          minutes={draft.waitingMinutes ?? ""}
+          onHours={(value) => set("waitingHours", value)}
+          onMinutes={(value) => set("waitingMinutes", value)}
+          error={message("waitingMinutes")}
+        />
+      </Group>
+
       <Group title={t("money")}>
         <Field label={t("cashCollected")} optional error={message("cashCollected")}>
           <MoneyInput
@@ -545,6 +587,63 @@ export function ReportForm({ trip, token }: { trip: DriverTrip; token: string })
         toast.success(t("submit"));
       }}
     />
+  );
+}
+
+// The driver's extras for one trip: the pickup points made beyond the first, and how long they waited.
+export function ExtrasFields({
+  extraStops,
+  onExtraStops,
+  hours,
+  minutes,
+  onHours,
+  onMinutes,
+  error,
+}: {
+  extraStops: number;
+  onExtraStops: (value: number) => void;
+  hours: string;
+  minutes: string;
+  onHours: (value: string) => void;
+  onMinutes: (value: string) => void;
+  error?: string;
+}) {
+  const t = useTranslations("report.form");
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <Stepper
+          label={t("extraStops")}
+          value={extraStops}
+          onChange={onExtraStops}
+          max={EXTRA_STOPS_MAX}
+        />
+        <p className="text-xs text-muted">{t("extraStopsHint")}</p>
+      </div>
+      <Field
+        label={t("waiting")}
+        optional
+        error={error}
+        hint={t("waitingHint", { hours: WAITING_INCLUDED_MINUTES / 60 })}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <WholeNumberInput
+            aria-label={t("waitingHours")}
+            placeholder="0"
+            value={hours}
+            onChange={(event) => onHours(event.target.value)}
+            endAdornment={<span className="pe-2 text-xs font-medium">{t("hoursShort")}</span>}
+          />
+          <WholeNumberInput
+            aria-label={t("waitingMinutes")}
+            placeholder="0"
+            value={minutes}
+            onChange={(event) => onMinutes(event.target.value)}
+            endAdornment={<span className="pe-2 text-xs font-medium">{t("minutesShort")}</span>}
+          />
+        </div>
+      </Field>
+    </>
   );
 }
 
