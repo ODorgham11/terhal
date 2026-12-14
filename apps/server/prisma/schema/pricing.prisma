@@ -34,3 +34,14 @@ model Pricing {
   @@index([toId])
   @@index([classId])
 }
+
+// What extras cost, one rate for every route (docs/decisions.md, Extras): an extra pickup point, and an hour of waiting
+// past the included hours. A single row (ExtraRates_single); until the owner saves one, the defaults in
+// @terhal/contracts apply. A trip copies the rates when it's booked, so changing them never reprices a booked trip.
+model ExtraRates {
+  id          Int     @id @default(1)
+  extraStop   Decimal @db.Decimal(12, 2)
+  waitingHour Decimal @db.Decimal(12, 2)
+
+  updatedAt DateTime @updatedAt
+}

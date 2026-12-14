@@ -56,6 +56,10 @@ CREATE TABLE "Trip" (
     "priceState" "TripPriceState" NOT NULL DEFAULT 'QUOTED',
     "paymentMethod" "PaymentMethod",
     "paidAt" TIMESTAMP(3),
+    "extraStops" INTEGER NOT NULL DEFAULT 0,
+    "extraStopRate" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "waitingHourRate" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "extrasPrice" DECIMAL(12,2) NOT NULL DEFAULT 0,
     "autoRun" BOOLEAN NOT NULL DEFAULT true,
     "durationMinutes" INTEGER,
     "idempotencyKey" TEXT,
@@ -139,6 +143,8 @@ CREATE TABLE "TripReport" (
     "endMileage" INTEGER NOT NULL,
     "dropoffMileage" INTEGER,
     "cashCollected" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "extraStops" INTEGER,
+    "waitingMinutes" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -399,6 +405,15 @@ ALTER TABLE "Trip" ADD CONSTRAINT "Trip_duration_range" CHECK (
     "durationMinutes" IS NULL OR ("durationMinutes" > 0 AND "durationMinutes" <= 2880)
 );
 
+-- Extras (docs/decisions.md, Extras): at most 10 extra pickup points (the contracts' EXTRA_STOPS_MAX), rates and the
+-- extras' price zero or more, below the price cap.
+ALTER TABLE "Trip" ADD CONSTRAINT "Trip_extras_range" CHECK (
+    "extraStops" >= 0 AND "extraStops" <= 10
+    AND "extraStopRate" >= 0 AND "extraStopRate" <= 1000000
+    AND "waitingHourRate" >= 0 AND "waitingHourRate" <= 1000000
+    AND "extrasPrice" >= 0 AND "extrasPrice" <= 1000000
+);
+
 -- A driver or a vehicle is on at most one trip in progress. Prisma can't express partial indexes.
 CREATE UNIQUE INDEX "Trip_one_in_progress_per_driver" ON "Trip" ("driverId") WHERE "status" = 'IN_PROGRESS';
 CREATE UNIQUE INDEX "Trip_one_in_progress_per_vehicle" ON "Trip" ("vehicleId") WHERE "status" = 'IN_PROGRESS';
@@ -443,6 +458,11 @@ ALTER TABLE "TripReport" ADD CONSTRAINT "TripReport_mileage"
 -- Cash collected is zero or more, below the same cap as other amounts.
 ALTER TABLE "TripReport" ADD CONSTRAINT "TripReport_cash_collected"
     CHECK ("cashCollected" >= 0 AND "cashCollected" <= 1000000);
+-- The driver's extras: up to 10 extra pickup points and a day of waiting (EXTRA_STOPS_MAX, WAITING_MAX_MINUTES).
+ALTER TABLE "TripReport" ADD CONSTRAINT "TripReport_extras_range" CHECK (
+    ("extraStops" IS NULL OR ("extraStops" >= 0 AND "extraStops" <= 10))
+    AND "waitingMinutes" >= 0 AND "waitingMinutes" <= 1440
+);
 
 -- A stop is an address or a pin (both coordinates), exactly one of them, and ends after it starts.
 ALTER TABLE "TripStop" ADD CONSTRAINT "TripStop_address_or_pin" CHECK (

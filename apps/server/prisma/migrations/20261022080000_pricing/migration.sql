@@ -53,3 +53,19 @@ ALTER TABLE "Pricing" ADD CONSTRAINT "Pricing_return_link"
     CHECK (("returnOfId" IS NULL) = ("returnMultiplier" IS NULL));
 ALTER TABLE "Pricing" ADD CONSTRAINT "Pricing_return_multiplier_range"
     CHECK ("returnMultiplier" IS NULL OR ("returnMultiplier" > 0 AND "returnMultiplier" <= 10));
+
+-- CreateTable
+CREATE TABLE "ExtraRates" (
+    "id" INTEGER NOT NULL DEFAULT 1,
+    "extraStop" DECIMAL(12,2) NOT NULL,
+    "waitingHour" DECIMAL(12,2) NOT NULL,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "ExtraRates_pkey" PRIMARY KEY ("id")
+);
+
+-- One row of rates for every route (docs/decisions.md, Extras), zero or more, below the price cap.
+ALTER TABLE "ExtraRates" ADD CONSTRAINT "ExtraRates_single" CHECK ("id" = 1);
+ALTER TABLE "ExtraRates" ADD CONSTRAINT "ExtraRates_range" CHECK (
+    "extraStop" >= 0 AND "extraStop" <= 1000000 AND "waitingHour" >= 0 AND "waitingHour" <= 1000000
+);
