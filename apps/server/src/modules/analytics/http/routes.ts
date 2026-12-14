@@ -5,6 +5,10 @@ import {
   AnalyticsReport,
   AnalyticsReportLink,
   ExportTrips,
+  IdParam,
+  MileageReport,
+  MileageReportLink,
+  MileageReportParams,
   ReportMonthParams,
   TRIP_EXPORT_LIMIT,
   page,
@@ -19,12 +23,14 @@ import {
   exportVehicles,
 } from "../application/exports";
 import { analytics } from "../application/metrics";
+import { listMileageReports, mileageReportLink } from "../application/mileage";
 import { generateReport, listReports, reportLink } from "../application/reports";
 import {
   analyticsExport,
   analyticsRead,
   analyticsWrite,
   csvResponse,
+  mileageRead,
   security,
   signedIn,
   tripsExport,
@@ -87,6 +93,41 @@ const download = createRoute({
     ...signedIn,
     404: problemResponse("NOT_FOUND: the month has no report."),
     ...rateLimited,
+  },
+});
+
+const mileageReports = createRoute({
+  method: "get",
+  path: "/staff/vehicles/{id}/mileage-reports",
+  tags,
+  summary: "List a car's mileage reports",
+  description:
+    "One per 10,000 km its odometer passed with us, newest first, with the stretch's figures. Written automatically once a driver's report shows the car past a mark. Needs `fleet` or `analytics`.",
+  middleware: mileageRead,
+  security,
+  request: { params: IdParam },
+  responses: {
+    200: { description: "The reports", ...json(page(MileageReport)) },
+    ...signedIn,
+    404: problemResponse("NOT_FOUND: there's no such vehicle."),
+  },
+});
+
+const mileageDownload = createRoute({
+  method: "get",
+  path: "/staff/vehicles/{id}/mileage-reports/{milestone}",
+  tags,
+  summary: "Get a link to a mileage report",
+  description:
+    "A signed link to the stretch's XLSX workbook, valid for 15 minutes. Needs `fleet` or `analytics`.",
+  middleware: mileageRead,
+  security,
+  request: { params: MileageReportParams },
+  responses: {
+    200: { description: "The link", ...json(MileageReportLink) },
+    400: problemResponse("VALIDATION_FAILED"),
+    ...signedIn,
+    404: problemResponse("NOT_FOUND: the car has no report for that mark."),
   },
 });
 
@@ -157,6 +198,13 @@ export const analyticsRoutes = createRouter()
   .openapi(reports, async (c) => c.json(await listReports(), 200))
   .openapi(download, async (c) => c.json(await reportLink(c.req.valid("param")), 200))
   .openapi(regenerate, async (c) => c.json(await generateReport(c.req.valid("param")), 200))
+  .openapi(mileageReports, async (c) =>
+    c.json(await listMileageReports(c.req.valid("param").id), 200),
+  )
+  .openapi(mileageDownload, async (c) => {
+    const { id, milestone } = c.req.valid("param");
+    return c.json(await mileageReportLink(id, milestone), 200);
+  })
   .openapi(tripsCsv, async (c) =>
     csvResponse(c, await exportTrips(c.req.valid("query")), "trips.csv"),
   )

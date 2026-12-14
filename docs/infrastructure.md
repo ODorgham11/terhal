@@ -329,12 +329,13 @@ readiness plan (Section 9) is meant to land.
   paste `deploy/r2-cors.json`, keeping only that environment's dashboard
   origin). Vehicle photos upload from the browser straight to the bucket on a
   presigned link, so without them every upload fails in the browser.
-- **Wipe the staging and production databases before their next deploy.**
-  The domain migrations were edited after both had applied them (the schema
-  rebuild of 2026-11-21, see `docs/architecture.md`, Migrations), and
-  `prisma migrate deploy` doesn't re-run an applied migration. Decided to do
-  it later, before the release that brings the new schema.
-- Hostinger renewal on 2026-12-15: decide before then.
+- **Wipe the staging and production databases before their next deploy,
+  then seed them again** (first admin, governorates, the client's places and
+  prices). Every add-on migration was folded back into its domain's on
+  2026-12-14 (see `docs/architecture.md`, Migrations), and `prisma migrate
+  deploy` doesn't re-run an applied migration. Decided on 2026-12-14, to do
+  with the release that brings the folded migrations.
+- Hostinger renewal on 2026-12-15: being renewed (2026-12-14).
 - The repo stays public (decided 2026-12-02): no secret, password or key
   goes in it.
 - No uptime monitoring or alerting on the VPS yet (planned in Section 9).

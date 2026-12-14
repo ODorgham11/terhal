@@ -20,6 +20,7 @@ import { toast } from "@/components/ui/Toast";
 import { call, siteApi } from "@/lib/api";
 import { reportKey } from "./keys";
 import {
+  ExtrasFields,
   ExpensesField,
   Group,
   ReportFrame,
@@ -34,6 +35,8 @@ import {
   stopsPayload,
   storageKey,
   useReportSubmit,
+  waitingOf,
+  waitingParts,
   whenOf,
   type Errors,
   type Expense,
@@ -52,6 +55,10 @@ type TripDraft = {
   dropoffAt: When;
   dropoffMileage: string;
   cashCollected: string;
+  // Null keeps the booked count (a staff correction of a report that left it out).
+  extraStops: number | null;
+  waitingHours: string;
+  waitingMinutes: string;
   stops: Stop[];
   expenses: Expense[];
 };
@@ -74,6 +81,7 @@ export type RunTrip = {
   dropoff: { nameEn: string; nameAr: string };
   startedAt?: string | null;
   endedAt?: string | null;
+  extraStops?: number;
 };
 
 const dayOf = (trip: RunTrip) => cairoParts(new Date(trip.pickupDate)).date;
@@ -84,6 +92,9 @@ const freshTrip = (trip: RunTrip): TripDraft => ({
   dropoffAt: { date: dayOf(trip), time: "" },
   dropoffMileage: "",
   cashCollected: "",
+  extraStops: trip.extraStops ?? 0,
+  waitingHours: "",
+  waitingMinutes: "",
   stops: [],
   expenses: [],
 });
@@ -114,6 +125,8 @@ export const runDraftFromReport = (report: RunReport): RunDraft => ({
     dropoffAt: whenOf(part.report.dropoffAt, ""),
     dropoffMileage: String(part.dropoffMileage),
     cashCollected: Number(part.report.cashCollected) === 0 ? "" : part.report.cashCollected,
+    extraStops: part.report.extraStops,
+    ...waitingParts(part.report.waitingMinutes),
     stops: part.report.stops.map(stopFromReport),
     expenses: part.expenses.map(expenseFromReport),
   })),
@@ -146,6 +159,8 @@ const payloadOf = (draft: RunDraft) => ({
     dropoffAt: instant(trip.dropoffAt),
     dropoffMileage: whole(trip.dropoffMileage),
     cashCollected: trip.cashCollected.trim() || "0",
+    extraStops: trip.extraStops ?? null,
+    waitingMinutes: waitingOf(trip.waitingHours ?? "", trip.waitingMinutes ?? ""),
     stops: stopsPayload(trip.stops),
     expenses: expensesPayload(trip.expenses),
   })),
@@ -290,6 +305,15 @@ export function RunReportEditor({
                 endAdornment={<span className="pe-2 text-xs font-medium">{t("km")}</span>}
               />
             </Field>
+            <ExtrasFields
+              extraStops={part.extraStops ?? 0}
+              onExtraStops={(extraStops) => setTrip(part.code, { extraStops })}
+              hours={part.waitingHours ?? ""}
+              minutes={part.waitingMinutes ?? ""}
+              onHours={(waitingHours) => setTrip(part.code, { waitingHours })}
+              onMinutes={(waitingMinutes) => setTrip(part.code, { waitingMinutes })}
+              error={message(`${at}.waitingMinutes`)}
+            />
             <Field label={t("cashCollected")} optional error={message(`${at}.cashCollected`)}>
               <MoneyInput
                 placeholder="0"

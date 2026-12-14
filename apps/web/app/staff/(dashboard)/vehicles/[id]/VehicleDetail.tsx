@@ -28,6 +28,7 @@ import {
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { RequireStaff } from "@/components/session/RequireSession";
 import { InfoList, InfoRow, SectionCard } from "@/components/staff/SectionCard";
+import { MileageReports } from "@/components/staff/fleet/MileageReports";
 import { SystemState } from "@/components/staff/SystemState";
 import { FleetTrips } from "@/components/staff/fleet/FleetTrips";
 import { VehicleDrawer } from "@/components/staff/fleet/VehicleDrawer";
@@ -121,6 +122,7 @@ function Loaded({ vehicle }: { vehicle: Vehicle }) {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-5">
           <Photos vehicle={vehicle} />
+          {!vehicle.isExternal && <MileageReports vehicleId={vehicle.id} />}
           <SectionCard title={t("trips")}>
             <FleetTrips filter={{ vehicleId: vehicle.id }} />
           </SectionCard>

@@ -93,7 +93,9 @@ New-Item -ItemType Directory -Force .certs | Out-Null; mkcert -cert-file .certs/
 ```sh
 pnpm install
 pnpm infra:up                        # Postgres on :5432, cache Redis on :6379, queue Redis on :6380
-cp apps/server/.env.example apps/server/.env # then set ADMIN_SECRET and TOTP_ENCRYPTION_KEY: openssl rand -base64 32
+cp apps/server/.env.example apps/server/.env
+pnpm --filter @terhal/server env:secrets     # fills the 7 secrets: ADMIN_, STAFF_, CUSTOMER_, REPORT_LINK_,
+                                             # VERIFICATION_CODE_ and STORAGE_SIGNING_SECRET, TOTP_ENCRYPTION_KEY
 cp apps/web/.env.example apps/web/.env.local
 pnpm --filter @terhal/server db:deploy
 

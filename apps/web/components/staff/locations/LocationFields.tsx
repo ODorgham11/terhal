@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChangeEvent, ClipboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { IconExternalLink } from "@tabler/icons-react";
 import { MAX_RADIUS } from "@terhal/contracts";
@@ -50,11 +51,21 @@ export function LocationFields({ draft, onChange, errors }: Props) {
   const fields = useTranslations("common.fields");
   const set = <K extends keyof LocationDraft>(key: K, value: LocationDraft[K]) =>
     onChange({ ...draft, [key]: value });
-  // Either field takes a whole pair.
-  const setCoordinate = (key: "latitude" | "longitude", value: string) => {
+  // Either field takes a whole pair, pasted or typed. A typed one is split on leaving the field, not on each key: typing
+  // "31.2156, 29.9553" passes through "31.2156, 2", which is a pair too.
+  const splitPair = (value: string) => {
     const pair = parsePair(value);
-    onChange(pair ? { ...draft, ...pair } : { ...draft, [key]: value });
+    if (pair) onChange({ ...draft, ...pair });
+    return pair !== null;
   };
+  const coordinate = (key: "latitude" | "longitude") => ({
+    value: draft[key],
+    onChange: (event: ChangeEvent<HTMLInputElement>) => set(key, event.target.value),
+    onPaste: (event: ClipboardEvent<HTMLInputElement>) => {
+      if (splitPair(event.clipboardData.getData("text"))) event.preventDefault();
+    },
+    onBlur: () => splitPair(draft[key]),
+  });
   const latitude = parseNumber(draft.latitude);
   const longitude = parseNumber(draft.longitude);
   const valid =
@@ -98,22 +109,10 @@ export function LocationFields({ draft, onChange, errors }: Props) {
         />
       </Field>
       <Field label={t("latitude")} error={errors.latitude} hint={t("coordinatesHint")}>
-        <Input
-          inputMode="decimal"
-          dir="ltr"
-          autoComplete="off"
-          value={draft.latitude}
-          onChange={(event) => setCoordinate("latitude", event.target.value)}
-        />
+        <Input inputMode="decimal" dir="ltr" autoComplete="off" {...coordinate("latitude")} />
       </Field>
       <Field label={t("longitude")} error={errors.longitude}>
-        <Input
-          inputMode="decimal"
-          dir="ltr"
-          autoComplete="off"
-          value={draft.longitude}
-          onChange={(event) => setCoordinate("longitude", event.target.value)}
-        />
+        <Input inputMode="decimal" dir="ltr" autoComplete="off" {...coordinate("longitude")} />
       </Field>
       {valid && (
         <a

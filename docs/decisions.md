@@ -438,6 +438,65 @@ link (`Pricing.returnOfId`, the way there) and a multiplier (`returnMultiplier`,
   above the cap is refused.
 - Checks: `Pricing_return_link` (link and multiplier together), `Pricing_return_multiplier_range`.
 
+### Round-trip prices (2026-12-14)
+
+The client's price list has round trips that cost less than two one-ways (Alexandria to Cairo, Sedan: 1,700 one way,
+3,050 there and back), from Omar's QA review. A linked return's multiplier can't express it: it would change the plain
+one-way the other way too.
+
+- **Stored:** an optional `Pricing.roundTripPrice`, more than the row's price and at most twice it
+  (`Pricing_round_trip_range`), in the drawer, the API and the CSV (`roundTripPrice`, empty for none).
+- **Applied:** when a booking's return comes back the same way: its pickup is in the place the outbound row ends in
+  and its drop-off in the place it starts from, at any time and with any car. The outbound keeps the one-way price and
+  the return costs the rest (1,700 + 1,350), so each leg stays its own trip and cancelling the return leaves the
+  outbound correctly priced. It wins over a more specific reverse price. Any other return is priced from the reverse
+  route as before. The quote returns it as `roundTripPrice` on the option, and booking checks the return against it.
+- **Kept in range:** left out of an update, it's kept while still in range. When a price changes without anyone
+  choosing a round trip (a linked partner following, a price saved from a trip, an update leaving it out), a round
+  trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when
+  it's in range for its price. A bulk row that sets one a followed price would put out of range is refused.
+
+### Extras (2026-12-14)
+
+The client charges for extra pickup points and long waits (Omar's QA review); the owner agreed the rules on 2026-12-14.
+
+- **Rates:** one rate each for every route, on the Prices page (`GET`/`PUT /staff/pricing/extras`, `pricing` to change,
+  audited): 100 EGP an extra pickup point and 150 EGP an hour of waiting until the owner saves others (`ExtraRates`, a
+  single row; the defaults are in `@terhal/contracts`). Zero turns a charge off. A trip copies both rates when it's
+  booked, so new rates never reprice a booked trip.
+- **Extra pickup points:** staff book them (`extraStops` on the booking, each leg its own, and on the trip's edit, like
+  its price until it's completed); customers on the site don't. The driver's report records how many were made, which
+  replaces the booked count; left out, the booked count stands. Each costs the rate.
+- **Waiting:** only the driver records it, in the report (`waitingMinutes`). The first 3 hours are included; past them
+  it's charged pro rata, minutes ÷ 60 × the hourly rate, rounded to the nearest 5 EGP (5 minutes at 150 is 12.50, so
+  15).
+- **Charged on top:** extras are their own lines, not folded into `totalPrice`. `Trip.extrasPrice` holds their total,
+  kept in step whenever the booked count, the report or its correction changes; a trip charges `totalPrice +
+  extrasPrice`. Revenue, booked value, what's unpaid, the trips export and trip messages count both.
+- **Paid with the trip,** by the same method. Cash handed to the driver goes in the report's cash collected and from
+  there into the driver's ledger, as before.
+
+### Mileage reports (2026-12-14)
+
+The owner wants each company car's figures every 10,000 km it drives, and to hear when one is ready. Agreed on
+2026-12-14.
+
+- **Marks are odometer marks:** 10,000, 20,000 and so on, read from drivers' trip reports. A car first read at 47,300
+  gets its first report at 50,000, covering 47,300 to 50,000; a mark the car was already at when it first came in
+  isn't one it passed with us.
+- **A trip counts toward the stretch its report ends in:** a trip ending at 50,000 is in 40,000–50,000, one ending at
+  50,200 (crossing the mark) in the next. A mark is passed once a report reaches it. Cancelled trips are left out, and
+  so are outside offices' cars, whose costs aren't ours.
+- **The report** (`MileageReport`, a workbook in storage like the monthly one) has a summary (trips, kilometres on
+  trips, revenue as price plus extras, costs by type, margin, revenue, costs and fuel per km), a sheet per driver, the
+  trips and their expenses. Its figures are kept on the row too, so the car's page lists them without the file.
+- **Written by a job** (`mileage-reports` on the analytics queue, every 5 minutes, gated on trip changes). A stretch with
+  no trips gets no report, so an odometer typo far ahead doesn't write dozens. A trip or report changing inside a
+  reported stretch rewrites its workbook. A trip moved out of a stretch (its car or its odometer corrected) doesn't
+  rewrite the stretch it left.
+- **The alert:** an inbox entry (`CAR_MILESTONE`) for every active staff member with `fleet`, linking to the car, sent
+  once per car and mark. No email or WhatsApp. Staff with `fleet` or `analytics` can list and download the reports.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie
@@ -619,6 +678,21 @@ costs shared by the trips) and is reported once.
 - **Staff corrections:** the trip page fills in or edits a trip's report, or its run's (from the run card), with the
   driver's form plus office fees, while the trip (every trip of the run) awaits it. The run's report gives each trip's
   own costs apart from its shares (`trips[].expenses`), so editing it doesn't count the shares twice.
+
+### Automatic trips (2026-12-14)
+
+Staff can have a trip start and end on its own, so nobody has to press Start and End for a trip that runs as planned.
+
+- **The switch:** `Trip.autoRun`, on by default, with the trip's expected duration (`durationMinutes`, 1 minute to 48
+  hours). Staff set both when booking (both legs of a return get the same) and when assigning. Turning it on needs a
+  duration. A trip booked on the site has the switch on but no duration, so nothing runs until staff give one.
+- **The jobs:** `start-due-trips` starts a confirmed, assigned trip with the switch on and a duration at its pickup.
+  `end-due-trips` ends a started one at its pickup plus the duration. Both act as the system (`reason: "AUTOMATIC"`) and
+  run every minute behind the job gate, like the other trips jobs: one recurring job that looks for due trips, not a
+  delayed job per trip, so a moved pickup, a changed duration or a flipped switch needs no job added or removed.
+- **A busy driver or car:** a trip whose driver or vehicle is still on another trip in progress isn't started. That
+  trip ending is a change, which wakes the job to try again.
+- **Off:** staff or the driver start and end the trip as before. The 12-hour overdue job still applies either way.
 
 ### Analytics reads across modules (2026-11-21)
 

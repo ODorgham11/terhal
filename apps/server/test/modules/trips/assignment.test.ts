@@ -66,6 +66,38 @@ describe("assignment", () => {
     expect((await events(trip.id)).at(-1)?.action).toBe("trip.unassigned");
   });
 
+  it("sets the automatic start and its duration with the assignment, and needs a duration to turn it on", async () => {
+    const { trip } = await bookedTrip(site, world);
+    const { driver, vehicle } = await fleet();
+    const people = { driverId: driver.id, vehicleId: vehicle.id };
+
+    const missing = await assign(trip.id, { ...people, autoRun: true });
+    expect(missing.status).toBe(400);
+    expect((await problem(missing)).code).toBe("VALIDATION_FAILED");
+
+    const response = await assign(trip.id, { ...people, autoRun: true, durationMinutes: 150 });
+    expect(response.status).toBe(200);
+    expect(await json<TripBody>(response)).toMatchObject({ autoRun: true, durationMinutes: 150 });
+    expect((await events(trip.id)).at(-1)?.data).toMatchObject({
+      changes: { durationMinutes: { before: null, after: 150 } },
+    });
+
+    // Left out, both stay; the duration already on the trip is enough to turn it on again.
+    expect(
+      await json<TripBody>(await assign(trip.id, { ...people, autoRun: false })),
+    ).toMatchObject({
+      autoRun: false,
+      durationMinutes: 150,
+    });
+    expect(await json<TripBody>(await assign(trip.id, people))).toMatchObject({ autoRun: false });
+    expect(await json<TripBody>(await assign(trip.id, { ...people, autoRun: true }))).toMatchObject(
+      {
+        autoRun: true,
+        durationMinutes: 150,
+      },
+    );
+  });
+
   it("allows a bigger vehicle and refuses a smaller one", async () => {
     const { trip } = await bookedTrip(site, world, {
       car: "SUV",

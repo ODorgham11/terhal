@@ -21,7 +21,7 @@ import {
   tripForToken,
 } from "./report-link";
 import { driverRun, driverTarget, runCandidates, runReportRequired, toCandidate } from "./runs";
-import { lockTrip, statusConflict, tripNotFound } from "./shared";
+import { lockTrip, refreshExtras, statusConflict, tripNotFound } from "./shared";
 
 // The driver report (docs/domains.md, D): what the driver sees and does through the link, and staff reading and
 // correcting the report. The whole report is sent at once (D3 a); once the driver has submitted it, only staff change it
@@ -48,6 +48,8 @@ export const toReport = (row: ReportRow): TripReport => ({
   endedAt: row.endedAt.toISOString(),
   endMileage: row.endMileage,
   cashCollected: row.cashCollected.toFixed(2),
+  extraStops: row.extraStops,
+  waitingMinutes: row.waitingMinutes,
   stops: row.stops.map((stop) => ({
     id: stop.id,
     address: stop.address,
@@ -95,6 +97,8 @@ export const writeReport = async (tx: Tx, tripId: string, input: ReportFields) =
     endedAt: new Date(input.endedAt),
     endMileage: input.endMileage,
     cashCollected: input.cashCollected,
+    extraStops: input.extraStops ?? null,
+    waitingMinutes: input.waitingMinutes,
     dropoffMileage: input.dropoffMileage ?? null,
   };
   const existing = await tx.tripReport.findUnique({ where: { tripId }, select: { id: true } });
@@ -127,6 +131,8 @@ export const writeReport = async (tx: Tx, tripId: string, input: ReportFields) =
       notes: expense.notes ?? null,
     })),
   });
+  // The driver's extras change what the trip charges.
+  await refreshExtras(tx, tripId);
   return { reportId, replaced: existing !== null };
 };
 
@@ -238,6 +244,7 @@ const toDriverTripView = (
     },
     clientName: trip.clientName,
     clientPhone: trip.clientPhone,
+    extraStops: trip.extraStops,
     passengers: trip.passengers,
     largeLuggage: trip.largeLuggage,
     mediumLuggage: trip.mediumLuggage,

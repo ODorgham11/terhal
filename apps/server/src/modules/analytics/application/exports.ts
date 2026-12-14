@@ -119,6 +119,8 @@ export const tripSelect = {
   dropoffSnapshot: true,
   dropoffSnapshotAr: true,
   totalPrice: true,
+  extraStops: true,
+  extrasPrice: true,
   priceState: true,
   paymentMethod: true,
   paidAt: true,
@@ -129,7 +131,13 @@ export const tripSelect = {
   driver: { select: { firstName: true, lastName: true, phone: true } },
   vehicle: { select: { plateNumber: true } },
   office: { select: { name: true } },
-  report: { select: { expenses: { select: { amount: true } } } },
+  report: {
+    select: {
+      extraStops: true,
+      waitingMinutes: true,
+      expenses: { select: { amount: true } },
+    },
+  },
   createdAt: true,
 } satisfies Prisma.TripSelect;
 
@@ -156,6 +164,9 @@ export const TRIP_CSV_HEADER = [
   "dropoffEn",
   "dropoffAr",
   "totalPrice",
+  "extraStops",
+  "waitingMinutes",
+  "extrasPrice",
   "priceState",
   "paymentMethod",
   "paidAt",
@@ -211,6 +222,10 @@ export const tripValues = (trip: TripRow): CsvValue[] => [
   trip.dropoffSnapshot,
   trip.dropoffSnapshotAr,
   trip.totalPrice?.toFixed(2) ?? null,
+  // The driver's count once reported, as charged (docs/decisions.md, Extras).
+  trip.report?.extraStops ?? trip.extraStops,
+  trip.report?.waitingMinutes ?? 0,
+  trip.extrasPrice.toFixed(2),
   trip.priceState,
   trip.paymentMethod,
   iso(trip.paidAt),

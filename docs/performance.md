@@ -193,7 +193,7 @@ list indexes (pickup date, the composite filters, the unassigned and price-reque
 
 **Built (2026-12-06, `feature/queries-seo`):**
 
-- **Indexes** (`20261207000000_query_indexes`): customer `createdAt`, `AdminSession(adminId, revokedAt)`, trip
+- **Indexes** (now in each domain's migration): customer `createdAt`, `AdminSession(adminId, revokedAt)`, trip
   history in order, every unindexed foreign key, and `pg_trgm` indexes for searching trips (code, client name and
   phone), customers and locations.
 - **A cache** (`platform/cache/cache.ts`): read-through, in the cache Redis, failing open to Postgres. Entries depend on

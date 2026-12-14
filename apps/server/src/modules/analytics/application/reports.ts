@@ -16,6 +16,7 @@ import {
   type Month,
 } from "../domain/months";
 import { analytics } from "./metrics";
+import { MILEAGE_REPORTS_EVERY, MILEAGE_REPORTS_JOB, runMileageReports } from "./mileage";
 import { buildWorkbook } from "./workbook";
 
 // The monthly report (Y3 a): the previous month's workbook, written on the 1st (Cairo time) by a scheduled job and
@@ -127,6 +128,16 @@ export const scheduleAnalyticsJobs = async (queue: Queue, now = new Date()) => {
     data: {},
     opts: jobOptions,
   });
+  // The cars' mileage reports, every few minutes, gated on trip changes (application/mileage.ts).
+  await queue.upsertJobScheduler(
+    MILEAGE_REPORTS_JOB,
+    { every: MILEAGE_REPORTS_EVERY },
+    {
+      name: MILEAGE_REPORTS_JOB,
+      data: {},
+      opts: { removeOnComplete: true, removeOnFail: { age: 7 * 24 * 60 * 60, count: 1000 } },
+    },
+  );
   const due = previousMonth(cairoMonthOf(now));
   await queue.add(
     MONTHLY_REPORT_JOB,
@@ -136,6 +147,10 @@ export const scheduleAnalyticsJobs = async (queue: Queue, now = new Date()) => {
 };
 
 export const processAnalyticsJob = async (job: Job) => {
+  if (job.name === MILEAGE_REPORTS_JOB) {
+    await runMileageReports();
+    return;
+  }
   if (job.name !== MONTHLY_REPORT_JOB) throw new Error(`Unknown analytics job: ${job.name}`);
   await generateDueReport();
 };

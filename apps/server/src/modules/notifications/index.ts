@@ -3,4 +3,6 @@
 // outbox, with reminders as delayed jobs.
 export { notifyTripEvent, type TripEventNotice } from "./application/notify";
 export { notificationJobs, processNotificationJob } from "./application/jobs";
+export { notifyCarMilestone } from "./application/fleet";
+export type { CarMilestoneData } from "./domain/templates";
 export { staffNotificationRoutes } from "./http/routes";

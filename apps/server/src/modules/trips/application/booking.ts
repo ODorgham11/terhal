@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   PENDING_TRIP_LIMIT,
+  extrasOf,
   fitsCar,
   tripEventActions,
   type BookTrip,
@@ -18,7 +19,7 @@ import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import type { Booker } from "../../../platform/http/authenticate";
 import { brandForBooking } from "../../brands/index";
-import { priceFor, resolveRoute } from "../../pricing/index";
+import { extraRates, pricesFor, resolveRoute } from "../../pricing/index";
 import {
   CODE_LENGTH,
   CODE_ALPHABET,
@@ -51,6 +52,8 @@ interface LegPlan {
   dropoff: ResolvedLocation;
   totalPrice: string | null;
   priceState: TripPriceState;
+  // Pickup points beyond the first, booked by staff (docs/decisions.md, Extras).
+  extraStops?: number;
 }
 
 // Who booked it, as the trip's columns.
@@ -69,12 +72,14 @@ interface Booking {
   notes: string | undefined;
   // Every leg is sent under it; null is Terhal, as on the site.
   brandId: string | null;
+  // Every leg gets the same; left out, the columns' defaults (on, no duration). Staff bookings only.
+  autoRun?: { autoRun?: boolean; durationMinutes: number | null };
   legs: LegPlan[];
 }
 
 const pickupTimeInvalid = (reason: PickupProblem | "BEFORE_OUTBOUND", leg: Leg) => {
   const details: Record<PickupProblem | "BEFORE_OUTBOUND", string> = {
-    TOO_SOON: "A pickup must be at least 3 hours from now.",
+    TOO_SOON: "A pickup must be at least 2 hours from now.",
     TOO_FAR: "A pickup can be at most 90 days from now.",
     OFF_GRID: "A pickup must be on a quarter hour (:00, :15, :30 or :45).",
     IN_PAST: "This pickup time has passed. Mark the booking as backdated to record it.",
@@ -145,12 +150,18 @@ const routes = async (
   };
 };
 
-const currentPrice = (
+// Each leg's price on the price list now, the return's from the round trip when it comes back the same way.
+const currentPrices = (
   classId: string,
   car: CarBody,
-  pickup: ResolvedLocation,
-  dropoff: ResolvedLocation,
-) => priceFor({ pickupId: pickup.id, dropoffId: dropoff.id, classId, car });
+  { outbound, back }: Awaited<ReturnType<typeof routes>>,
+) =>
+  pricesFor({
+    outbound: { pickupId: outbound.pickup.id, dropoffId: outbound.dropoff.id },
+    back: back && { pickupId: back.pickup.id, dropoffId: back.dropoff.id },
+    classId,
+    car,
+  });
 
 // --- Writing ---
 
@@ -205,6 +216,8 @@ const create = async (
   cap?: { key: string; guestPhone?: string },
 ): Promise<{ tripId: string; returnTripId: string | null }> => {
   const tripClass = await assertClassActive(booking.classId);
+  // Each leg keeps the extras' rates of the day it's booked.
+  const rates = await extraRates();
   const write = () =>
     prisma.$transaction(async (tx) => {
       if (cap) {
@@ -236,8 +249,18 @@ const create = async (
             ...booking.load,
             totalPrice: plan.totalPrice,
             priceState: plan.priceState,
+            extraStops: plan.extraStops ?? 0,
+            extraStopRate: rates.extraStop,
+            waitingHourRate: rates.waitingHour,
+            extrasPrice: extrasOf({
+              stops: plan.extraStops ?? 0,
+              waitingMinutes: 0,
+              extraStopRate: rates.extraStop,
+              waitingHourRate: rates.waitingHour,
+            }).total,
             notes: booking.notes ?? null,
             brandId: booking.brandId,
+            ...booking.autoRun,
             idempotencyKey: plan.leg === "outbound" ? booking.idempotencyKey : null,
             pickupId: plan.pickup.id,
             pickupSnapshot: plan.pickup.nameEn,
@@ -342,16 +365,13 @@ export const bookOnline = async (
 
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();
   await assertClassActive(input.classId);
-  const { outbound, back } = await routes(input, input.return !== undefined);
+  const route = await routes(input, input.return !== undefined);
+  const { outbound, back } = route;
 
   // Q4 a: the price is recomputed and must be the one the booker saw; an option without one is booked on request.
   const legs: LegPlan[] = [];
-  const outboundPrice = await currentPrice(
-    input.classId,
-    input.car,
-    outbound.pickup,
-    outbound.dropoff,
-  );
+  const current = await currentPrices(input.classId, input.car, route);
+  const outboundPrice = current.outbound;
   if (outboundPrice !== (input.expectedPrice ?? null))
     throw priceChanged(outboundPrice, "outbound");
   legs.push({
@@ -364,7 +384,7 @@ export const bookOnline = async (
     priceState: outboundPrice === null ? "REQUESTED" : "QUOTED",
   });
   if (back && returnDate) {
-    const returnPrice = await currentPrice(input.classId, input.car, back.pickup, back.dropoff);
+    const returnPrice = current.return;
     if (returnPrice !== (input.return?.expectedPrice ?? null))
       throw priceChanged(returnPrice, "return");
     legs.push({
@@ -453,15 +473,13 @@ export const bookByStaff = async (
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();
   await assertClassActive(input.classId);
   const brand = await brandForBooking(input.brandId);
-  const { outbound, back } = await routes(input, input.return !== undefined);
+  const route = await routes(input, input.return !== undefined);
+  const { outbound, back } = route;
 
-  const priceOf = async (
-    given: string | undefined,
-    pickup: ResolvedLocation,
-    dropoff: ResolvedLocation,
-    leg: Leg,
-  ) => {
-    const price = given ?? (await currentPrice(input.classId, input.car, pickup, dropoff));
+  // A price staff give wins; otherwise the price list's, the return's from the round trip when it applies.
+  const listed = await currentPrices(input.classId, input.car, route);
+  const priceOf = (given: string | undefined, leg: Leg) => {
+    const price = given ?? listed[leg];
     if (price === null && !customer) throw priceRequired(leg);
     return { totalPrice: price, priceState: price === null ? "REQUESTED" : "QUOTED" } as const;
   };
@@ -473,7 +491,8 @@ export const bookByStaff = async (
       pickupPin: input.pickup,
       dropoffPin: input.dropoff,
       ...outbound,
-      ...(await priceOf(input.totalPrice, outbound.pickup, outbound.dropoff, "outbound")),
+      ...priceOf(input.totalPrice, "outbound"),
+      extraStops: input.extraStops,
     },
   ];
   if (back && returnDate) {
@@ -481,7 +500,8 @@ export const bookByStaff = async (
       leg: "return",
       pickupDate: returnDate,
       ...back,
-      ...(await priceOf(input.return?.totalPrice, back.pickup, back.dropoff, "return")),
+      ...priceOf(input.return?.totalPrice, "return"),
+      extraStops: input.return?.extraStops,
     });
   }
 
@@ -497,6 +517,7 @@ export const bookByStaff = async (
     clientPhone,
     notes: input.notes,
     brandId: brand?.id ?? null,
+    autoRun: { autoRun: input.autoRun, durationMinutes: input.durationMinutes ?? null },
     legs,
   });
   return { ...(await readBooking(booked)), replayed: false };

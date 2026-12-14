@@ -36,20 +36,49 @@ export interface PriceRow {
 
 export const optionKey = (classId: string, car: CarBody) => `${classId}:${car}`;
 
-// The price for each class and body: the row of the earliest pair in the walk. Rows for pairs outside the walk are
+// The row for each class and body: the one of the earliest pair in the walk. Rows for pairs outside the walk are
 // ignored.
-export const pickPrices = (
-  rows: readonly PriceRow[],
+export const pickPrices = <Row extends PriceRow>(
+  rows: readonly Row[],
   order: readonly { fromId: string; toId: string }[],
 ) => {
   const rank = new Map(order.map(({ fromId, toId }, index) => [`${fromId}>${toId}`, index]));
-  const best = new Map<string, { rank: number; price: string }>();
+  const best = new Map<string, { rank: number; row: Row }>();
   for (const row of rows) {
     const index = rank.get(`${row.fromId}>${row.toId}`);
     if (index === undefined) continue;
     const key = optionKey(row.classId, row.car);
     const current = best.get(key);
-    if (!current || index < current.rank) best.set(key, { rank: index, price: row.price });
+    if (!current || index < current.rank) best.set(key, { rank: index, row });
   }
-  return new Map([...best].map(([key, { price }]) => [key, price]));
+  return new Map([...best].map(([key, { row }]) => [key, row]));
+};
+
+export interface Priced {
+  fromId: string;
+  toId: string;
+  price: string;
+  roundTripPrice: string | null;
+}
+
+// The return leg's price (docs/decisions.md, Round-trip prices): when the way there's row has a round trip and the
+// return comes back the same way, within that row's places (its pickup in the row's drop-off, its drop-off in the row's
+// pickup), the round trip minus the one-way; otherwise the reverse route's own price. `back` holds the ids of the places
+// the return's ends sit in.
+export const returnLegPrice = (
+  there: Priced | undefined,
+  back: { pickup: readonly string[]; dropoff: readonly string[] },
+  reverse: Priced | undefined,
+) => {
+  if (
+    there?.roundTripPrice &&
+    back.pickup.includes(there.toId) &&
+    back.dropoff.includes(there.fromId)
+  ) {
+    // In piastres, so the subtraction is exact.
+    const cents = (value: string) => Math.round(Number(value) * 100);
+    const price = ((cents(there.roundTripPrice) - cents(there.price)) / 100).toFixed(2);
+    return { price, roundTripPrice: there.roundTripPrice };
+  }
+  return { price: reverse?.price ?? null, roundTripPrice: null };
 };

@@ -226,6 +226,9 @@ export function ReviewStep({
                   {total !== null ? format.price(total) : t("onRequest")}
                 </dd>
               </div>
+              {withReturn && option.roundTripPrice && (
+                <p className="-mt-1 text-xs text-muted">{t("roundTrip")}</p>
+              )}
             </dl>
           )}
           <p className="flex items-start gap-2.5 rounded-xl bg-surface-muted p-3 text-sm text-muted">

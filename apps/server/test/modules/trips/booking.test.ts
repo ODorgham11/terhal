@@ -99,7 +99,7 @@ describe("booking on the site", () => {
   it("enforces the pickup time rules: lead time, grid, horizon", async () => {
     const { agent } = await signedInCustomer();
     const cases: [Date, string][] = [
-      [pickupIn(2), "TOO_SOON"],
+      [pickupIn(1), "TOO_SOON"],
       [new Date(pickupIn(24).getTime() + 5 * 60 * 1000), "OFF_GRID"],
       [pickupIn(24 * 91), "TOO_FAR"],
     ];
@@ -112,9 +112,9 @@ describe("booking on the site", () => {
         leg: "outbound",
       });
     }
-    // Just over 3 hours and just under 90 days are fine.
+    // Just over 2 hours and just under 90 days are fine.
     expect(
-      (await book(agent, booking(world, { pickupDate: pickupIn(3.25).toISOString() }))).status,
+      (await book(agent, booking(world, { pickupDate: pickupIn(2.25).toISOString() }))).status,
     ).toBe(201);
     expect(
       (await book(agent, booking(world, { pickupDate: pickupIn(24 * 89.9).toISOString() }))).status,
@@ -278,6 +278,31 @@ describe("booking on the site", () => {
     expect(returnTrip?.code).not.toBe(trip.code);
     const read = await json<TripBody>(await agent.request(`/v1/site/trips/${trip.id}`));
     expect(read.returnTripId).toBe(returnTrip?.id);
+  });
+
+  it("prices a return that comes back the same way from the route's round trip", async () => {
+    const { agent } = await signedInCustomer();
+    await prisma.pricing.updateMany({
+      where: { fromId: world.degla.id, toId: world.smouha.id },
+      data: { roundTripPrice: "2700" },
+    });
+    // The reverse route's own price is now the wrong one to expect.
+    const stale = await book(
+      agent,
+      booking(world, { return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1400" } }),
+    );
+    expect(stale.status).toBe(409);
+    expect(await problem(stale)).toMatchObject({
+      code: "PRICE_CHANGED",
+      price: "1200.00",
+      leg: "return",
+    });
+
+    const { trip, returnTrip } = await bookedTrip(agent, world, {
+      return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1200" },
+    });
+    expect(trip.totalPrice).toBe("1500.00");
+    expect(returnTrip?.totalPrice).toBe("1200.00");
   });
 
   it("lets the return start or end elsewhere, and checks its own price and time", async () => {

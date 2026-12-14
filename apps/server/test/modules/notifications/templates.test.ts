@@ -2,6 +2,7 @@ import { notificationKinds } from "@terhal/contracts";
 import { describe, expect, it } from "vitest";
 import {
   formatPickup,
+  renderCarMilestone,
   renderNotification,
   type NoticeData,
 } from "../../../src/modules/notifications/domain/templates";
@@ -29,6 +30,7 @@ const data: NoticeData = {
 describe("notification templates (N5)", () => {
   it("write every kind in both languages", () => {
     for (const kind of notificationKinds) {
+      if (kind === "CAR_MILESTONE") continue;
       const en = renderNotification(kind, "en", data);
       const ar = renderNotification(kind, "ar", data);
       expect(`${en.title}\n${en.body}`).toContain("TRH-ABC234");
@@ -82,5 +84,25 @@ describe("notification templates (N5)", () => {
     });
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("say a car passed its mark, with its stretch's figures, in both languages", () => {
+    const car = {
+      vehicleId: "car1",
+      car: "Toyota Corolla",
+      plate: "ABC 123",
+      milestone: 50_000,
+      fromMileage: 47_300,
+      trips: 12,
+      revenue: "18400.00",
+      costs: "5210.50",
+    };
+    const en = renderCarMilestone("en", car);
+    expect(en.title).toBe("Toyota Corolla (ABC 123) passed 50,000 km");
+    expect(en.body).toContain("47,300–50,000 km");
+    expect(en.body).toContain("12 trips");
+    const ar = renderCarMilestone("ar", car);
+    expect(ar.title).toContain("ABC 123");
+    expect(ar.title).not.toBe(en.title);
   });
 });
