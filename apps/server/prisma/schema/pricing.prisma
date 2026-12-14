@@ -12,7 +12,7 @@ model Pricing {
   classId String
   car     CarBody
 
-  price Decimal @db.Decimal(12, 2)
+  price          Decimal  @db.Decimal(12, 2)
   // Optional: what the route there and back costs as one booking, when that's less than two one-ways (docs/decisions.md,
   // Round-trip prices). The outbound leg costs `price` and the return the rest. More than `price` and at most twice it
   // (Pricing_round_trip_range).

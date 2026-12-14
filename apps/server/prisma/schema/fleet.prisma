@@ -137,8 +137,9 @@ model Vehicle {
   office     Office? @relation(fields: [officeId], references: [id], onDelete: Restrict)
   officeId   String?
 
-  trips Trip[]
-  runs  Run[]
+  trips          Trip[]
+  runs           Run[]
+  mileageReports MileageReport[]
 
   archivedAt DateTime?
 
