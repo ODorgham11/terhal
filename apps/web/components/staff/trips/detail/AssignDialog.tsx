@@ -137,7 +137,7 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const ready = mode === "office" ? Boolean(officeId) : Boolean(driverId && vehicleId);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {error && <Alert tone="danger" title={error} />}
       {candidates.isError && <Alert tone="danger" title={errorMessage(candidates.error)} />}
 
