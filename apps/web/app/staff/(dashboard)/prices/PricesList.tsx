@@ -288,6 +288,7 @@ function Prices() {
               <TableHead>{t("columns.class")}</TableHead>
               <TableHead>{t("columns.car")}</TableHead>
               <TableHead>{t("columns.price")}</TableHead>
+              <TableHead>{t("columns.roundTrip")}</TableHead>
               <TableHead>{t("columns.updated")}</TableHead>
               <TableHead>
                 <span className="sr-only">{list("actions")}</span>
@@ -416,6 +417,9 @@ function PriceRow({
           <LinkMark link={row.link} />
         </span>
       </TableCell>
+      <TableCell className="whitespace-nowrap tabular-nums">
+        {row.roundTripPrice ? price(row.roundTripPrice) : <span className="text-muted">–</span>}
+      </TableCell>
       <TableCell className="whitespace-nowrap text-muted">
         {row.active ? (
           day(row.updatedAt)
@@ -511,6 +515,11 @@ function PriceCard({
         </div>
         <span className="flex flex-col items-end gap-0.5">
           <span className="font-medium text-foreground tabular-nums">{price(row.price)}</span>
+          {row.roundTripPrice && (
+            <span className="text-xs text-muted tabular-nums">
+              {t("roundTripShort", { price: price(row.roundTripPrice) })}
+            </span>
+          )}
           <LinkMark link={row.link} />
         </span>
       </div>
@@ -566,6 +575,9 @@ function PriceRowsLoading() {
           </TableCell>
           <TableCell>
             <Skeleton className="h-3.5 w-14" />
+          </TableCell>
+          <TableCell>
+            <Skeleton className="h-3.5 w-20" />
           </TableCell>
           <TableCell>
             <Skeleton className="h-3.5 w-20" />
