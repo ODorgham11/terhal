@@ -4,7 +4,12 @@ import { LOOKUP_TAG } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import { recordAudit } from "../../audit/index";
 import { flexibleGovernorates, places, type Place } from "../domain/places";
-import { seedGovernorates, type GovernorateFeature, type SeedResult } from "./seed-governorates";
+import {
+  SEED_TRANSACTION,
+  seedGovernorates,
+  type GovernorateFeature,
+  type SeedResult,
+} from "./seed-governorates";
 
 export interface PlacesResult {
   created: string[];
@@ -69,7 +74,7 @@ export const seedPlaces = async (
         tx,
       );
       result.created.push(item.nameEn);
-    });
+    }, SEED_TRANSACTION);
   }
 
   for (const name of flexible) {
