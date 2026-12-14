@@ -271,7 +271,7 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
 
 function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <Button type="button" variant="link" className="gap-1.5" onClick={onClick}>
+    <Button type="button" variant="link" className="gap-1" onClick={onClick}>
       <IconPlus aria-hidden className="size-4" stroke={1.75} />
       {children}
     </Button>
