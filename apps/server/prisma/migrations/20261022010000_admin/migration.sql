@@ -85,6 +85,12 @@ CREATE UNIQUE INDEX "AdminInvitation_tokenHash_key" ON "AdminInvitation"("tokenH
 CREATE UNIQUE INDEX "AdminSession_refreshToken_key" ON "AdminSession"("refreshToken");
 
 -- CreateIndex
+CREATE INDEX "AdminSession_adminId_revokedAt_idx" ON "AdminSession"("adminId", "revokedAt");
+
+-- CreateIndex
+CREATE INDEX "AdminInvitation_invitorId_idx" ON "AdminInvitation"("invitorId");
+
+-- CreateIndex
 CREATE INDEX "AuditLog_createdAt_id_idx" ON "AuditLog"("createdAt", "id");
 
 -- CreateIndex
@@ -127,3 +133,7 @@ CREATE TRIGGER "AuditLog_append_only_truncate"
 -- the database holds it.
 ALTER TABLE "AuditLog" ADD CONSTRAINT "AuditLog_one_actor"
     CHECK (num_nonnulls("adminId", "staffId") <= 1);
+
+-- A TOTP step is a count of 30-second periods since 1970: never negative.
+ALTER TABLE "Admin" ADD CONSTRAINT "Admin_totpLastUsedStep_nonnegative"
+    CHECK ("totpLastUsedStep" IS NULL OR "totpLastUsedStep" >= 0);
