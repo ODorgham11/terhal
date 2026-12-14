@@ -34,6 +34,7 @@ import { contact } from "@/lib/contact";
 import { cn } from "@/lib/cn";
 import { siteRoutes } from "@/lib/session/routes";
 import { whatsappLink } from "@/lib/whatsapp";
+import { sumAmounts } from "@/lib/money";
 import { SiteStatusBadge } from "./SiteStatusBadge";
 
 const tripKey = (id: string) => ["site", "trips", id];
@@ -294,8 +295,39 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
         <div className="flex flex-col gap-1">
           <span className="text-sm text-muted">{t("price")}</span>
           <span className="font-display text-5xl leading-14 tracking-tight">
-            {format.price(trip.totalPrice)}
+            {format.price(sumAmounts(trip.totalPrice, trip.extras.total))}
           </span>
+          {Number(trip.extras.total) > 0 && (
+            // The extras on their own lines (docs/decisions.md, Extras).
+            <dl className="mt-2 flex flex-col gap-1.5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">{t("tripPrice")}</dt>
+                <dd>{format.price(trip.totalPrice)}</dd>
+              </div>
+              {trip.extras.stops > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">
+                    {t("extraStops", {
+                      count: trip.extras.stops,
+                      price: format.price(trip.extras.extraStopRate),
+                    })}
+                  </dt>
+                  <dd>{format.price(trip.extras.stopsPrice)}</dd>
+                </div>
+              )}
+              {trip.extras.chargedWaitingMinutes > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">
+                    {t("waiting", {
+                      hours: Math.floor(trip.extras.chargedWaitingMinutes / 60),
+                      minutes: trip.extras.chargedWaitingMinutes % 60,
+                    })}
+                  </dt>
+                  <dd>{format.price(trip.extras.waitingPrice)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
           <p className="text-sm text-muted">
             {trip.status === "CANCELLED"
               ? t("priceCancelled")

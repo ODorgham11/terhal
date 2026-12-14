@@ -25,6 +25,7 @@ import { contact, displayPhone } from "@/lib/contact";
 import { call, siteApi, useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { siteRoutes } from "@/lib/session/routes";
+import { sumAmounts } from "@/lib/money";
 import { SiteStatusBadge } from "./SiteStatusBadge";
 
 const tabs = ["upcoming", "past", "cancelled"] as const;
@@ -165,7 +166,7 @@ function TripPrice({ trip, className }: { trip: SiteTrip; className?: string }) 
         <span className="text-sm font-medium text-muted">{t("priceRequested")}</span>
       ) : (
         <span className="text-lg font-semibold md:text-[22px]">
-          {format.price(trip.totalPrice)}
+          {format.price(sumAmounts(trip.totalPrice, trip.extras.total))}
         </span>
       )}
       {note && trip.totalPrice !== null && (
