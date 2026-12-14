@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
 import {
   carBodies,
   fitsCar,
@@ -27,12 +26,11 @@ import { call, staffApi, useErrorMessage } from "@/lib/api";
 import { toLatinDigits } from "@/lib/digits";
 import { Segmented } from "../../Segmented";
 import { BrandChoice } from "../../booking/BrandChoice";
+import { ClassDropdown } from "../../booking/ClassDropdown";
 import { cairoInstant, cairoParts } from "../../booking/cairo";
 import { PlaceField, type Place } from "../../booking/PlaceField";
 import { Stepper } from "../../booking/Stepper";
 import { PRICE } from "../../pricing/PriceDrawer";
-import { tripClassesQuery } from "../../queries";
-import { useLocalName } from "../format";
 import { useTripChanged } from "./cache";
 
 type Props = { trip: Trip; open: boolean; onOpenChange: (open: boolean) => void };
@@ -74,10 +72,8 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const fields = useTranslations("common.fields");
   const cars = useTranslations("staff.trips.car");
   const payments = useTranslations("staff.trips.detail.price.payment");
-  const name = useLocalName();
   const errorMessage = useErrorMessage();
   const changed = useTripChanged();
-  const classes = useQuery(tripClassesQuery);
   const details = trip.status === "PENDING" || trip.status === "CONFIRMED";
   const staffBooking = trip.source === "STAFF";
   // A pending site booking's new price goes to the booker as a proposal (Change the price), never straight in.
@@ -183,16 +179,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
               <TimePicker value={time} onChange={setTime} step={15} />
             </Field>
             <Field label={fields("class")}>
-              <Select value={classId} onChange={(event) => setClassId(event.target.value)}>
-                {!classes.data?.data.some((tripClass) => tripClass.id === trip.class.id) && (
-                  <option value={trip.class.id}>{name(trip.class)}</option>
-                )}
-                {classes.data?.data.map((tripClass) => (
-                  <option key={tripClass.id} value={tripClass.id}>
-                    {name(tripClass)}
-                  </option>
-                ))}
-              </Select>
+              <ClassDropdown value={classId} onChange={setClassId} current={trip.class} />
             </Field>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">{t("car")}</span>

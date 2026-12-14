@@ -19,6 +19,7 @@ import { RequireStaff } from "@/components/session/RequireSession";
 import { SectionCard } from "@/components/staff/SectionCard";
 import { Segmented } from "@/components/staff/Segmented";
 import { BrandChoice, brandsQuery } from "@/components/staff/booking/BrandChoice";
+import { ClassDropdown } from "@/components/staff/booking/ClassDropdown";
 import { cairoInstant, cairoParts } from "@/components/staff/booking/cairo";
 import { CustomerPicker } from "@/components/staff/booking/CustomerPicker";
 import { PlaceField, type Place } from "@/components/staff/booking/PlaceField";
@@ -41,7 +42,6 @@ import { Input } from "@/components/ui/Input";
 import { MoneyInput } from "@/components/ui/MoneyInput";
 import { AutoHeight, FadeText, Swap, fade } from "@/components/ui/Motion";
 import { PhoneInput } from "@/components/ui/PhoneInput";
-import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/Toast";
@@ -63,7 +63,6 @@ function Booking({ customerId }: { customerId?: string }) {
   const fields = useTranslations("common.fields");
   const cars = useTranslations("staff.trips.car");
   const nav = useTranslations("staff.nav");
-  const name = useLocalName();
   const errorMessage = useErrorMessage();
   const router = useRouter();
   const classes = useQuery(tripClassesQuery);
@@ -397,13 +396,7 @@ function Booking({ customerId }: { customerId?: string }) {
             </AnimatePresence>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={fields("class")}>
-                <Select value={chosenClass} onChange={(event) => setClassId(event.target.value)}>
-                  {classes.data?.data.map((tripClass) => (
-                    <option key={tripClass.id} value={tripClass.id}>
-                      {name(tripClass)}
-                    </option>
-                  ))}
-                </Select>
+                <ClassDropdown value={chosenClass} onChange={setClassId} />
               </Field>
               <div className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium text-foreground">{t("when.car")}</span>
