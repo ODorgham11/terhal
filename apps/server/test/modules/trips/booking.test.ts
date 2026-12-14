@@ -280,6 +280,31 @@ describe("booking on the site", () => {
     expect(read.returnTripId).toBe(returnTrip?.id);
   });
 
+  it("prices a return that comes back the same way from the route's round trip", async () => {
+    const { agent } = await signedInCustomer();
+    await prisma.pricing.updateMany({
+      where: { fromId: world.degla.id, toId: world.smouha.id },
+      data: { roundTripPrice: "2700" },
+    });
+    // The reverse route's own price is now the wrong one to expect.
+    const stale = await book(
+      agent,
+      booking(world, { return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1400" } }),
+    );
+    expect(stale.status).toBe(409);
+    expect(await problem(stale)).toMatchObject({
+      code: "PRICE_CHANGED",
+      price: "1200.00",
+      leg: "return",
+    });
+
+    const { trip, returnTrip } = await bookedTrip(agent, world, {
+      return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1200" },
+    });
+    expect(trip.totalPrice).toBe("1500.00");
+    expect(returnTrip?.totalPrice).toBe("1200.00");
+  });
+
   it("lets the return start or end elsewhere, and checks its own price and time", async () => {
     const { agent } = await signedInCustomer();
     const elsewhere = await bookedTrip(agent, world, {

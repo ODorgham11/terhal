@@ -138,6 +138,31 @@ describe("staff booking", () => {
     ).toBe(201);
   });
 
+  it("prices a return from the round trip unless staff give a price", async () => {
+    const { agent } = await tripsStaff();
+    await prisma.pricing.updateMany({
+      where: { fromId: world.degla.id, toId: world.smouha.id },
+      data: { roundTripPrice: "2700" },
+    });
+    const listed = await json<Booked>(
+      await staffBook(
+        agent,
+        staffBooking(world, { return: { pickupDate: pickupIn(30).toISOString() } }),
+      ),
+    );
+    expect([listed.trip.totalPrice, listed.returnTrip?.totalPrice]).toEqual(["1500.00", "1200.00"]);
+
+    const given = await json<Booked>(
+      await staffBook(
+        agent,
+        staffBooking(world, {
+          return: { pickupDate: pickupIn(30).toISOString(), totalPrice: "1000" },
+        }),
+      ),
+    );
+    expect(given.returnTrip?.totalPrice).toBe("1000.00");
+  });
+
   it("books a return and replays the same Idempotency-Key", async () => {
     const { agent } = await tripsStaff();
     const body = staffBooking(world, { return: { pickupDate: pickupIn(30).toISOString() } });

@@ -18,7 +18,7 @@ import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import type { Booker } from "../../../platform/http/authenticate";
 import { brandForBooking } from "../../brands/index";
-import { priceFor, resolveRoute } from "../../pricing/index";
+import { pricesFor, resolveRoute } from "../../pricing/index";
 import {
   CODE_LENGTH,
   CODE_ALPHABET,
@@ -147,12 +147,18 @@ const routes = async (
   };
 };
 
-const currentPrice = (
+// Each leg's price on the price list now, the return's from the round trip when it comes back the same way.
+const currentPrices = (
   classId: string,
   car: CarBody,
-  pickup: ResolvedLocation,
-  dropoff: ResolvedLocation,
-) => priceFor({ pickupId: pickup.id, dropoffId: dropoff.id, classId, car });
+  { outbound, back }: Awaited<ReturnType<typeof routes>>,
+) =>
+  pricesFor({
+    outbound: { pickupId: outbound.pickup.id, dropoffId: outbound.dropoff.id },
+    back: back && { pickupId: back.pickup.id, dropoffId: back.dropoff.id },
+    classId,
+    car,
+  });
 
 // --- Writing ---
 
@@ -345,16 +351,13 @@ export const bookOnline = async (
 
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();
   await assertClassActive(input.classId);
-  const { outbound, back } = await routes(input, input.return !== undefined);
+  const route = await routes(input, input.return !== undefined);
+  const { outbound, back } = route;
 
   // Q4 a: the price is recomputed and must be the one the booker saw; an option without one is booked on request.
   const legs: LegPlan[] = [];
-  const outboundPrice = await currentPrice(
-    input.classId,
-    input.car,
-    outbound.pickup,
-    outbound.dropoff,
-  );
+  const current = await currentPrices(input.classId, input.car, route);
+  const outboundPrice = current.outbound;
   if (outboundPrice !== (input.expectedPrice ?? null))
     throw priceChanged(outboundPrice, "outbound");
   legs.push({
@@ -367,7 +370,7 @@ export const bookOnline = async (
     priceState: outboundPrice === null ? "REQUESTED" : "QUOTED",
   });
   if (back && returnDate) {
-    const returnPrice = await currentPrice(input.classId, input.car, back.pickup, back.dropoff);
+    const returnPrice = current.return;
     if (returnPrice !== (input.return?.expectedPrice ?? null))
       throw priceChanged(returnPrice, "return");
     legs.push({
@@ -456,15 +459,13 @@ export const bookByStaff = async (
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();
   await assertClassActive(input.classId);
   const brand = await brandForBooking(input.brandId);
-  const { outbound, back } = await routes(input, input.return !== undefined);
+  const route = await routes(input, input.return !== undefined);
+  const { outbound, back } = route;
 
-  const priceOf = async (
-    given: string | undefined,
-    pickup: ResolvedLocation,
-    dropoff: ResolvedLocation,
-    leg: Leg,
-  ) => {
-    const price = given ?? (await currentPrice(input.classId, input.car, pickup, dropoff));
+  // A price staff give wins; otherwise the price list's, the return's from the round trip when it applies.
+  const listed = await currentPrices(input.classId, input.car, route);
+  const priceOf = (given: string | undefined, leg: Leg) => {
+    const price = given ?? listed[leg];
     if (price === null && !customer) throw priceRequired(leg);
     return { totalPrice: price, priceState: price === null ? "REQUESTED" : "QUOTED" } as const;
   };
@@ -476,7 +477,7 @@ export const bookByStaff = async (
       pickupPin: input.pickup,
       dropoffPin: input.dropoff,
       ...outbound,
-      ...(await priceOf(input.totalPrice, outbound.pickup, outbound.dropoff, "outbound")),
+      ...priceOf(input.totalPrice, "outbound"),
     },
   ];
   if (back && returnDate) {
@@ -484,7 +485,7 @@ export const bookByStaff = async (
       leg: "return",
       pickupDate: returnDate,
       ...back,
-      ...(await priceOf(input.return?.totalPrice, back.pickup, back.dropoff, "return")),
+      ...priceOf(input.return?.totalPrice, "return"),
     });
   }
 
