@@ -1167,6 +1167,21 @@
         "noDriver": "No driver yet",
         "unassigned": "Unassigned"
       },
+      "autoRun": {
+        "label": "Start and end automatically",
+        "description": "Once it's confirmed and assigned, the trip starts at pickup and ends after its duration. Off, the driver or staff start and end it.",
+        "hours": "Duration, hours",
+        "minutes": "Minutes",
+        "hint": "How long the trip takes.",
+        "error": "Give a duration of up to 48 hours.",
+        "minuteOption": "{minutes} min",
+        "hoursShort": "{count} h",
+        "minutesShort": "{count} min",
+        "join": "{hours} {minutes}",
+        "on": "Starts at pickup and ends after {duration}.",
+        "needsDuration": "Set to start automatically, but it needs a duration.",
+        "off": "The driver or staff start and end it."
+      },
       "price": {
         "needsPrice": "Needs a price",
         "proposed": "Proposed, waiting"
