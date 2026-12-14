@@ -4280,6 +4280,14 @@
             "type": "string",
             "example": "1250.00"
           },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2250.00",
+            "description": "What the route there and back costs as one booking, or null. The return leg costs this minus `price`."
+          },
           "link": {
             "type": [
               "object",
@@ -4327,6 +4335,7 @@
           "class",
           "car",
           "price",
+          "roundTripPrice",
           "link",
           "active",
           "updatedAt"
@@ -4370,6 +4379,14 @@
           },
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1250.00",
+            "description": "What the route there and back costs as one booking: the outbound leg costs `price`, the return the rest. More than `price`, at most twice it. Null for none."
           },
           "bothWays": {
             "type": "boolean",
@@ -4447,6 +4464,14 @@
                 },
                 "price": {
                   "$ref": "#/components/schemas/Price"
+                },
+                "roundTripPrice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "example": "1250.00",
+                  "description": "What the route there and back costs as one booking: the outbound leg costs `price`, the return the rest. More than `price`, at most twice it. Null for none."
                 }
               },
               "required": [
@@ -4470,6 +4495,14 @@
         "properties": {
           "price": {
             "$ref": "#/components/schemas/Price"
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "1250.00",
+            "description": "What the route there and back costs as one booking; null removes it, left out keeps it (removed if the new price leaves it out of range)."
           },
           "bothWays": {
             "type": "boolean",
@@ -4617,7 +4650,15 @@
               "string",
               "null"
             ],
-            "description": "The return leg's price, from the reverse route. Null without a return or a price."
+            "description": "The return leg's price: the round trip minus `price` when `roundTripPrice` is set, otherwise the reverse route's. Null without a return or a price."
+          },
+          "roundTripPrice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2250.00",
+            "description": "Set when the return comes back the same way and the route has a round-trip price: what both legs cost together (`price` + `returnPrice`)."
           }
         },
         "required": [
@@ -4625,7 +4666,8 @@
           "car",
           "fits",
           "price",
-          "returnPrice"
+          "returnPrice",
+          "roundTripPrice"
         ]
       },
       "SiteQuoteRequest": {
