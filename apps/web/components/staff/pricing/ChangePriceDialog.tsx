@@ -15,6 +15,7 @@ import { toLatinDigits } from "@/lib/digits";
 import { useLocalName } from "../trips/format";
 import { PRICE } from "./PriceDrawer";
 import { ReturnLink, multiplierValid, otherPrice, otherPriceInRange } from "./ReturnLink";
+import { RoundTripField, roundTripValid } from "./RoundTripField";
 
 type Props = {
   rows: PricingRow[];
@@ -55,6 +56,8 @@ function ChangeForm({ rows, onDone }: { rows: PricingRow[]; onDone: () => void }
   const [price, setPrice] = useState(
     rows.every((row) => row.price === first?.price) ? (first?.price ?? "") : "",
   );
+  // One row's round trip can change here; several keep theirs (dropped if the new price leaves it out of range).
+  const [roundTrip, setRoundTrip] = useState(single?.roundTripPrice ?? "");
   const [linked, setLinked] = useState(single?.link != null);
   const [multiplier, setMultiplier] = useState(
     single?.link && single.link.multiplier !== "1.00" ? single.link.multiplier : "",
@@ -68,7 +71,11 @@ function ChangeForm({ rows, onDone }: { rows: PricingRow[]; onDone: () => void }
     !linkable ||
     !linked ||
     (multiplierValid(multiplier) && otherPriceInRange(otherPrice(price, multiplier, direction)));
-  const valid = PRICE.test(price) && Number(price) > 0 && linkValid;
+  const valid =
+    PRICE.test(price) &&
+    Number(price) > 0 &&
+    (!single || roundTripValid(price, roundTrip)) &&
+    linkValid;
 
   // When both directions of a linked pair are selected, only the way there is sent: the way back follows it.
   const selectedIds = new Set(rows.map((row) => row.id));
@@ -84,9 +91,14 @@ function ChangeForm({ rows, onDone }: { rows: PricingRow[]; onDone: () => void }
         await call(
           staffApi.pricing[":id"].$patch({
             param: { id: single.id },
-            json: linkable
-              ? { price, bothWays: linked, ...(linked && { multiplier: multiplier || null }) }
-              : { price },
+            json: {
+              price,
+              roundTripPrice: roundTrip || null,
+              ...(linkable && {
+                bothWays: linked,
+                ...(linked && { multiplier: multiplier || null }),
+              }),
+            },
           }),
         );
       } else {
@@ -115,6 +127,7 @@ function ChangeForm({ rows, onDone }: { rows: PricingRow[]; onDone: () => void }
           onChange={(event) => setPrice(toLatinDigits(event.target.value).replace(/,/g, ""))}
         />
       </Field>
+      {single && <RoundTripField price={price} value={roundTrip} onChange={setRoundTrip} />}
       {single && linkable && (
         <ReturnLink
           checked={linked}

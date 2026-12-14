@@ -17,6 +17,7 @@ import { LocationPicker, type PickedLocation } from "../LocationPicker";
 import { ClassDropdown } from "../booking/ClassDropdown";
 import { useLocalName } from "../trips/format";
 import { ReturnLink, multiplierValid, otherPrice, otherPriceInRange } from "./ReturnLink";
+import { RoundTripField, roundTripValid } from "./RoundTripField";
 
 export const PRICE = /^\d{1,7}(\.\d{1,2})?$/;
 
@@ -45,6 +46,7 @@ function PriceFields({ onDone }: { onDone: () => void }) {
   const [classId, setClassId] = useState("");
   const [car, setCar] = useState<CarBody>("SEDAN");
   const [price, setPrice] = useState("");
+  const [roundTrip, setRoundTrip] = useState("");
   const [bothWays, setBothWays] = useState(true);
   const [multiplier, setMultiplier] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,6 +64,7 @@ function PriceFields({ onDone }: { onDone: () => void }) {
     classId &&
     PRICE.test(price) &&
     Number(price) > 0 &&
+    roundTripValid(price, roundTrip) &&
     linkReady;
 
   const save = async () => {
@@ -77,6 +80,7 @@ function PriceFields({ onDone }: { onDone: () => void }) {
             classId,
             car,
             price,
+            ...(roundTrip !== "" && { roundTripPrice: roundTrip }),
             bothWays: twoWays,
             ...(twoWays && multiplier !== "" && { multiplier }),
           },
@@ -119,6 +123,7 @@ function PriceFields({ onDone }: { onDone: () => void }) {
           onChange={(event) => setPrice(toLatinDigits(event.target.value).replace(/,/g, ""))}
         />
       </Field>
+      <RoundTripField price={price} value={roundTrip} onChange={setRoundTrip} />
       <ReturnLink
         checked={bothWays}
         onCheckedChange={setBothWays}

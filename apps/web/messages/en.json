@@ -1921,12 +1921,14 @@
         "class": "Class",
         "car": "Car",
         "price": "Price",
+        "roundTrip": "Round trip",
         "updated": "Updated"
       },
       "empty": "No prices here",
       "emptyHint": "Add a price, import a CSV, or change the filters.",
       "deletedPlace": "deleted",
       "inactive": "Inactive",
+      "roundTripShort": "{price} round trip",
       "rowMenu": "Price actions",
       "deleted": "{count, plural, one {Price deleted} other {# prices deleted}}",
       "deleteTitle": "{count, plural, one {Delete this price?} other {Delete # prices?}}",
@@ -1953,6 +1955,14 @@
         "cancel": "Cancel",
         "submit": "Save price",
         "saved": "{count, plural, one {Price saved} other {# prices saved}}"
+      },
+      "roundTrip": {
+        "label": "Round trip",
+        "hint": "There and back in one booking, if it costs less than two one-way trips. The return costs the rest.",
+        "returnCosts": "The return then costs {price}.",
+        "invalid": "Enter an amount, like 3050.",
+        "tooLow": "Has to be more than the one-way price, {price}.",
+        "tooHigh": "Can be {max} at most, two one-way trips."
       },
       "import": {
         "title": "Import prices",
