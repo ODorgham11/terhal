@@ -15,6 +15,13 @@ import { Field } from "@/components/ui/Field";
 import { Radio, RadioGroup } from "@/components/ui/Radio";
 import { Select } from "@/components/ui/Select";
 import { call, isApiError, staffApi, useErrorMessage } from "@/lib/api";
+import {
+  AutoRunFields,
+  autoRunInput,
+  autoRunInvalid,
+  autoRunOf,
+  durationOf,
+} from "../AutoRunFields";
 import { useTripDates } from "../format";
 import { useTripChanged } from "./cache";
 
@@ -50,6 +57,8 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const [driverId, setDriverId] = useState(trip.driver?.id ?? "");
   const [vehicleId, setVehicleId] = useState(trip.vehicle?.id ?? "");
   const [acknowledged, setAcknowledged] = useState(false);
+  // On by default (a trip booked on the site has it on, waiting for a duration).
+  const [autoRun, setAutoRun] = useState(() => autoRunOf(trip.durationMinutes, trip.autoRun));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Adding a driver or vehicle on the spot, in the fleet's own form over this dialog.
@@ -118,6 +127,7 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
             vehicleId: vehicleId || null,
             officeId: mode === "office" ? officeId || null : null,
             acknowledgeConflicts: acknowledged,
+            ...autoRunInput(autoRun),
           },
         }),
       );
@@ -134,7 +144,9 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
     }
   };
 
-  const ready = mode === "office" ? Boolean(officeId) : Boolean(driverId && vehicleId);
+  const ready =
+    (mode === "office" ? Boolean(officeId) : Boolean(driverId && vehicleId)) &&
+    !autoRunInvalid(autoRun);
 
   return (
     <div className="flex flex-col gap-5">
@@ -225,6 +237,14 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
           ))}
         </Select>
       </Field>
+
+      {/* Saving stays off until a duration is given; a typed one out of range says why. */}
+      <AutoRunFields
+        value={autoRun}
+        onChange={setAutoRun}
+        gap={5}
+        invalid={autoRun.on && autoRun.hours !== "" && durationOf(autoRun) === null}
+      />
 
       {conflicts.length > 0 && (
         <Alert tone="warning" title={t("conflictTitle")}>
