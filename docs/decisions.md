@@ -620,6 +620,21 @@ costs shared by the trips) and is reported once.
   driver's form plus office fees, while the trip (every trip of the run) awaits it. The run's report gives each trip's
   own costs apart from its shares (`trips[].expenses`), so editing it doesn't count the shares twice.
 
+### Automatic trips (2026-12-14)
+
+Staff can have a trip start and end on its own, so nobody has to press Start and End for a trip that runs as planned.
+
+- **The switch:** `Trip.autoRun`, on by default, with the trip's expected duration (`durationMinutes`, 1 minute to 48
+  hours). Staff set both when booking (both legs of a return get the same) and when assigning. Turning it on needs a
+  duration. A trip booked on the site has the switch on but no duration, so nothing runs until staff give one.
+- **The jobs:** `start-due-trips` starts a confirmed, assigned trip with the switch on and a duration at its pickup.
+  `end-due-trips` ends a started one at its pickup plus the duration. Both act as the system (`reason: "AUTOMATIC"`) and
+  run every minute behind the job gate, like the other trips jobs: one recurring job that looks for due trips, not a
+  delayed job per trip, so a moved pickup, a changed duration or a flipped switch needs no job added or removed.
+- **A busy driver or car:** a trip whose driver or vehicle is still on another trip in progress isn't started. That
+  trip ending is a change, which wakes the job to try again.
+- **Off:** staff or the driver start and end the trip as before. The 12-hour overdue job still applies either way.
+
 ### Analytics reads across modules (2026-11-21)
 
 The analytics module is a read-only view of the whole business, so it queries the trip, fleet, customer and location
