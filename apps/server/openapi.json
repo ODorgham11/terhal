@@ -8938,6 +8938,80 @@
           "expiresAt"
         ]
       },
+      "MileageReport": {
+        "type": "object",
+        "properties": {
+          "milestone": {
+            "type": "integer",
+            "description": "The odometer mark passed, in km (50000)."
+          },
+          "fromMileage": {
+            "type": "integer",
+            "description": "Where the stretch starts: the previous mark, or the car's first reading when it came in partway."
+          },
+          "trips": {
+            "type": "integer",
+            "description": "Trips whose report ends in the stretch."
+          },
+          "distance": {
+            "type": "integer",
+            "description": "Kilometres driven on those trips."
+          },
+          "revenue": {
+            "type": "string",
+            "description": "What they charged, price plus extras (EGP)."
+          },
+          "costs": {
+            "type": "string",
+            "description": "Their reports' costs (EGP)."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last generated."
+          }
+        },
+        "required": [
+          "milestone",
+          "fromMileage",
+          "trips",
+          "distance",
+          "revenue",
+          "costs",
+          "size",
+          "createdAt",
+          "generatedAt"
+        ]
+      },
+      "MileageReportLink": {
+        "type": "object",
+        "properties": {
+          "milestone": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "description": "Downloads the workbook until it expires."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "milestone",
+          "url",
+          "expiresAt"
+        ]
+      },
       "StaffNotification": {
         "type": "object",
         "properties": {
@@ -8972,6 +9046,25 @@
             ],
             "description": "The trip it's about, to link to."
           },
+          "vehicle": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "plate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "plate"
+            ],
+            "description": "The car it's about (CAR_MILESTONE), to link to."
+          },
           "readAt": {
             "type": [
               "string",
@@ -8990,6 +9083,7 @@
           "title",
           "body",
           "trip",
+          "vehicle",
           "readAt",
           "createdAt"
         ]
@@ -9004,9 +9098,10 @@
           "CANCELLED_BY_BOOKER",
           "CANCELLED_BY_SYSTEM",
           "TRIP_UNASSIGNED",
-          "REPORT_SUBMITTED"
+          "REPORT_SUBMITTED",
+          "CAR_MILESTONE"
         ],
-        "description": "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report."
+        "description": "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report. CAR_MILESTONE: a company car passed a 10,000 km mark and its mileage report is ready."
       },
       "UnreadCount": {
         "type": "object",
@@ -25867,6 +25962,177 @@
           },
           "429": {
             "description": "RATE_LIMITED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/vehicles/{id}/mileage-reports": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "List a car's mileage reports",
+        "description": "One per 10,000 km its odometer passed with us, newest first, with the stretch's figures. Written automatically once a driver's report shows the car past a mark. Needs `fleet` or `analytics`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MileageReport"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: there's no such vehicle.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/vehicles/{id}/mileage-reports/{milestone}": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Get a link to a mileage report",
+        "description": "A signed link to the stretch's XLSX workbook, valid for 15 minutes. Needs `fleet` or `analytics`.",
+        "security": [
+          {
+            "staffCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "required": true,
+            "name": "milestone",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MileageReportLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without the permission.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: the car has no report for that mark.",
             "content": {
               "application/problem+json": {
                 "schema": {
