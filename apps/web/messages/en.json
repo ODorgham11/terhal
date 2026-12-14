@@ -1965,6 +1965,25 @@
         "tooLow": "Has to be more than the one-way price, {price}.",
         "tooHigh": "Can be {max} at most, two one-way trips."
       },
+      "extras": {
+        "title": "Extras",
+        "description": "Charged on top of the route's price, on every route.",
+        "extraStop": "Extra pickup point",
+        "perStop": "{price} each",
+        "waiting": "Waiting past {hours} hours",
+        "perHour": "{price} an hour",
+        "change": "Change rates",
+        "dialogTitle": "Extras' rates",
+        "dialogDescription": "One rate each for every route.",
+        "extraStopLabel": "Each extra pickup point",
+        "extraStopHint": "Staff add them when booking; the driver records how many were made.",
+        "waitingLabel": "Each hour of waiting",
+        "waitingHint": "After the first {hours} hours, charged by the minute, rounded to the nearest 5 EGP. The driver records it.",
+        "booked": "New rates apply to trips booked from now on. 0 turns a charge off.",
+        "cancel": "Cancel",
+        "save": "Save rates",
+        "saved": "Rates saved"
+      },
       "import": {
         "title": "Import prices",
         "description": "Rows matching an existing route, class and car change its price; the rest are added.",

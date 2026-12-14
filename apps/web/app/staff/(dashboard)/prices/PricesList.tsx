@@ -22,6 +22,7 @@ import { ListPagination, useCursorList } from "@/components/staff/CursorList";
 import { LocationPicker, type PickedLocation } from "@/components/staff/LocationPicker";
 import { SearchBox } from "@/components/staff/SearchBox";
 import { ChangePriceDialog } from "@/components/staff/pricing/ChangePriceDialog";
+import { ExtraRates } from "@/components/staff/pricing/ExtraRates";
 import { ImportPricesDialog } from "@/components/staff/pricing/ImportPricesDialog";
 import { PriceDrawer } from "@/components/staff/pricing/PriceDrawer";
 import { tripClassesQuery } from "@/components/staff/queries";
@@ -138,6 +139,8 @@ function Prices() {
           </>
         }
       />
+
+      <ExtraRates />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_10rem_9rem]">
         <SearchBox
