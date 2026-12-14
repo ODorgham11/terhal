@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { IconPlus } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import type { Trip, TripConflict } from "@terhal/contracts";
+import type { Driver, Trip, TripConflict, Vehicle } from "@terhal/contracts";
+import { DriverDrawer } from "@/components/staff/fleet/DriverDrawer";
+import { VehicleDrawer } from "@/components/staff/fleet/VehicleDrawer";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -49,6 +52,8 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Adding a driver or vehicle on the spot, in the fleet's own form over this dialog.
+  const [adding, setAdding] = useState<"driver" | "vehicle" | null>(null);
 
   const candidates = useQuery({
     queryKey: ["staff", "trip", trip.id, "candidates"],
@@ -74,6 +79,30 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
     setMode(next);
     setDriverId("");
     setVehicleId("");
+    setAcknowledged(false);
+  };
+
+  // A driver or vehicle just added: listed once the candidates are fetched again, then chosen. Its office (or none)
+  // decides who runs the trip, so the choice moves there with it.
+  const added = async (kind: "driver" | "vehicle", saved: Driver | Vehicle) => {
+    const { data } = await candidates.refetch();
+    const listed = (kind === "driver" ? data?.drivers : data?.vehicles)?.some(
+      (candidate) => candidate.id === saved.id,
+    );
+    if (!listed) {
+      setError(t(kind === "driver" ? "addedDriverHidden" : "addedVehicleHidden"));
+      return;
+    }
+    setError(null);
+    const office = saved.office?.id ?? null;
+    if (office !== (mode === "office" ? officeId : null)) {
+      setMode(office ? "office" : "internal");
+      setOfficeId(office ?? "");
+      if (kind === "driver") setVehicleId("");
+      else setDriverId("");
+    }
+    if (kind === "driver") setDriverId(saved.id);
+    else setVehicleId(saved.id);
     setAcknowledged(false);
   };
 
@@ -150,7 +179,11 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         </Field>
       )}
 
-      <Field label={t("driver")} optional={mode === "office"}>
+      <Field
+        label={t("driver")}
+        optional={mode === "office"}
+        labelAction={<AddButton onClick={() => setAdding("driver")}>{t("addDriver")}</AddButton>}
+      >
         <Select
           value={driverId}
           onChange={(event) => {
@@ -169,7 +202,12 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         </Select>
       </Field>
 
-      <Field label={t("vehicle")} optional={mode === "office"} hint={t("vehicleHint")}>
+      <Field
+        label={t("vehicle")}
+        optional={mode === "office"}
+        hint={t("vehicleHint")}
+        labelAction={<AddButton onClick={() => setAdding("vehicle")}>{t("addVehicle")}</AddButton>}
+      >
         <Select
           value={vehicleId}
           onChange={(event) => {
@@ -212,7 +250,31 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
           {t("submit")}
         </Button>
       </DialogFooter>
+
+      {/* In office mode the new one starts under the chosen office; the vehicle starts on the trip's car. */}
+      <DriverDrawer
+        officeId={mode === "office" ? officeId || undefined : undefined}
+        open={adding === "driver"}
+        onOpenChange={(next) => setAdding(next ? "driver" : null)}
+        onSaved={(saved) => void added("driver", saved)}
+      />
+      <VehicleDrawer
+        officeId={mode === "office" ? officeId || undefined : undefined}
+        body={trip.car}
+        open={adding === "vehicle"}
+        onOpenChange={(next) => setAdding(next ? "vehicle" : null)}
+        onSaved={(saved) => void added("vehicle", saved)}
+      />
     </div>
+  );
+}
+
+function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <Button type="button" variant="link" onClick={onClick}>
+      <IconPlus aria-hidden className="size-4" stroke={1.75} />
+      {children}
+    </Button>
   );
 }
 
