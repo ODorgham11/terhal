@@ -1874,6 +1874,14 @@
           "tooBig": "{name} is larger than 5 MB.",
           "added": "{count, plural, one {Photo added} other {# photos added}}",
           "progress": "Uploading {name}, {percent}%"
+        },
+        "mileage": {
+          "title": "Mileage reports",
+          "emptyTitle": "No reports yet",
+          "emptyBody": "One is written every {step} km the car drives, from its drivers' reports. Fleet staff are told when it's ready.",
+          "stretch": "{from} – {to} km",
+          "figures": "{trips, plural, one {# trip} other {# trips}} · {distance} km · {revenue} revenue · {costs} costs",
+          "download": "Download"
         }
       },
       "offices": {

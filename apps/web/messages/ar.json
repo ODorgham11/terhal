@@ -1874,6 +1874,14 @@
           "tooBig": "{name} أكبر من 5 ميجابايت.",
           "added": "{count, plural, one {أُضيفت الصورة} two {أُضيفت صورتان} few {أُضيفت # صور} many {أُضيفت # صورة} other {أُضيفت # صورة}}",
           "progress": "جارٍ رفع {name}، {percent}٪"
+        },
+        "mileage": {
+          "title": "تقارير المسافة",
+          "emptyTitle": "لا تقارير بعد",
+          "emptyBody": "يُكتب تقرير كل {step} كم تقطعها السيارة، من تقارير سائقيها. ويُبلَّغ فريق الأسطول عند جاهزيته.",
+          "stretch": "{from} – {to} كم",
+          "figures": "{trips, plural, zero {لا رحلات} one {رحلة واحدة} two {رحلتان} few {# رحلات} many {# رحلة} other {# رحلة}} · {distance} كم · إيراد {revenue} · تكاليف {costs}",
+          "download": "تنزيل"
         }
       },
       "offices": {
