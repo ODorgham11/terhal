@@ -1357,13 +1357,17 @@
           "chooseOffice": "اختر مكتبًا",
           "driver": "السائق",
           "chooseDriver": "اختر سائقًا",
+          "addDriver": "سائق جديد",
           "vehicle": "السيارة",
           "chooseVehicle": "اختر سيارة",
+          "addVehicle": "سيارة جديدة",
           "vehicleHint": "سيارة الرحلة أو أكبر.",
           "busy": "لديه رحلة قريبة",
           "conflictTitle": "لديه رحلة خلال 3 ساعات",
           "acknowledge": "عيّن على أي حال",
           "conflictRefused": "لدى هذا السائق أو السيارة رحلة قريبة. اختر «عيّن على أي حال» للمتابعة.",
+          "addedDriverHidden": "أُضيف السائق لكنه لا يظهر في قائمة هذه الرحلة.",
+          "addedVehicleHidden": "أُضيفت السيارة لكنها أصغر من سيارة الرحلة، لذا لا تظهر في القائمة.",
           "submit": "حفظ التعيين"
         },
         "reportLink": {

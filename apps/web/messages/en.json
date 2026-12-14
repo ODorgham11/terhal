@@ -1357,13 +1357,17 @@
           "chooseOffice": "Choose an office",
           "driver": "Driver",
           "chooseDriver": "Choose a driver",
+          "addDriver": "New driver",
           "vehicle": "Vehicle",
           "chooseVehicle": "Choose a vehicle",
+          "addVehicle": "New vehicle",
           "vehicleHint": "The trip's car or larger.",
           "busy": "has a trip close by",
           "conflictTitle": "Already on a trip within 3 hours",
           "acknowledge": "Assign anyway",
           "conflictRefused": "That driver or vehicle has a trip close by. Tick “Assign anyway” to go ahead.",
+          "addedDriverHidden": "The driver was added but isn't listed for this trip.",
+          "addedVehicleHidden": "The vehicle was added but isn't big enough for this trip, so it isn't listed.",
           "submit": "Save assignment"
         },
         "reportLink": {
