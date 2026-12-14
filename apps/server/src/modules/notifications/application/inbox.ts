@@ -9,13 +9,19 @@ import { AppError } from "../../../platform/errors/app-error";
 // forgotten whenever a notification is written (one count over the Notification_staff_unread partial index otherwise).
 
 const toStaffNotification = (row: Notification): StaffNotification => {
-  const data = row.data as { tripId?: string; code?: string } | null;
+  const data = row.data as {
+    tripId?: string;
+    code?: string;
+    vehicleId?: string;
+    plate?: string;
+  } | null;
   return {
     id: row.id,
     kind: row.kind as StaffNotification["kind"],
     title: row.title,
     body: row.body,
     trip: data?.tripId && data.code ? { id: data.tripId, code: data.code } : null,
+    vehicle: data?.vehicleId && data.plate ? { id: data.vehicleId, plate: data.plate } : null,
     readAt: row.readAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };

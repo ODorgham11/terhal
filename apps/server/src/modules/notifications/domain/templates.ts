@@ -162,7 +162,10 @@ const linkLine = (data: NoticeData, locale: Locale) =>
 const price = (data: NoticeData, locale: Locale) =>
   data.price ? formatPrice(data.price, locale) : "";
 
-const templates: Record<NotificationKind, Text> = {
+// Every kind but a car's milestone, which isn't about a trip (renderCarMilestone).
+export type TripNotificationKind = Exclude<NotificationKind, "CAR_MILESTONE">;
+
+const templates: Record<TripNotificationKind, Text> = {
   BOOKING_RECEIVED: (data, locale) =>
     locale === "ar"
       ? {
@@ -488,10 +491,43 @@ const toHtml = (title: string, lines: string[], data: NoticeData, locale: Locale
 };
 
 export const renderNotification = (
-  kind: NotificationKind,
+  kind: TripNotificationKind,
   locale: Locale,
   data: NoticeData,
 ): Rendered => {
   const { title, lines } = templates[kind](data, locale);
   return { title, body: lines.join("\n"), html: toHtml(title, lines, data, locale) };
+};
+
+// A company car passed a 10,000 km mark (CAR_MILESTONE): staff's inbox only, so no HTML.
+export interface CarMilestoneData {
+  vehicleId: string;
+  // The car as staff know it: make, model and plate.
+  car: string;
+  plate: string;
+  milestone: number;
+  fromMileage: number;
+  trips: number;
+  // Decimal strings, EGP.
+  revenue: string;
+  costs: string;
+}
+
+export const renderCarMilestone = (locale: Locale, data: CarMilestoneData) => {
+  const km = (value: number) => value.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB");
+  const lines =
+    locale === "ar"
+      ? [
+          `تقرير ${km(data.fromMileage)}–${km(data.milestone)} كم جاهز: ${km(data.trips)} رحلة، إيراد ${formatPrice(data.revenue, locale)}، تكاليف ${formatPrice(data.costs, locale)}.`,
+        ]
+      : [
+          `Its report for ${km(data.fromMileage)}–${km(data.milestone)} km is ready: ${km(data.trips)} ${data.trips === 1 ? "trip" : "trips"}, ${formatPrice(data.revenue, locale)} revenue, ${formatPrice(data.costs, locale)} costs.`,
+        ];
+  return {
+    title:
+      locale === "ar"
+        ? `${data.car} (${data.plate}) تجاوزت ${km(data.milestone)} كم`
+        : `${data.car} (${data.plate}) passed ${km(data.milestone)} km`,
+    body: lines.join("\n"),
+  };
 };

@@ -23,6 +23,7 @@ export const staffNotificationKinds = [
   "CANCELLED_BY_SYSTEM",
   "TRIP_UNASSIGNED",
   "REPORT_SUBMITTED",
+  "CAR_MILESTONE",
 ] as const;
 
 export const notificationKinds = [...bookerNotificationKinds, ...staffNotificationKinds] as const;
@@ -32,7 +33,7 @@ export type BookerNotificationKind = (typeof bookerNotificationKinds)[number];
 export const StaffNotificationKind = z.enum(staffNotificationKinds).meta({
   id: "StaffNotificationKind",
   description:
-    "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report.",
+    "NEW_BOOKING: booked on the site. PRICE_REQUESTED: booked without a price. PRICE_ACCEPTED / PRICE_DECLINED: the booker answered a proposed price. CANCELLED_BY_BOOKER: cancelled on the site. CANCELLED_BY_SYSTEM: expired unconfirmed at its pickup time. TRIP_UNASSIGNED: picks up within 2 hours with no driver or office. REPORT_SUBMITTED: the driver sent their report. CAR_MILESTONE: a company car passed a 10,000 km mark and its mileage report is ready.",
 });
 
 // One entry in a staff member's inbox, in their locale.
@@ -46,6 +47,10 @@ export const StaffNotification = z
       .object({ id: z.string(), code: z.string() })
       .nullable()
       .meta({ description: "The trip it's about, to link to." }),
+    vehicle: z
+      .object({ id: z.string(), plate: z.string() })
+      .nullable()
+      .meta({ description: "The car it's about (CAR_MILESTONE), to link to." }),
     readAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
   })
