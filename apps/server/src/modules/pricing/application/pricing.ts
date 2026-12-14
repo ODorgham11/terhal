@@ -2,6 +2,7 @@ import {
   auditActions,
   MAX_PRICE,
   normalizeSearch,
+  roundTripProblem,
   type BulkPricing,
   type BulkPricingResult,
   type CarBody,
@@ -31,6 +32,7 @@ interface PricedRow {
   classId: string;
   car: CarBody;
   price: string;
+  roundTripPrice: string | null;
 }
 
 const place = { select: { id: true, locality: true, nameEn: true, nameAr: true, deletedAt: true } };
@@ -39,6 +41,7 @@ const select = {
   id: true,
   car: true,
   price: true,
+  roundTripPrice: true,
   updatedAt: true,
   from: place,
   to: place,
@@ -90,6 +93,13 @@ const linkSelect = {
 
 const ONE = "1.00";
 
+// A row's round trip once its price is `price`: kept while it's still in range, otherwise dropped. For prices that
+// change without the person choosing a round trip: a linked partner following, or a price saved from a trip.
+const keptRoundTrip = (roundTrip: string | null, price: string) =>
+  roundTrip && !roundTripProblem(price, roundTrip) ? roundTrip : null;
+
+const money = (value: Prisma.Decimal | null) => value?.toFixed(2) ?? null;
+
 const roundPrice = (value: Prisma.Decimal) =>
   value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).toFixed(2);
 
@@ -125,6 +135,7 @@ const toRow = (row: Row): PricingRow => ({
   },
   car: row.car,
   price: row.price.toFixed(2),
+  roundTripPrice: money(row.roundTripPrice),
   link: linkOf(row),
   active: row.class.archivedAt === null && !row.from.deletedAt && !row.to.deletedAt,
   updatedAt: row.updatedAt.toISOString(),
@@ -135,6 +146,7 @@ const toRow = (row: Row): PricingRow => ({
 const snapshot = (
   entry: EntryRefs & {
     price: string;
+    roundTripPrice?: string | null;
     returnOfId?: string | null;
     returnMultiplier?: string | null;
   },
@@ -144,13 +156,21 @@ const snapshot = (
   classId: entry.classId,
   car: entry.car,
   price: entry.price,
+  ...(entry.roundTripPrice && { roundTripPrice: entry.roundTripPrice }),
   ...(entry.returnOfId && {
     returnOfId: entry.returnOfId,
     returnMultiplier: entry.returnMultiplier,
   }),
 });
 
-const refsSelect = { fromId: true, toId: true, classId: true, car: true, price: true } as const;
+const refsSelect = {
+  fromId: true,
+  toId: true,
+  classId: true,
+  car: true,
+  price: true,
+  roundTripPrice: true,
+} as const;
 
 // The same route the other way, with the same class and car body: the only row a price can be linked with.
 const reverseKey = ({ fromId, toId, classId, car }: EntryRefs) => ({
@@ -184,15 +204,20 @@ const followPartner = async (
   });
   const old = partner.price.toFixed(2);
   if (old === next) return;
-  await tx.pricing.update({ where: { id: link.partnerId }, data: { price: next } });
+  const roundTrip = money(partner.roundTripPrice);
+  const roundTripPrice = keptRoundTrip(roundTrip, next);
+  await tx.pricing.update({
+    where: { id: link.partnerId },
+    data: { price: next, roundTripPrice },
+  });
   await recordAudit(
     {
       ...actor,
       action: auditActions.PRICING_UPDATED,
       entityType: "Pricing",
       entityId: link.partnerId,
-      before: snapshot({ ...partner, price: old }),
-      after: snapshot({ ...partner, price: next }),
+      before: snapshot({ ...partner, price: old, roundTripPrice: roundTrip }),
+      after: snapshot({ ...partner, price: next, roundTripPrice }),
     },
     tx,
   );
@@ -299,6 +324,7 @@ export const createPricing = async (input: CreatePricing, actor: AuditActor) =>
           classId: input.classId,
           car: input.car,
           price: input.price,
+          roundTripPrice: input.roundTripPrice ?? null,
         },
         select,
       });
@@ -315,11 +341,14 @@ export const createPricing = async (input: CreatePricing, actor: AuditActor) =>
       if (!input.bothWays || input.fromId === input.toId) return { data: [toRow(there)] };
 
       const multiplier = input.multiplier ?? ONE;
+      const backPrice = partnerPrice(input.price, { direction: "there", multiplier });
+      // The way back takes the same round trip, when that's in range for its price.
       const back: PricingEntry & { returnOfId: string; returnMultiplier: string } = {
         ...input,
         fromId: input.toId,
         toId: input.fromId,
-        price: partnerPrice(input.price, { direction: "there", multiplier }),
+        price: backPrice,
+        roundTripPrice: keptRoundTrip(input.roundTripPrice ?? null, backPrice),
         returnOfId: there.id,
         returnMultiplier: multiplier,
       };
@@ -333,6 +362,7 @@ export const createPricing = async (input: CreatePricing, actor: AuditActor) =>
           classId: back.classId,
           car: back.car,
           price: back.price,
+          roundTripPrice: back.roundTripPrice,
           returnOfId: back.returnOfId,
           returnMultiplier: back.returnMultiplier,
         },
@@ -359,7 +389,7 @@ export const createPricing = async (input: CreatePricing, actor: AuditActor) =>
 // linked, the other row's price follows this one. A different route, class or body is a different row.
 export const updatePricing = async (
   id: string,
-  { price, bothWays, multiplier }: UpdatePricing,
+  { price, roundTripPrice, bothWays, multiplier }: UpdatePricing,
   actor: AuditActor,
 ) =>
   uniqueRow(() =>
@@ -388,7 +418,12 @@ export const updatePricing = async (
       if (linked && !keepLinked)
         await setLink(tx, linked.direction === "back" ? id : linked.partnerId, null, actor);
 
-      await writePrice(tx, id, current, price, actor);
+      // A round trip left out is kept, unless the new price leaves it out of range.
+      const roundTrip =
+        roundTripPrice === undefined
+          ? keptRoundTrip(money(current.roundTripPrice), price)
+          : roundTripPrice;
+      await writePrice(tx, id, current, { price, roundTripPrice: roundTrip }, actor);
       if (!keepLinked) return toRow(await tx.pricing.findUniqueOrThrow({ where: { id }, select }));
 
       const next: Link = linked
@@ -407,9 +442,11 @@ export const updatePricing = async (
         if (problems.length > 0) {
           throw validationFailed(problems.map(({ message }) => issue("bothWays", message)));
         }
+        const backPrice = partnerPrice(price, next);
         const back = {
           ...entry,
-          price: partnerPrice(price, next),
+          price: backPrice,
+          roundTripPrice: keptRoundTrip(roundTrip, backPrice),
           returnOfId: id,
           returnMultiplier: next.multiplier,
         };
@@ -420,6 +457,7 @@ export const updatePricing = async (
             classId: back.classId,
             car: back.car,
             price: back.price,
+            roundTripPrice: back.roundTripPrice,
             returnOfId: back.returnOfId,
             returnMultiplier: back.returnMultiplier,
           },
@@ -450,25 +488,25 @@ export const updatePricing = async (
     }),
   );
 
-// Sets one row's price, audited when it changes.
+// Sets one row's price and round trip, audited when they change.
 const writePrice = async (
   tx: Prisma.TransactionClient,
   id: string,
-  before: EntryRefs & { price: Prisma.Decimal },
-  price: string,
+  before: EntryRefs & { price: Prisma.Decimal; roundTripPrice: Prisma.Decimal | null },
+  { price, roundTripPrice }: { price: string; roundTripPrice: string | null },
   actor: AuditActor,
 ) => {
-  const old = before.price.toFixed(2);
-  if (old === price) return;
-  await tx.pricing.update({ where: { id }, data: { price } });
+  const old = { price: before.price.toFixed(2), roundTripPrice: money(before.roundTripPrice) };
+  if (old.price === price && old.roundTripPrice === roundTripPrice) return;
+  await tx.pricing.update({ where: { id }, data: { price, roundTripPrice } });
   await recordAudit(
     {
       ...actor,
       action: auditActions.PRICING_UPDATED,
       entityType: "Pricing",
       entityId: id,
-      before: snapshot({ ...before, price: old }),
-      after: snapshot({ ...before, price }),
+      before: snapshot({ ...before, ...old }),
+      after: snapshot({ ...before, price, roundTripPrice }),
     },
     tx,
   );
@@ -488,7 +526,8 @@ const setLink = async (
   const before = {
     ...row,
     price: row.price.toFixed(2),
-    returnMultiplier: row.returnMultiplier?.toFixed(2) ?? null,
+    roundTripPrice: money(row.roundTripPrice),
+    returnMultiplier: money(row.returnMultiplier),
   };
   const after = {
     ...before,
@@ -535,14 +574,17 @@ export const savePrice = async (
   };
   const before = await tx.pricing.findUnique({
     where,
-    select: { id: true, price: true, ...linkSelect },
+    select: { id: true, price: true, roundTripPrice: true, ...linkSelect },
   });
   if (before?.price.toFixed(2) === entry.price) return;
 
+  // A round trip the new price leaves out of range is dropped.
+  const roundTrip = money(before?.roundTripPrice ?? null);
+  const roundTripPrice = keptRoundTrip(roundTrip, entry.price);
   const row = await tx.pricing.upsert({
     where,
     create: { ...snapshot(entry) },
-    update: { price: entry.price },
+    update: { price: entry.price, roundTripPrice },
     select: { id: true },
   });
   // A linked price's other direction follows.
@@ -553,8 +595,10 @@ export const savePrice = async (
       action: before ? auditActions.PRICING_UPDATED : auditActions.PRICING_CREATED,
       entityType: "Pricing",
       entityId: row.id,
-      ...(before && { before: snapshot({ ...entry, price: before.price.toFixed(2) }) }),
-      after: snapshot(entry),
+      ...(before && {
+        before: snapshot({ ...entry, price: before.price.toFixed(2), roundTripPrice: roundTrip }),
+      }),
+      after: snapshot({ ...entry, roundTripPrice }),
     },
     tx,
   );
@@ -580,7 +624,8 @@ export const deletePricing = async (id: string, actor: AuditActor) =>
         before: snapshot({
           ...row,
           price: row.price.toFixed(2),
-          returnMultiplier: row.returnMultiplier?.toFixed(2) ?? null,
+          roundTripPrice: money(row.roundTripPrice),
+          returnMultiplier: money(row.returnMultiplier),
         }),
       },
       tx,
@@ -627,6 +672,7 @@ export const bulkPricing = async (
           })[]
         >`
           SELECT p."id", p."fromId", p."toId", p."classId", p."car"::text AS "car", p."price"::text AS "price",
+              p."roundTripPrice"::text AS "roundTripPrice",
               p."returnOfId", p."returnMultiplier"::text AS "returnMultiplier",
               r."id" AS "returnId", r."returnMultiplier"::text AS "returnIdMultiplier"
           FROM "Pricing" p
@@ -639,9 +685,11 @@ export const bulkPricing = async (
           LEFT JOIN "Pricing" r ON r."returnOfId" = p."id"
           FOR UPDATE OF p`;
         const byKey = new Map(existing.map((row) => [entryKey(row), row]));
+        const at = new Map(rows.map((row, index) => [entryKey(row), index]));
 
         const toCreate = rows.filter((row) => !byKey.has(entryKey(row)));
-        const toUpdate = rows.flatMap((row) => {
+        // The rows whose price the upload changes: only they move their links.
+        const repriced = rows.flatMap((row) => {
           const current = byKey.get(entryKey(row));
           if (!current || Number(current.price).toFixed(2) === row.price) return [];
           const link: Link | null =
@@ -658,15 +706,14 @@ export const bulkPricing = async (
                     multiplier: Number(current.returnIdMultiplier).toFixed(2),
                   }
                 : null;
-          return [{ ...current, price: Number(current.price).toFixed(2), next: row.price, link }];
+          return [{ ...current, next: row.price, link }];
         });
 
         // A linked row's other direction follows it. When the upload changes both, they have to agree with the link.
-        const at = new Map(rows.map((row, index) => [entryKey(row), index]));
-        const changed = new Map(toUpdate.map((row) => [row.id, row]));
+        const changed = new Map(repriced.map((row) => [row.id, row]));
         const followers = new Map<string, string>();
         const linkErrors: ValidationIssue[] = [];
-        for (const row of toUpdate) {
+        for (const row of repriced) {
           if (!row.link) continue;
           const next = partnerPrice(row.next, row.link);
           const path = `rows.${String(at.get(entryKey(row)))}.price`;
@@ -691,49 +738,101 @@ export const bulkPricing = async (
         }
         if (linkErrors.length > 0) throw validationFailed(linkErrors);
 
-        const following =
-          followers.size === 0
+        // Every row that can change: those in the upload and the partners following them (locked too).
+        const outside = [...followers.keys()].filter(
+          (id) => !existing.some((row) => row.id === id),
+        );
+        const partners =
+          outside.length === 0
             ? []
-            : (
-                await tx.$queryRaw<PricedRow[]>`
-                  SELECT "id", "fromId", "toId", "classId", "car"::text AS "car", "price"::text AS "price"
-                  FROM "Pricing" WHERE "id" = ANY(${[...followers.keys()]}::text[])
-                  ORDER BY "id" FOR UPDATE`
-              ).flatMap((row) => {
-                const next = followers.get(row.id) ?? "";
-                const price = Number(row.price).toFixed(2);
-                return price === next ? [] : [{ ...row, price, next }];
-              });
-        const writes = [...toUpdate, ...following];
+            : await tx.$queryRaw<PricedRow[]>`
+                SELECT "id", "fromId", "toId", "classId", "car"::text AS "car", "price"::text AS "price",
+                    "roundTripPrice"::text AS "roundTripPrice"
+                FROM "Pricing" WHERE "id" = ANY(${outside}::text[])
+                ORDER BY "id" FOR UPDATE`;
+        const uploaded = new Map(
+          existing.map((row) => {
+            const index = at.get(entryKey(row)) ?? 0;
+            return [row.id, { index, entry: rows[index] }];
+          }),
+        );
+
+        // Each row's price (a followed one takes its partner's lead) and round trip (left out, it's kept while still
+        // in range), written when either changes.
+        const roundTripErrors: ValidationIssue[] = [];
+        const writes = [...existing, ...partners].flatMap((row) => {
+          const current = {
+            ...row,
+            price: Number(row.price).toFixed(2),
+            roundTripPrice: row.roundTripPrice && Number(row.roundTripPrice).toFixed(2),
+          };
+          const upload = uploaded.get(row.id);
+          const followed = followers.get(row.id);
+          const next = followed ?? upload?.entry?.price ?? current.price;
+          const asked = upload?.entry?.roundTripPrice;
+          const problem = asked && roundTripProblem(next, asked);
+          if (problem) {
+            const index = String(upload.index);
+            roundTripErrors.push(
+              issue(
+                `rows.${index}.roundTripPrice`,
+                followed
+                  ? `${problem} This row follows the same route the other way, to ${followed}.`
+                  : problem,
+              ),
+            );
+            return [];
+          }
+          const nextRoundTrip =
+            asked === undefined ? keptRoundTrip(current.roundTripPrice, next) : asked;
+          if (next === current.price && nextRoundTrip === current.roundTripPrice) return [];
+          return [
+            {
+              ...current,
+              next,
+              nextRoundTrip,
+              uploaded: upload !== undefined,
+              followed: next !== current.price && followed !== undefined,
+            },
+          ];
+        });
+        if (roundTripErrors.length > 0) throw validationFailed(roundTripErrors);
 
         const created = await tx.pricing.createManyAndReturn({
-          data: toCreate.map(({ fromId, toId, classId, car, price }) => ({
+          data: toCreate.map(({ fromId, toId, classId, car, price, roundTripPrice }) => ({
             fromId,
             toId,
             classId,
             car,
             price,
+            roundTripPrice: roundTripPrice ?? null,
           })),
           select: { id: true, fromId: true, toId: true, classId: true, car: true },
         });
 
         if (writes.length > 0) {
           await tx.$executeRaw`
-            UPDATE "Pricing" p SET "price" = changed."price", "updatedAt" = now()
+            UPDATE "Pricing" p
+            SET "price" = changed."price", "roundTripPrice" = changed."roundTripPrice", "updatedAt" = now()
             FROM unnest(
-                ${writes.map((row) => row.id)}::text[], ${writes.map((row) => row.next)}::numeric[]
-            ) AS changed("id", "price")
+                ${writes.map((row) => row.id)}::text[], ${writes.map((row) => row.next)}::numeric[],
+                ${writes.map((row) => row.nextRoundTrip)}::numeric[]
+            ) AS changed("id", "price", "roundTripPrice")
             WHERE p."id" = changed."id"`;
         }
 
-        const prices = new Map(rows.map((row) => [entryKey(row), row.price]));
-        const entries: AuditEntry[] = [
+        const entries = new Map(rows.map((row) => [entryKey(row), row]));
+        const audits: AuditEntry[] = [
           ...created.map((row) => ({
             ...actor,
             action: auditActions.PRICING_CREATED,
             entityType: "Pricing",
             entityId: row.id,
-            after: snapshot({ ...row, price: prices.get(entryKey(row)) ?? "" }),
+            after: snapshot({
+              ...row,
+              price: entries.get(entryKey(row))?.price ?? "",
+              roundTripPrice: entries.get(entryKey(row))?.roundTripPrice ?? null,
+            }),
           })),
           ...writes.map((row) => ({
             ...actor,
@@ -741,17 +840,20 @@ export const bulkPricing = async (
             entityType: "Pricing",
             entityId: row.id,
             before: snapshot(row),
-            after: snapshot({ ...row, price: row.next }),
+            after: snapshot({ ...row, price: row.next, roundTripPrice: row.nextRoundTrip }),
           })),
         ];
-        await recordAudits(entries, tx);
+        await recordAudits(audits, tx);
 
-        const followedInUpload = following.filter((row) => byKey.has(entryKey(row))).length;
+        // A row in the upload that followed its partner counts as followed, not as updated.
+        const followed = writes.filter((row) => row.followed);
+        const updated = writes.filter((row) => row.uploaded && !row.followed).length;
+        const followedInUpload = followed.filter((row) => row.uploaded).length;
         return {
           created: created.length,
-          updated: toUpdate.length,
-          followed: following.length,
-          unchanged: rows.length - created.length - toUpdate.length - followedInUpload,
+          updated,
+          followed: followed.length,
+          unchanged: rows.length - created.length - updated - followedInUpload,
         };
       },
       { timeout: 30_000 },
@@ -771,6 +873,7 @@ const CSV_HEADER = [
   "classNameAr",
   "car",
   "price",
+  "roundTripPrice",
   "active",
 ] as const;
 
@@ -803,6 +906,7 @@ export const exportPricing = async () => {
         row.class.nameAr,
         row.car,
         row.price,
+        row.roundTripPrice ?? "",
         row.active ? "true" : "false",
       ]),
   );
