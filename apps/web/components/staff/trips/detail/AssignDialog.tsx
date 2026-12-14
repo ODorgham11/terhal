@@ -1,19 +1,22 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { IconPlus } from "@tabler/icons-react";
+import { IconBuildingStore, IconCar, IconPlus } from "@tabler/icons-react";
 import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { Driver, Trip, TripConflict, Vehicle } from "@terhal/contracts";
+import { Avatar } from "@/components/staff/Avatar";
 import { DriverDrawer } from "@/components/staff/fleet/DriverDrawer";
+import { displayPhone } from "@/components/staff/fleet/format";
 import { VehicleDrawer } from "@/components/staff/fleet/VehicleDrawer";
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
 import { Radio, RadioGroup } from "@/components/ui/Radio";
-import { Select } from "@/components/ui/Select";
+import { Dropdown, DropdownOption } from "@/components/ui/Dropdown";
 import { call, isApiError, staffApi, useErrorMessage } from "@/lib/api";
 import {
   AutoRunFields,
@@ -49,6 +52,7 @@ export function AssignDialog({ trip, open, onOpenChange }: Props) {
 function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const t = useTranslations("staff.trips.detail.assign");
   const actions = useTranslations("staff.trips.detail");
+  const cars = useTranslations("staff.trips.car");
   const errorMessage = useErrorMessage();
   const changed = useTripChanged();
 
@@ -173,21 +177,27 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
 
       {mode === "office" && (
         <Field label={t("officeLabel")}>
-          <Select
+          <Dropdown
             value={officeId}
-            onChange={(event) => {
-              setOfficeId(event.target.value);
+            onValueChange={(value) => {
+              setOfficeId(value);
               setDriverId("");
               setVehicleId("");
             }}
-            placeholder={t("chooseOffice")}
+            placeholder={offices.isPending ? actions("loading") : t("chooseOffice")}
+            empty={t("noOffices")}
+            disabled={offices.isPending}
           >
             {offices.data?.data.map((office) => (
-              <option key={office.id} value={office.id}>
-                {office.name}
-              </option>
+              <DropdownOption
+                key={office.id}
+                value={office.id}
+                label={office.name}
+                detail={<span dir="ltr">{displayPhone(office.phone)}</span>}
+                leading={<RowIcon icon={IconBuildingStore} />}
+              />
             ))}
-          </Select>
+          </Dropdown>
         </Field>
       )}
 
@@ -196,22 +206,27 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         optional={mode === "office"}
         labelAction={<AddButton onClick={() => setAdding("driver")}>{t("addDriver")}</AddButton>}
       >
-        <Select
+        <Dropdown
           value={driverId}
-          onChange={(event) => {
-            setDriverId(event.target.value);
+          onValueChange={(value) => {
+            setDriverId(value);
             setAcknowledged(false);
           }}
           placeholder={candidates.isPending ? actions("loading") : t("chooseDriver")}
+          empty={t("noDrivers")}
           disabled={candidates.isPending || (mode === "office" && !officeId)}
         >
           {drivers.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.firstName} {candidate.lastName}
-              {candidate.conflicts.length > 0 ? ` · ${t("busy")}` : ""}
-            </option>
+            <DropdownOption
+              key={candidate.id}
+              value={candidate.id}
+              label={`${candidate.firstName} ${candidate.lastName}`}
+              detail={<span dir="ltr">{displayPhone(candidate.phone)}</span>}
+              leading={<Avatar firstName={candidate.firstName} lastName={candidate.lastName} />}
+              trailing={candidate.conflicts.length > 0 && <BusyBadge />}
+            />
           ))}
-        </Select>
+        </Dropdown>
       </Field>
 
       <Field
@@ -220,22 +235,27 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         hint={t("vehicleHint")}
         labelAction={<AddButton onClick={() => setAdding("vehicle")}>{t("addVehicle")}</AddButton>}
       >
-        <Select
+        <Dropdown
           value={vehicleId}
-          onChange={(event) => {
-            setVehicleId(event.target.value);
+          onValueChange={(value) => {
+            setVehicleId(value);
             setAcknowledged(false);
           }}
           placeholder={candidates.isPending ? actions("loading") : t("chooseVehicle")}
+          empty={t("noVehicles")}
           disabled={candidates.isPending || (mode === "office" && !officeId)}
         >
           {vehicles.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.make} {candidate.model} · {candidate.plateNumber}
-              {candidate.conflicts.length > 0 ? ` · ${t("busy")}` : ""}
-            </option>
+            <DropdownOption
+              key={candidate.id}
+              value={candidate.id}
+              label={`${candidate.make} ${candidate.model} · ${candidate.plateNumber}`}
+              detail={`${cars(candidate.body)} · ${candidate.color}`}
+              leading={<RowIcon icon={IconCar} />}
+              trailing={candidate.conflicts.length > 0 && <BusyBadge />}
+            />
           ))}
-        </Select>
+        </Dropdown>
       </Field>
 
       {/* Saving stays off until a duration is given; a typed one out of range says why. */}
@@ -286,6 +306,24 @@ function AssignForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         onSaved={(saved) => void added("vehicle", saved)}
       />
     </div>
+  );
+}
+
+function BusyBadge() {
+  const t = useTranslations("staff.trips.detail.assign");
+  return (
+    <Badge tone="warning" className="shrink-0">
+      {t("busy")}
+    </Badge>
+  );
+}
+
+// The same round icon as the trip's assignment card.
+function RowIcon({ icon: Icon }: { icon: typeof IconCar }) {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-muted">
+      <Icon aria-hidden className="size-4" stroke={1.75} />
+    </span>
   );
 }
 
