@@ -69,6 +69,8 @@ interface Booking {
   notes: string | undefined;
   // Every leg is sent under it; null is Terhal, as on the site.
   brandId: string | null;
+  // Every leg gets the same; left out, the columns' defaults (on, no duration). Staff bookings only.
+  autoRun?: { autoRun?: boolean; durationMinutes: number | null };
   legs: LegPlan[];
 }
 
@@ -238,6 +240,7 @@ const create = async (
             priceState: plan.priceState,
             notes: booking.notes ?? null,
             brandId: booking.brandId,
+            ...booking.autoRun,
             idempotencyKey: plan.leg === "outbound" ? booking.idempotencyKey : null,
             pickupId: plan.pickup.id,
             pickupSnapshot: plan.pickup.nameEn,
@@ -497,6 +500,7 @@ export const bookByStaff = async (
     clientPhone,
     notes: input.notes,
     brandId: brand?.id ?? null,
+    autoRun: { autoRun: input.autoRun, durationMinutes: input.durationMinutes ?? null },
     legs,
   });
   return { ...(await readBooking(booked)), replayed: false };

@@ -124,6 +124,8 @@ export const tripSelect = {
   subsequentTrip: { select: { id: true } },
   paymentMethod: true,
   paidAt: true,
+  autoRun: true,
+  durationMinutes: true,
   customerId: true,
   guestSessionId: true,
   staffId: true,
@@ -210,6 +212,8 @@ export const toTrip = (row: TripRow): Trip => ({
   brand: row.brand,
   paymentMethod: row.paymentMethod,
   paidAt: row.paidAt?.toISOString() ?? null,
+  autoRun: row.autoRun,
+  durationMinutes: row.durationMinutes,
   updatedAt: row.updatedAt.toISOString(),
 });
 

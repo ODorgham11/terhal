@@ -152,6 +152,27 @@ describe("staff booking", () => {
     });
   });
 
+  it("sets the automatic start and duration on every leg, and needs a duration to turn it on", async () => {
+    const { agent } = await tripsStaff();
+    const body = staffBooking(world, {
+      autoRun: true,
+      durationMinutes: 45,
+      return: { pickupDate: pickupIn(30).toISOString() },
+    });
+    const { trip, returnTrip } = await json<Booked>(await staffBook(agent, body));
+    expect(trip).toMatchObject({ autoRun: true, durationMinutes: 45 });
+    expect(returnTrip).toMatchObject({ autoRun: true, durationMinutes: 45 });
+
+    const manual = await json<Booked>(
+      await staffBook(agent, staffBooking(world, { autoRun: false })),
+    );
+    expect(manual.trip).toMatchObject({ autoRun: false, durationMinutes: null });
+
+    const missing = await staffBook(agent, staffBooking(world, { autoRun: true }));
+    expect(missing.status).toBe(400);
+    expect((await problem(missing)).code).toBe("VALIDATION_FAILED");
+  });
+
   it("needs the trips permission", async () => {
     const { agent } = await tripsStaff(["fleet"]);
     expect((await staffBook(agent, staffBooking(world))).status).toBe(403);

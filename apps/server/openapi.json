@@ -5443,6 +5443,17 @@
             ],
             "format": "date-time"
           },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Started at pickup and ended after its duration by a job, once it has a duration."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How long the trip takes, in minutes."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5477,6 +5488,8 @@
           "brand",
           "paymentMethod",
           "paidAt",
+          "autoRun",
+          "durationMinutes",
           "updatedAt"
         ]
       },
@@ -5703,7 +5716,20 @@
             "required": [
               "pickupDate"
             ],
-            "description": "Also book the way back, linked to this one."
+            "description": "Also book the way back, linked to this one, with the same automatic start and duration."
+          },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Start the trip at its pickup and end it after its duration, by a job."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "How long the trip takes, in minutes: when it ends automatically."
           }
         },
         "required": [
@@ -5972,6 +5998,17 @@
             ],
             "format": "date-time"
           },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Started at pickup and ended after its duration by a job, once it has a duration."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How long the trip takes, in minutes."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -6050,6 +6087,8 @@
           "brand",
           "paymentMethod",
           "paidAt",
+          "autoRun",
+          "durationMinutes",
           "updatedAt",
           "events",
           "previousTrip",
@@ -6475,6 +6514,19 @@
             "type": "boolean",
             "default": false,
             "description": "Assign even though the driver or vehicle has a trip close by."
+          },
+          "autoRun": {
+            "type": "boolean",
+            "description": "Start the trip at its pickup and end it after its duration, by a job."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "How long the trip takes, in minutes: when it ends automatically."
           }
         },
         "description": "The whole assignment: what's left out or null is cleared. With an office, the driver and vehicle are optional and must come through it."

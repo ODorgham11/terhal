@@ -96,6 +96,8 @@ export type TripFields = Partial<
     | "brandId"
     | "paymentMethod"
     | "paidAt"
+    | "autoRun"
+    | "durationMinutes"
     | "previousTripId"
     | "reportTokenHash"
     | "reportTokenSalt"

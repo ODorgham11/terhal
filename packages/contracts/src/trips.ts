@@ -25,6 +25,9 @@ export const ASSIGNMENT_CONFLICT_HOURS = 3;
 // A confirmed or started trip still not ended this long after its pickup moves to awaiting report (T3 d).
 export const OVERDUE_AFTER_HOURS = 12;
 
+// A trip's expected duration, for its automatic end: whole minutes, at most two days (the Trip_duration_range check).
+export const TRIP_DURATION_MAX_MINUTES = 2880;
+
 export const tripStatuses = [
   "PENDING",
   "CANCELLED",
@@ -85,6 +88,24 @@ const PassengerName = z
   .trim()
   .min(2, "Passenger name must contain at least 2 letters.")
   .max(100, "Passenger name must contain 100 letters at most.");
+
+const DurationMinutes = z
+  .number({ error: "Duration must be a number." })
+  .int("Duration must be a whole number of minutes.")
+  .min(1, "Duration must be at least 1 minute.")
+  .max(TRIP_DURATION_MAX_MINUTES, "Duration must be 48 hours at most.");
+
+// Automatic start and end (docs/decisions.md, Automatic trips): on, the trips' jobs start the trip at its pickup once
+// it's confirmed and assigned, and end it `durationMinutes` later. Left out, a new trip has it on and an existing one
+// keeps its own. Turning it on needs a duration, given here or already on the trip.
+const autoRunFields = {
+  autoRun: z.boolean({ error: "Automatic start must be true or false." }).optional().meta({
+    description: "Start the trip at its pickup and end it after its duration, by a job.",
+  }),
+  durationMinutes: DurationMinutes.nullable().optional().meta({
+    description: "How long the trip takes, in minutes: when it ends automatically.",
+  }),
+};
 
 const Notes = z.string().trim().max(500, "Notes must contain 500 characters at most.");
 
@@ -190,7 +211,15 @@ export const StaffBookTrip = z
     return: z
       .object({ ...returnLeg(TripPin), totalPrice: Price.optional() })
       .optional()
-      .meta({ description: "Also book the way back, linked to this one." }),
+      .meta({
+        description:
+          "Also book the way back, linked to this one, with the same automatic start and duration.",
+      }),
+    ...autoRunFields,
+  })
+  .refine((booking) => booking.autoRun !== true || typeof booking.durationMinutes === "number", {
+    path: ["durationMinutes"],
+    message: "Give a duration to start and end the trip automatically.",
   })
   .meta({ id: "StaffBookTrip" });
 export type StaffBookTrip = z.output<typeof StaffBookTrip>;
@@ -309,6 +338,14 @@ export const Trip = z
     brand: TripBrand.nullable(),
     paymentMethod: PaymentMethod.nullable(),
     paidAt: z.iso.datetime().nullable(),
+    autoRun: z.boolean().meta({
+      description:
+        "Started at pickup and ended after its duration by a job, once it has a duration.",
+    }),
+    durationMinutes: z
+      .int()
+      .nullable()
+      .meta({ description: "How long the trip takes, in minutes." }),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: "Trip" });
@@ -559,6 +596,7 @@ export const AssignTrip = z
       .boolean({ error: "Acknowledge conflicts must be true or false." })
       .default(false)
       .meta({ description: "Assign even though the driver or vehicle has a trip close by." }),
+    ...autoRunFields,
   })
   .meta({
     id: "AssignTrip",
