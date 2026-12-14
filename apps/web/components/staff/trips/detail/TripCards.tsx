@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { call, staffApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { usePhoneLink } from "@/components/providers/Prelaunch";
+import { sumAmounts } from "@/lib/money";
 import { useDuration } from "../AutoRunFields";
 import { useLocalName, useTripDates } from "../format";
 import { TripStatusBadge } from "../TripStatusBadge";
@@ -315,10 +316,6 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
   );
 }
 
-// The trip's price plus its extras, in pounds with two places.
-const charged = (price: string, extras: string) =>
-  ((Math.round(Number(price) * 100) + Math.round(Number(extras) * 100)) / 100).toFixed(2);
-
 function Line({ label, amount }: { label: string; amount: string }) {
   return (
     <div className="flex justify-between gap-4">
@@ -341,7 +338,7 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
         <p className="text-sm font-medium text-accent">{t("requested")}</p>
       ) : (
         <p className="text-2xl leading-8 font-semibold text-foreground tabular-nums">
-          {price(charged(trip.totalPrice, extras.total))}
+          {price(sumAmounts(trip.totalPrice, extras.total))}
         </p>
       )}
       <p className="text-xs text-muted">{t(`states.${trip.priceState}`)}</p>
