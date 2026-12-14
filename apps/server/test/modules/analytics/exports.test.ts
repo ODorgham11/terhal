@@ -75,6 +75,9 @@ describe("the trips CSV", () => {
       "dropoffEn",
       "dropoffAr",
       "totalPrice",
+      "extraStops",
+      "waitingMinutes",
+      "extrasPrice",
       "priceState",
       "paymentMethod",
       "paidAt",
@@ -98,7 +101,7 @@ describe("the trips CSV", () => {
     // A formula is kept as text, and so is a phone number's leading plus.
     expect(row).toContain(`,"'=HYPERLINK(""http://evil"")",'+201000000009,staff: Test Staff,`);
     expect(row).toContain(
-      `,1250.50,QUOTED,,,${driver.firstName} ${driver.lastName},'${driver.phone},${vehicle.plateNumber},,120.25,false,`,
+      `,1250.50,0,0,0.00,QUOTED,,,${driver.firstName} ${driver.lastName},'${driver.phone},${vehicle.plateNumber},,120.25,false,`,
     );
 
     const filtered = await download(agent, "/v1/staff/exports/trips.csv?status=CANCELLED");
@@ -205,7 +208,7 @@ describe("the other CSVs", () => {
 
     const pricing = await download(agent, "/v1/staff/exports/pricing.csv");
     expect(pricing.lines[0]).toBe(
-      "fromId,fromNameEn,fromNameAr,toId,toNameEn,toNameAr,classId,classNameEn,classNameAr,car,price,active",
+      "fromId,fromNameEn,fromNameAr,toId,toNameEn,toNameAr,classId,classNameEn,classNameAr,car,price,roundTripPrice,active",
     );
   });
 
