@@ -1,8 +1,9 @@
 // How customers reach Terhal, shown in the site's footer, its WhatsApp buttons and the trip page.
-// PLACEHOLDERS from the Figma: the client hasn't given the real numbers and address yet. Change them here only.
+// The phone and WhatsApp number are the owner's (Khaled); the email is still a placeholder until a terhal.co mailbox
+// exists. Change them here only.
 export const contact = {
-  phone: "+2035550199",
-  whatsapp: "+201005550199",
+  phone: "+201055754577",
+  whatsapp: "+201055754577",
   email: "hello@terhal.co",
 } as const;
 
