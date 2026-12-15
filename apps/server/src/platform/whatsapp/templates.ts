@@ -98,7 +98,7 @@ export const BOOKED_BY_STAFF = utility("booked_by_staff", {
 
 export const TRIP_CONFIRMED = utility("trip_confirmed", {
   en: "Hi {{name}}, this is {{brand}}. Your trip {{code}} from {{pickup}} to {{dropoff}} on {{time}} is confirmed.\n\nYour driver and car: {{assignment}}\n\nTrip details: {{link}}\n\nSee you soon.",
-  ar: "مرحبًا {{name}}، معك {{brand}}. تم تأكيد رحلتك {{code}} من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nالسائق والسيارة: {{assignment}}\n\nتفاصيل الرحلة: {{link}}\n\nنراك قريبًا.",
+  ar: "مرحبًا {{name}}، معك {{brand}}. تم تأكيد رحلتك {{code}} من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nالسائق والسيارة المخصصان لرحلتك: {{assignment}}\n\nيمكنك متابعة تفاصيل الرحلة من هنا: {{link}}\n\nإن احتجت إلى أي تعديل، تواصل معنا. نراك قريبًا.",
 });
 
 export const DRIVER_ASSIGNED = utility("driver_assigned", {
@@ -108,7 +108,7 @@ export const DRIVER_ASSIGNED = utility("driver_assigned", {
 
 export const TRIP_REMINDER = utility("trip_reminder", {
   en: "Hi {{name}}, this is {{brand}}. A reminder of your trip {{code}} from {{pickup}} to {{dropoff}} on {{time}}.\n\nYour driver and car: {{assignment}}\n\nTrip details: {{link}}\n\nSee you tomorrow.",
-  ar: "مرحبًا {{name}}، معك {{brand}}. نذكّرك برحلتك {{code}} من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nالسائق والسيارة: {{assignment}}\n\nتفاصيل الرحلة: {{link}}\n\nنراك غدًا.",
+  ar: "مرحبًا {{name}}، معك {{brand}}. نذكّرك برحلتك {{code}} من {{pickup}} إلى {{dropoff}} يوم {{time}}.\n\nالسائق والسيارة المخصصان لرحلتك: {{assignment}}\n\nيمكنك متابعة تفاصيل الرحلة من هنا: {{link}}\n\nإن احتجت إلى أي تعديل، تواصل معنا. نراك غدًا.",
 });
 
 export const PRICE_PROPOSED = utility("price_proposed", {
