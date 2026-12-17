@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { IconBrandWhatsapp, IconMail, IconPhone } from "@tabler/icons-react";
 import logo from "@/assets/logo.png";
-import { contact, displayPhone } from "@/lib/contact";
+import { contact, displayPhone, operator } from "@/lib/contact";
 import { siteRoutes } from "@/lib/session/routes";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -13,6 +13,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 export function SiteFooter({ whatsapp }: { whatsapp: boolean }) {
   const t = useTranslations("site.footer");
   const site = useTranslations("site");
+  const locale = useLocale();
 
   const columns = [
     {
@@ -84,7 +85,18 @@ export function SiteFooter({ whatsapp }: { whatsapp: boolean }) {
             </a>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-2 border-t border-white/15 pt-6 text-xs text-white/60">
+        {/* The legal operator, on a line of its own so Meta's business verification can find the exact name. */}
+        <div className="flex flex-col gap-1 border-t border-white/15 pt-6 text-sm text-white/75">
+          <p>
+            {t("operatedBy")}{" "}
+            <strong className="font-medium text-white" lang="ar">
+              {operator.legalName}
+            </strong>
+            {locale !== "ar" && <span> ({t("latinName")})</span>}
+          </p>
+          <address className="not-italic">{t("address")}</address>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-white/60">
           <p>{t("rights", { year: new Date().getFullYear() })}</p>
           <p>{t("city")}</p>
         </div>

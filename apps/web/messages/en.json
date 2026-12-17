@@ -211,7 +211,10 @@
       "myTrips": "My trips",
       "cancellation": "Cancellation policy",
       "talk": "Talk to us",
-      "rights": "© {year} Terhal, operated by Khaled Zaki Mohamed Galal (خالد ذكي محمد جلال). All rights reserved.",
+      "rights": "© {year} Terhal. All rights reserved.",
+      "operatedBy": "Operated by",
+      "latinName": "Khaled Zaki Mohamed Galal",
+      "address": "Street 277, off Zaki Ragab St., Smouha, Alexandria 21648, Egypt",
       "city": "Alexandria, Egypt"
     },
     "home": {

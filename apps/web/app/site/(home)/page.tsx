@@ -14,7 +14,7 @@ import { Reveal, Settle } from "@/components/site/motion";
 import { HomeBookingBox } from "@/components/site/home/HomeBookingBox";
 import { Button } from "@/components/ui/Button";
 import { internalEndpoint } from "@/lib/api/server";
-import { contact } from "@/lib/contact";
+import { contact, operator } from "@/lib/contact";
 import { siteRoutes } from "@/lib/session/routes";
 import { originOf } from "@/lib/seo";
 import { isPrelaunch } from "@/lib/prelaunch";
@@ -97,6 +97,15 @@ export default async function SiteHome() {
           logo: `${origin}/icon.png`,
           description: site("description"),
           areaServed: "EG",
+          legalName: operator.legalName,
+          telephone: contact.phone,
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: operator.streetAddress,
+            addressLocality: operator.addressLocality,
+            postalCode: operator.postalCode,
+            addressCountry: operator.addressCountry,
+          },
         }}
       />
 
