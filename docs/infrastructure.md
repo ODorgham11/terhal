@@ -214,6 +214,15 @@ git push
 Never delete `dev` or `staging` after a merge. To redeploy a commit, re-run
 its Deploy run in the Actions tab.
 
+**WhatsApp is on in staging and off in production** (2026-12-22). The web app
+hides every WhatsApp feature and mention while `PRELAUNCH` is `true`.
+`deploy/deploy.sh` sets it for each environment and writes it to that
+environment's `.env`, which it rewrites on every deploy, so a value changed on
+the server is lost at the next one. Without a value, `deploy/compose.yml`
+falls back to `true`. **Going live with WhatsApp** (once Meta verifies the
+business account) means changing `main`'s value to `false` in
+`deploy/deploy.sh` and releasing it to `main`.
+
 ---
 
 ## 5. Gotchas learned during setup (2026-11-15/16)

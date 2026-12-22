@@ -77,9 +77,9 @@ services:
     # this environment's network. Browsers reach it through Caddy at each host's /api.
     environment:
       API_INTERNAL_URL: http://server:8080
-      # Hides every WhatsApp feature and mention until Meta verifies the business account (lib/prelaunch.ts). Delete
-      # this line, or set it to "false", to turn WhatsApp on.
-      PRELAUNCH: "true"
+      # "true" hides every WhatsApp feature and mention (lib/prelaunch.ts). deploy.sh sets it for each environment, in
+      # .env: off in staging, on in production until Meta verifies the business account. Unset, WhatsApp stays hidden.
+      PRELAUNCH: ${PRELAUNCH:-true}
     healthcheck:
       test:
         [
