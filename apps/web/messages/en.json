@@ -210,7 +210,6 @@
       "companies": "For companies",
       "help": "Help",
       "myTrips": "My trips",
-      "cancellation": "Cancellation policy",
       "talk": "Talk to us",
       "rights": "© {year} Terhal. All rights reserved.",
       "operatedBy": "Operated by",
@@ -279,10 +278,8 @@
           "bodyPlain": "We confirm by email and send the driver and car details before pickup."
         }
       },
-      "testimonial": {
-        "quote": "“Our flight landed two hours late and the driver was still there, smiling, with water in the car. That is why we book Terhal for every family visit.”",
-        "by": "Nadia H. · Booked 14 trips",
-        "regions": "Where we drive",
+      "regions": {
+        "title": "Where we drive",
         "region": {
           "alexandria": "Alexandria",
           "cairo": "Cairo",
@@ -598,8 +595,6 @@
       "bodyRequestedPlain": "We'll send you a price for this route to accept. Once you accept it, we confirm by email."
     },
     "auth": {
-      "quote": "“The driver was waiting at arrivals with my name. That's all I wanted after a long flight.”",
-      "quoteBy": "Mona S., Borg El Arab to Smouha",
       "back": "Back",
       "continue": "Continue",
       "code": {
@@ -747,22 +742,27 @@
       "declineConfirm": "Decline and cancel",
       "keep": "Keep booking",
       "helpTitle": "Need to change something?",
-      "helpBody": "Call or message us and we update the trip for you.",
+      "helpTitleDone": "Need help with this trip?",
+      "helpBody": "Call or message us and we'll update the trip for you.",
       "messageUs": "Message us on WhatsApp",
       "cancel": "Cancel this trip",
       "cancelFree": "Free while the trip is waiting for confirmation.",
       "callToCancel": "The trip is confirmed. To cancel it, call or message us.",
       "cancelTitle": "Cancel this booking?",
+      "cancelTitleReturnOnly": "Cancel the return trip?",
       "cancelBody": "The trip is cancelled and the driver is not sent.",
       "cancelBodyReturn": "This cancels the whole booking, the return trip included.",
+      "cancelBodyReturnOnly": "Only the return trip is cancelled. The outbound trip stays as it is.",
       "cancelReason": "Why are you cancelling?",
       "cancelConfirm": "Cancel booking",
+      "cancelConfirmReturnOnly": "Cancel return trip",
       "cancelled": "The booking is cancelled.",
+      "cancelledReturn": "The return trip is cancelled.",
       "cancelledTitle": "This trip is cancelled.",
       "cancelledBody": "Book again any time, or message us if this is a mistake.",
       "priceRequestedBodyPlain": "We're pricing this trip and will send you a price to accept.",
       "callUs": "Call us",
-      "helpBodyPlain": "Call us and we update the trip for you.",
+      "helpBodyPlain": "Call us and we'll update the trip for you.",
       "callToCancelPlain": "The trip is confirmed. To cancel it, call us."
     },
     "account": {
@@ -1341,6 +1341,7 @@
         "price": {
           "title": "Price",
           "requested": "Price requested",
+          "declined": "Price declined",
           "paid": "Paid",
           "states": {
             "QUOTED": "From the price list",

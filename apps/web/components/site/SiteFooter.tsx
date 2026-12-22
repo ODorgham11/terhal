@@ -25,10 +25,7 @@ export function SiteFooter({ whatsapp }: { whatsapp: boolean }) {
     },
     {
       title: t("help"),
-      links: [
-        { label: t("myTrips"), href: siteRoutes.trips },
-        { label: t("cancellation"), href: "/#how" },
-      ],
+      links: [{ label: t("myTrips"), href: siteRoutes.trips }],
     },
   ];
 

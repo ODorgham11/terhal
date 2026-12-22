@@ -3,7 +3,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
-import { IconArrowRight, IconAward, IconCar, IconCarSuv, IconStar } from "@tabler/icons-react";
+import { IconArrowRight, IconAward, IconCar, IconCarSuv } from "@tabler/icons-react";
 import type { SiteTripClass } from "@terhal/contracts";
 import airport from "@/assets/site/airport.jpg";
 import corniche from "@/assets/site/corniche.jpg";
@@ -38,7 +38,7 @@ async function tripClasses(): Promise<SiteTripClass[]> {
 
 const classIcons = [IconCar, IconCarSuv, IconAward];
 
-// The areas the testimonial band lists. Illustrative, like the testimonial itself.
+// The areas the "where we drive" band lists.
 const regions = [
   "alexandria",
   "cairo",
@@ -274,29 +274,21 @@ export default async function SiteHome() {
       </section>
 
       <section className="bg-surface-muted">
-        <Reveal inView>
-          <figure className="mx-auto flex w-full max-w-7xl flex-col items-center gap-6 px-5 py-20 text-center md:px-10 md:py-24 xl:px-20">
-            <IconStar aria-hidden className="size-6 fill-accent text-accent" stroke={1.5} />
-            <blockquote className="max-w-215 font-display text-2xl leading-9 font-light md:text-[28px] md:leading-[38px]">
-              {t("testimonial.quote")}
-            </blockquote>
-            <figcaption className="text-sm font-medium text-muted">
-              {t("testimonial.by")}
-            </figcaption>
-            <ul
-              aria-label={t("testimonial.regions")}
-              className="flex flex-wrap justify-center gap-3 pt-6"
-            >
-              {regions.map((region) => (
-                <li
-                  key={region}
-                  className="rounded-full border border-input bg-surface px-4 py-2 text-sm text-foreground"
-                >
-                  {t(`testimonial.region.${region}`)}
-                </li>
-              ))}
-            </ul>
-          </figure>
+        <Reveal
+          inView
+          className="mx-auto flex w-full max-w-7xl flex-col items-center gap-8 px-5 py-20 text-center md:px-10 md:py-24 xl:px-20"
+        >
+          <Display>{t("regions.title")}</Display>
+          <ul className="flex flex-wrap justify-center gap-3">
+            {regions.map((region) => (
+              <li
+                key={region}
+                className="rounded-full border border-input bg-surface px-4 py-2 text-sm text-foreground"
+              >
+                {t(`regions.region.${region}`)}
+              </li>
+            ))}
+          </ul>
         </Reveal>
       </section>
 

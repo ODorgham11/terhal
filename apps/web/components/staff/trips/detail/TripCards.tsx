@@ -332,6 +332,11 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
   const duration = useDuration();
   const extras = trip.extras;
   const hasExtras = Number(extras.total) > 0;
+  // Declining a proposal cancels the trip and leaves its price PROPOSED. Staff can also cancel one still waiting for its
+  // answer, which nobody declined, so only the event tells the two apart.
+  const unanswered = trip.status === "CANCELLED" && trip.priceState === "PROPOSED";
+  const declined = trip.events.some((event) => event.action === "trip.price_declined");
+  const state = !unanswered ? t(`states.${trip.priceState}`) : declined ? t("declined") : null;
 
   return (
     <SectionCard title={t("title")} contentClassName="gap-1">
@@ -342,7 +347,7 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
           {price(sumAmounts(trip.totalPrice, extras.total))}
         </p>
       )}
-      <p className="text-xs text-muted">{t(`states.${trip.priceState}`)}</p>
+      {state && <p className="text-xs text-muted">{state}</p>}
       {hasExtras && (
         // What the total is made of: the route's price and each extra (docs/decisions.md, Extras).
         <dl className="mt-2 flex flex-col gap-1.5 border-t border-border pt-3 text-sm">
