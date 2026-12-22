@@ -45,6 +45,7 @@ import {
   RouteCard,
 } from "@/components/staff/trips/detail/TripCards";
 import { tripKey, useTripChanged } from "@/components/staff/trips/detail/cache";
+import { useMissingFee } from "@/components/staff/trips/detail/fee";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -213,6 +214,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         label: trip.report ? t("actions.editReport") : t("actions.fillReport"),
         onClick: open("report"),
       };
+  const fee = useMissingFee(trip);
   const reportSent = trip.run ? trip.run.submitted : trip.report !== null;
   // Out of its run, until the run's report is sent; a run left with one trip ends.
   const leaveRun = async () => {
@@ -451,9 +453,28 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         description={
           trip.driver ? t("completeTrip.description") : t("completeTrip.officeDescription")
         }
-        confirmLabel={t("actions.complete")}
+        confirmLabel={fee.missing ? t("completeTrip.withoutFee") : t("actions.complete")}
+        disabled={fee.checking}
+        // Absent when a run's report can't be changed any more: another of its trips is completed.
+        secondary={
+          fee.missing &&
+          report && (
+            <Button variant="secondary" onClick={report.onClick}>
+              {t("completeTrip.addFee")}
+            </Button>
+          )
+        }
         onConfirm={step("complete")}
-      />
+      >
+        {fee.missing && trip.driver && (
+          <Alert
+            tone="warning"
+            title={t("completeTrip.noFee", {
+              driver: `${trip.driver.firstName} ${trip.driver.lastName}`,
+            })}
+          />
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         {...dialogProps("reopen")}
         title={t("reopenTrip.title")}

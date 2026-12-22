@@ -25,6 +25,7 @@ import { sumAmounts } from "@/lib/money";
 import { useDuration } from "../AutoRunFields";
 import { useLocalName, useTripDates } from "../format";
 import { TripStatusBadge } from "../TripStatusBadge";
+import { isDriverFee } from "./fee";
 
 function Chip({ icon: Icon, label, value }: { icon: Icon; label: string; value: React.ReactNode }) {
   return (
@@ -119,8 +120,8 @@ export function ReportCard({ trip }: { trip: TripDetail }) {
 
   if (!report.data) return null;
   const { cashCollected, expenses } = report.data;
-  const fee = expenses.filter((expense) => expense.type === "DRIVER_FEE");
-  const others = expenses.filter((expense) => expense.type !== "DRIVER_FEE");
+  const fee = expenses.filter(isDriverFee);
+  const others = expenses.filter((expense) => !isDriverFee(expense));
   const sum = (list: { amount: string }[]) =>
     list.reduce((total, item) => total + Number(item.amount), 0);
   const feeTotal = sum(fee);

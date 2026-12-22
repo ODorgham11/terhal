@@ -929,6 +929,7 @@
       "stopFrom": "From",
       "stopTo": "Until",
       "expenses": "Expenses you paid",
+      "noFee": "No driver fee yet. Add an expense of type “Driver fee”, or the driver earns nothing for this trip.",
       "addExpense": "Add an expense",
       "expense": "Expense {number}",
       "expenseType": "Type",
@@ -999,6 +1000,7 @@
       "removed": "Trip taken out"
     },
     "runForm": {
+      "noFee": "No driver fee yet. Add it to the expenses of one of the trips, or the driver earns nothing for this run.",
       "title": "Your report for the outing",
       "dropoffMileage": "Odometer at drop-off",
       "tripExpenses": "Expenses for this trip only",
@@ -1469,7 +1471,10 @@
         "completeTrip": {
           "title": "Complete this trip?",
           "description": "The driver's fee and the expenses they paid, less the cash they collected, are written to their ledger.",
-          "officeDescription": "The trip is marked completed."
+          "officeDescription": "The trip is marked completed.",
+          "noFee": "No driver fee is recorded. {driver} earns nothing for this trip.",
+          "withoutFee": "Complete without a fee",
+          "addFee": "Add the fee"
         },
         "reopenTrip": {
           "title": "Reopen this trip?",
