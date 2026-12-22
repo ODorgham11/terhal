@@ -580,7 +580,7 @@ describe("booking a whole governorate on the site", () => {
 
     await prisma.location.update({
       where: { id: world.alexandria.id },
-      data: { deletedAt: new Date() },
+      data: { deletedAt: new Date(), deletedWithId: world.alexandria.id },
     });
     const deleted = await book(agent, whole());
     expect(deleted.status).toBe(422);
