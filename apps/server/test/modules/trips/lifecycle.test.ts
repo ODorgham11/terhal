@@ -272,7 +272,7 @@ describe("cancelling the outbound of a round trip", () => {
     });
     return { ...roundTrip(booked), agent, customer };
   };
-  const byStaff = async () => {
+  const byStaff = async (overrides: Record<string, unknown> = {}) => {
     const response = await staffBook(staff, {
       ...route,
       classId: world.economy.id,
@@ -282,6 +282,7 @@ describe("cancelling the outbound of a round trip", () => {
       clientName: "Sara Ali",
       clientPhone: "01005556667",
       return: { pickupDate: pickupIn(72).toISOString() },
+      ...overrides,
     });
     expect(response.status).toBe(201);
     return roundTrip(await json<Booked>(response));
@@ -416,6 +417,185 @@ describe("cancelling the outbound of a round trip", () => {
     const { trip, returnTrip } = await byCustomer();
     expect((await cancel(returnTrip.id)).status).toBe(200);
     expect(await priceOf(trip.id)).toEqual(["PENDING", "QUOTED", "1700.00"]);
+  });
+
+  it("refuses a return that's under way or over, and anything that isn't the outbound", async () => {
+    const { trip, returnTrip, agent } = await byCustomer();
+    const { driver, vehicle } = await fleet();
+    const refused = async (id: string) => {
+      const response = await cancel(id, true);
+      expect(response.status).toBe(409);
+      expect((await problem(response)).code).toBe("RETURN_NOT_REPRICEABLE");
+    };
+    for (const status of ["IN_PROGRESS", "AWAITING_REPORT", "COMPLETED", "CANCELLED"] as const) {
+      await prisma.trip.update({
+        where: { id: returnTrip.id },
+        data: { status, driverId: driver.id, vehicleId: vehicle.id },
+      });
+      expect(await preview(trip.id)).toEqual({ returnTrip: null });
+      await refused(trip.id);
+      expect(await statusOf(trip.id)).toBe("PENDING");
+      expect(await priceOf(returnTrip.id)).toEqual([status, "QUOTED", "1350.00"]);
+    }
+    await prisma.trip.update({ where: { id: returnTrip.id }, data: { status: "PENDING" } });
+
+    // Named the other way round: the return has no return of its own.
+    await refused(returnTrip.id);
+    expect(await statusOf(returnTrip.id)).toBe("PENDING");
+
+    const { trip: alone } = await bookedTrip(agent, world);
+    await refused(alone.id);
+    expect(await statusOf(alone.id)).toBe("PENDING");
+    expect(await events(alone.id)).toHaveLength(1);
+  });
+
+  it("keeps the return's extras when its price changes", async () => {
+    const { trip, returnTrip } = await byStaff({
+      return: { pickupDate: pickupIn(72).toISOString(), extraStops: 2 },
+    });
+    const extrasOfReturn = async () => {
+      const row = await prisma.trip.findUniqueOrThrow({ where: { id: returnTrip.id } });
+      return [row.extraStops, row.extraStopRate.toFixed(2), row.extrasPrice.toFixed(2)];
+    };
+    const booked = await extrasOfReturn();
+    expect(Number(booked[2])).toBeGreaterThan(0);
+
+    // The preview compares and shows the price without the extras.
+    expect(await preview(trip.id)).toMatchObject({
+      returnTrip: { currentPrice: "1350.00", oneWayPrice: "1700.00" },
+    });
+    expect((await cancel(trip.id, true)).status).toBe(200);
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "ACCEPTED", "1700.00"]);
+    expect(await extrasOfReturn()).toEqual(booked);
+  });
+
+  it("asks a customer when staff booked the round trip for them", async () => {
+    const { agent, customer } = await signedInCustomer();
+    const { trip, returnTrip } = await byStaff({ customerId: customer.id });
+    expect((await cancel(trip.id, true)).status).toBe(200);
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "PROPOSED", "1700.00"]);
+    const accepted = await agent.request(`/v1/site/trips/${returnTrip.id}/price/accept`, {
+      method: "POST",
+      json: { expectedPrice: "1700.00" },
+    });
+    expect(accepted.status).toBe(200);
+  });
+
+  it("undoes the cancellation when saving the new price fails halfway", async () => {
+    const { trip, returnTrip, customer } = await byCustomer();
+    const notifications = () => prisma.notification.count({ where: { customerId: customer.id } });
+    const before = await notifications();
+    // The new price's event is refused: by then the outbound is cancelled, with its event and notification written.
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION test_refuse_proposal() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$`);
+    try {
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER test_refuse_proposal BEFORE INSERT ON "TripEvent"
+        FOR EACH ROW WHEN (NEW."action" = 'trip.price_proposed')
+        EXECUTE FUNCTION test_refuse_proposal()`);
+      expect((await cancel(trip.id, true)).status).toBe(500);
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP FUNCTION test_refuse_proposal() CASCADE`);
+    }
+    expect(await statusOf(trip.id)).toBe("PENDING");
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "QUOTED", "1350.00"]);
+    expect(await events(trip.id)).toHaveLength(1);
+    expect(await events(returnTrip.id)).toHaveLength(1);
+    expect(await notifications()).toBe(before);
+
+    // Nothing is left locked or half done.
+    expect((await cancel(trip.id, true)).status).toBe(200);
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "PROPOSED", "1700.00"]);
+  });
+
+  it("never confirms the return at a price nobody accepted while staff reprice it", async () => {
+    const { trip, returnTrip } = await byCustomer();
+    const [cancelled, confirmed] = await Promise.all([
+      cancel(trip.id, true),
+      act(staff, returnTrip.id, "confirm"),
+    ]);
+    if (cancelled.status === 200) {
+      expect(confirmed.status).toBe(409);
+      expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "PROPOSED", "1700.00"]);
+    } else {
+      expect(cancelled.status).toBe(409);
+      expect((await problem(cancelled)).code).toBe("RETURN_NOT_REPRICEABLE");
+      expect(confirmed.status).toBe(200);
+      expect(await statusOf(trip.id)).toBe("PENDING");
+      expect(await priceOf(returnTrip.id)).toEqual(["CONFIRMED", "QUOTED", "1350.00"]);
+    }
+  });
+
+  it("lets either the customer's cancellation or the repricing one win", async () => {
+    const { trip, returnTrip, agent } = await byCustomer();
+    const [byStaffMember, byBooker] = await Promise.all([
+      cancel(trip.id, true),
+      agent.request(`/v1/site/trips/${trip.id}/cancel`, { method: "POST", json: {} }),
+    ]);
+    expect([byStaffMember.status, byBooker.status].sort()).toEqual([200, 409]);
+    expect(await statusOf(trip.id)).toBe("CANCELLED");
+    expect(await priceOf(returnTrip.id)).toEqual(
+      byBooker.status === 200
+        ? ["CANCELLED", "QUOTED", "1350.00"]
+        : ["PENDING", "PROPOSED", "1700.00"],
+    );
+  });
+
+  it("stays consistent when the return is cancelled while its outbound is", async () => {
+    const { trip, returnTrip } = await byCustomer();
+    const [outbound, back] = await Promise.all([cancel(trip.id, true), cancel(returnTrip.id)]);
+    expect(back.status).toBe(200);
+    expect([200, 409]).toContain(outbound.status);
+    expect(await statusOf(returnTrip.id)).toBe("CANCELLED");
+    expect(await statusOf(trip.id)).toBe(outbound.status === 200 ? "CANCELLED" : "PENDING");
+  });
+
+  // What the site's trip page is given once a proposal is left on a cancelled leg: it stays PROPOSED there, and only the
+  // pending leg's counts.
+  it("counts only the pending leg's proposal when a cancelled one still says PROPOSED", async () => {
+    const { trip, returnTrip, agent } = await byCustomer();
+    const proposed = await act(staff, trip.id, "price", { totalPrice: "1900" });
+    expect(proposed.status).toBe(200);
+    expect((await cancel(trip.id, true)).status).toBe(200);
+    expect(await priceOf(trip.id)).toEqual(["CANCELLED", "PROPOSED", "1900.00"]);
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "PROPOSED", "1700.00"]);
+
+    const accept = (expectedPrice: string) =>
+      agent.request(`/v1/site/trips/${returnTrip.id}/price/accept`, {
+        method: "POST",
+        json: { expectedPrice },
+      });
+    const both = await accept("3600.00");
+    expect(both.status).toBe(409);
+    expect(await problem(both)).toMatchObject({ code: "PRICE_CHANGED", price: "1700.00" });
+    expect((await accept("1700.00")).status).toBe(200);
+  });
+
+  it("has nothing to answer on the outbound once the return's price is declined", async () => {
+    const { trip, returnTrip, agent } = await byCustomer();
+    await act(staff, returnTrip.id, "price", { totalPrice: "1600" });
+    const declined = await agent.request(`/v1/site/trips/${returnTrip.id}/price/decline`, {
+      method: "POST",
+      json: {},
+    });
+    expect(declined.status).toBe(200);
+    const outbound = await agent.request(`/v1/site/trips/${trip.id}`);
+    expect(await json<TripBody>(outbound)).toMatchObject({
+      status: "PENDING",
+      returnTripId: returnTrip.id,
+    });
+    const back = await agent.request(`/v1/site/trips/${returnTrip.id}`);
+    expect(await json<TripBody>(back)).toMatchObject({
+      status: "CANCELLED",
+      priceState: "PROPOSED",
+    });
+    const accepted = await agent.request(`/v1/site/trips/${trip.id}/price/accept`, {
+      method: "POST",
+      json: { expectedPrice: "1600.00" },
+    });
+    expect(accepted.status).toBe(409);
+    expect((await problem(accepted)).code).toBe("PRICE_NOT_PROPOSED");
   });
 
   it("needs the trips permission", async () => {
