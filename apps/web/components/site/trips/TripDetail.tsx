@@ -249,8 +249,11 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
   const errorMessage = useErrorMessage();
   const client = useQueryClient();
   const [declining, setDeclining] = useState(false);
-  // Every proposed leg of the booking is answered together.
-  const proposed = [trip, other].filter((leg): leg is SiteTrip => leg?.priceState === "PROPOSED");
+  // Every proposed leg of the booking is answered together. Only a pending one has an answer to give: a leg cancelled
+  // with its price unanswered, or because it was declined, stays PROPOSED.
+  const proposed = [trip, other].filter(
+    (leg): leg is SiteTrip => leg?.status === "PENDING" && leg.priceState === "PROPOSED",
+  );
   const proposedTotal = proposed.reduce((sum, leg) => sum + Number(leg.totalPrice ?? 0), 0);
   const refresh = () => client.invalidateQueries({ queryKey: ["site", "trips"] });
 
@@ -282,7 +285,7 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
     onError: (failure) => toast.error(errorMessage(failure)),
   });
 
-  const returnPrice = trip.returnTripId && other?.totalPrice;
+  const returnPrice = trip.returnTripId && other?.status !== "CANCELLED" && other?.totalPrice;
 
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
@@ -405,7 +408,8 @@ function HelpCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined
     onError: (failure) => toast.error(errorMessage(failure)),
   });
   const finished = trip.status === "CANCELLED" || isDone(trip);
-  const linked = trip.returnTripId ?? trip.previousTripId;
+  // Cancelling takes the other leg along, unless it's cancelled already.
+  const linked = (trip.returnTripId ?? trip.previousTripId) && other?.status !== "CANCELLED";
   // The return on its own: cancelling leaves an outbound that has started, or was cancelled already, as it is.
   const returnOnly =
     trip.previousTripId !== null &&
