@@ -457,19 +457,25 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         disabled={fee.checking}
         // Absent when a run's report can't be changed any more: another of its trips is completed.
         secondary={
-          fee.missing &&
-          report && (
-            <Button variant="secondary" onClick={report.onClick}>
-              {t("completeTrip.addFee")}
+          fee.unknown ? (
+            <Button variant="secondary" loading={fee.retrying} onClick={fee.retry}>
+              {t("completeTrip.checkAgain")}
             </Button>
+          ) : (
+            fee.missing &&
+            report && (
+              <Button variant="secondary" onClick={report.onClick}>
+                {t("completeTrip.addFee")}
+              </Button>
+            )
           )
         }
         onConfirm={step("complete")}
       >
-        {fee.missing && trip.driver && (
+        {(fee.missing || fee.unknown) && trip.driver && (
           <Alert
             tone="warning"
-            title={t("completeTrip.noFee", {
+            title={t(fee.unknown ? "completeTrip.feeUnknown" : "completeTrip.noFee", {
               driver: `${trip.driver.firstName} ${trip.driver.lastName}`,
             })}
           />

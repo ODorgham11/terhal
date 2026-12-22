@@ -1474,6 +1474,8 @@
           "description": "The driver's fee and the expenses they paid, less the cash they collected, are written to their ledger.",
           "officeDescription": "The trip is marked completed.",
           "noFee": "No driver fee is recorded. {driver} earns nothing for this trip.",
+          "feeUnknown": "We couldn't check whether this run has a driver fee. If it has none, {driver} earns nothing for it.",
+          "checkAgain": "Check again",
           "withoutFee": "Complete without a fee",
           "addFee": "Add the fee"
         },

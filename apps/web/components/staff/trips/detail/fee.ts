@@ -14,7 +14,8 @@ const hasFee = (expenses: Line[]) =>
 
 // Whether completing the trip would leave its driver without a fee: its report has none, and for a trip in a run, no
 // other trip of the run has one either (each trip keeps its own fee, but the outing's may be entered on just one).
-// `checking` while the run's report loads. Office trips are left out: what their driver earns is the office's business.
+// `checking` while the run's report loads, `unknown` when it couldn't be loaded: staff are told, rather than left to think
+// there is a fee. Office trips are left out: what their driver earns is the office's business.
 export function useMissingFee(trip: TripDetail) {
   const none =
     trip.status === "AWAITING_REPORT" &&
@@ -27,9 +28,18 @@ export function useMissingFee(trip: TripDetail) {
     queryFn: () => call(staffApi.trips[":id"]["run-report"].$get({ param: { id: trip.id } })),
     enabled: none && trip.run !== null,
   });
-  if (!none) return { missing: false, checking: false };
-  if (!trip.run) return { missing: true, checking: false };
+  const settled = {
+    missing: false,
+    checking: false,
+    unknown: false,
+    retrying: run.isFetching,
+    retry: () => void run.refetch(),
+  };
+  if (!none) return settled;
+  if (!trip.run) return { ...settled, missing: true };
+  if (run.isError) return { ...settled, unknown: true };
   return {
+    ...settled,
     missing: run.data !== undefined && !run.data.trips.some((part) => hasFee(part.expenses)),
     checking: run.isPending,
   };
