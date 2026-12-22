@@ -375,6 +375,7 @@ the current status (so two people can't both win) and writes a `TripEvent`.
 | POST | `/v1/staff/trips/{id}/end` | staff | `trips` |
 | POST | `/v1/staff/trips/{id}/complete` | staff | `trips` |
 | POST | `/v1/staff/trips/{id}/cancel` | staff | `trips` |
+| GET | `/v1/staff/trips/{id}/cancel-preview` | staff | `trips` |
 
 **T1. What confirming means.**
 - a) An explicit staff action ("we accept this booking"), independent of assignment; the customer is told it's confirmed,

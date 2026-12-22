@@ -1,12 +1,19 @@
-import { tripEventActions, type CancelTrip, type TripStatus } from "@terhal/contracts";
-import type { Prisma, Trip } from "../../../../generated/prisma/client";
+import {
+  tripEventActions,
+  type CancelPreview,
+  type CancelTrip,
+  type TripStatus,
+} from "@terhal/contracts";
+import { Prisma, type Trip } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import type { Booker } from "../../../platform/http/authenticate";
 import { hasMonthReport } from "../../analytics/index";
+import { pricesFor } from "../../pricing/index";
 import { cairoMonth, isAssigned } from "../domain/rules";
 import { changeTrip, type TripActor } from "./events";
 import { onTripCompleted, onTripReopened } from "./hooks";
+import { proposeOn } from "./proposals";
 import { visibleTo } from "./queries";
 import { lockTrip, statusConflict, toSiteTrip, toTrip, tripNotFound, tripSelect } from "./shared";
 
@@ -128,18 +135,90 @@ export const completeTrip = (id: string, staffId: string) =>
     },
   );
 
-// T7 a: pending, confirmed or in progress (a no-show, a breakdown), with a reason.
-export const cancelTrip = (id: string, staffId: string, { reason, note }: CancelTrip) =>
-  move(
-    id,
-    { staffId },
-    {
+// --- Cancelling, and the return left on its own (docs/decisions.md, Round-trip prices) ---
+
+// What a return costs on its own when that's more than it's charged now (it was booked with a round trip's discount),
+// or null: it has no price of its own, or already costs as much.
+const higherOneWayPrice = async (back: Trip) => {
+  if (back.totalPrice === null) return null;
+  const { outbound } = await pricesFor({
+    outbound: { pickupId: back.pickupId, dropoffId: back.dropoffId },
+    back: null,
+    classId: back.classId,
+    car: back.car,
+  });
+  return outbound !== null && new Prisma.Decimal(outbound).gt(back.totalPrice) ? outbound : null;
+};
+
+// What cancelling this trip leaves behind: its return, while that's still to come and costs more on its own. Staff then
+// choose whether it takes that price.
+export const cancelPreview = async (id: string): Promise<CancelPreview> => {
+  const trip = await prisma.trip.findUnique({ where: { id }, include: { subsequentTrip: true } });
+  if (!trip) throw tripNotFound();
+  const back = trip.subsequentTrip;
+  if (!back?.totalPrice || (back.status !== "PENDING" && back.status !== "CONFIRMED")) {
+    return { returnTrip: null };
+  }
+  const oneWayPrice = await higherOneWayPrice(back);
+  return {
+    returnTrip: oneWayPrice
+      ? {
+          id: back.id,
+          code: back.code,
+          status: back.status,
+          currentPrice: back.totalPrice.toFixed(2),
+          oneWayPrice,
+        }
+      : null,
+  };
+};
+
+const returnNotRepriceable = () =>
+  new AppError({
+    code: "RETURN_NOT_REPRICEABLE",
+    status: 409,
+    detail:
+      "This trip has no pending return that costs more on its own, so its price can't change. Nothing was cancelled.",
+  });
+
+// T7 a: pending, confirmed or in progress (a no-show, a breakdown), with a reason. With `repriceReturn` its pending
+// return also takes its one-way price, worked out here: both happen, or neither.
+export const cancelTrip = async (
+  id: string,
+  staffId: string,
+  { reason, note, repriceReturn }: CancelTrip,
+) => {
+  await prisma.$transaction(async (tx) => {
+    let back: Trip | undefined;
+    if (repriceReturn) {
+      const trip = await tx.trip.findUnique({ where: { id } });
+      if (!trip) throw tripNotFound();
+      back = (await lockBooking(tx, trip)).find((leg) => leg.previousTripId === id);
+    }
+    await changeTrip(tx, {
+      tripId: id,
+      actor: { staffId },
       action: tripEventActions.CANCELLED,
       from: ["PENDING", "CONFIRMED", "IN_PROGRESS"],
-      to: "CANCELLED",
+      set: { status: "CANCELLED" },
       data: { reason, ...(note && { note }) },
-    },
-  );
+    });
+    if (!repriceReturn) return;
+
+    // Anything thrown from here undoes the cancellation too.
+    if (back?.status !== "PENDING") throw returnNotRepriceable();
+    const oneWayPrice = await higherOneWayPrice(back);
+    if (!oneWayPrice) throw returnNotRepriceable();
+    await proposeOn(tx, {
+      tripId: back.id,
+      staffId,
+      totalPrice: oneWayPrice,
+      refuse: returnNotRepriceable,
+      data: { withTripId: id },
+    });
+  });
+  return readTrip(id);
+};
 
 // T8 a: undoing a start made by mistake.
 export const unstartTrip = (id: string, staffId: string) =>

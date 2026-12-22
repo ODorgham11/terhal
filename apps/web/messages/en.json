@@ -138,6 +138,7 @@
       "CUSTOMER_NOT_AVAILABLE": "That customer doesn't exist or isn't active.",
       "TRIP_STATUS_CONFLICT": "This trip has moved on. Refresh to see where it stands.",
       "CALL_TO_CANCEL": "This trip is confirmed, so it can't be cancelled online. Please call us to cancel it.",
+      "RETURN_NOT_REPRICEABLE": "The return trip can't take a new price any more, so nothing was cancelled. Check it and try again.",
       "PRICE_NOT_ACCEPTED": "The customer has to accept the price before the trip can be confirmed.",
       "ASSIGNMENT_REQUIRED": "Assign a driver and a vehicle, or an office, before starting the trip.",
       "ASSIGNEE_BUSY": "That driver or vehicle is already on a trip in progress.",
@@ -1375,6 +1376,14 @@
           "note": "Note",
           "keep": "Keep trip",
           "submit": "Cancel trip",
+          "returnTrip": {
+            "checking": "Checking the return trip's price…",
+            "keeps": "The return {code} keeps its round-trip price of {current}. On its own it costs {oneWay}.",
+            "reprice": "Change the return to {oneWay}",
+            "asksCustomer": "The customer will be asked to accept the new price.",
+            "confirmed": "The return is confirmed, so its price stays. Call the customer if it needs to change.",
+            "unknown": "We couldn't check the return trip's price. If you cancel now, it stays as it is."
+          },
           "reasons": {
             "CUSTOMER_REQUEST": "The customer asked",
             "NO_SHOW": "The passenger didn't show up",

@@ -590,13 +590,43 @@ export const DeclinePrice = z
 // --- Lifecycle ---
 
 export const CancelTrip = z
-  .object({ reason: CancelReason, note: Note("Note").optional() })
+  .object({
+    reason: CancelReason,
+    note: Note("Note").optional(),
+    repriceReturn: z
+      .boolean({ error: "Reprice return must be true or false." })
+      .default(false)
+      .meta({
+        description:
+          "Cancelling an outbound: also give its pending return the one-way price in the cancel preview. The booker has to accept it, unless a staff member booked the return.",
+      }),
+  })
   .refine((body) => body.reason !== "OTHER" || body.note !== undefined, {
     message: "Say why in a note.",
     path: ["note"],
   })
   .meta({ id: "CancelTrip" });
 export type CancelTrip = z.output<typeof CancelTrip>;
+
+export const CancelPreview = z
+  .object({
+    returnTrip: z
+      .object({
+        id: z.string(),
+        code: z.string(),
+        status: z.enum(["PENDING", "CONFIRMED"]).meta({
+          description: "Only a pending return can take its one-way price (`repriceReturn`).",
+        }),
+        currentPrice: z.string().meta({ example: "1350.00", description: "EGP, as booked." }),
+        oneWayPrice: z.string().meta({
+          example: "1700.00",
+          description: "EGP. What the price list charges for it on its own now.",
+        }),
+      })
+      .nullable(),
+  })
+  .meta({ id: "CancelPreview" });
+export type CancelPreview = z.infer<typeof CancelPreview>;
 
 export const SiteCancelTrip = z
   .object({ reason: Note("Reason").optional() })
