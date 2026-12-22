@@ -307,6 +307,7 @@
       "noResults": "We don't serve a place by that name yet.",
       "area": "Area",
       "district": "District",
+      "wholeGovernorate": "Anywhere in the governorate",
       "useMyLocation": "Use my location",
       "notCovered": "We don't pick up where you are yet.",
       "locateFailed": "We couldn't find where you are. Search for the place instead."
@@ -451,6 +452,14 @@
         "body": "A flight number, a gate, a landmark near the pickup.",
         "placeholder": "Flight MS 781 lands at 14:05. We will wait by gate 2.",
         "skip": "Skip",
+        "address": {
+          "eyebrow": "Exact address",
+          "title": "Where exactly in {governorate}?",
+          "body": "The street, the building and a landmark nearby. We check it before we confirm your trip.",
+          "label": "Exact address in {governorate}",
+          "placeholder": "12 Fouad Street, second floor, opposite the bank.",
+          "required": "Write the exact address in {governorate} so the driver can find it."
+        },
         "chips": {
           "flight": {
             "label": "Flight number",

@@ -3788,6 +3788,37 @@
                 ]
               }
             ]
+          },
+          "flexible": {
+            "type": "boolean",
+            "description": "A governorate that can be booked as a whole: name it as `locationId` on a pickup or drop-off."
+          },
+          "pin": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ],
+            "example": {
+              "latitude": 29.9602,
+              "longitude": 31.2569
+            },
+            "description": "Where a trip to the whole of a flexible governorate is pinned. Null otherwise."
           }
         },
         "required": [
@@ -3796,7 +3827,9 @@
           "locality",
           "nameEn",
           "nameAr",
-          "center"
+          "center",
+          "flexible",
+          "pin"
         ]
       },
       "StaffTripClass": {
@@ -4732,80 +4765,6 @@
         "type": "object",
         "properties": {
           "pickup": {
-            "$ref": "#/components/schemas/Pin"
-          },
-          "dropoff": {
-            "$ref": "#/components/schemas/Pin"
-          },
-          "passengers": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 50
-          },
-          "largeLuggage": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 50,
-            "default": 0
-          },
-          "mediumLuggage": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 50,
-            "default": 0
-          },
-          "smallLuggage": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 50,
-            "default": 0
-          },
-          "return": {
-            "type": "object",
-            "properties": {
-              "pickup": {
-                "$ref": "#/components/schemas/Pin"
-              },
-              "dropoff": {
-                "$ref": "#/components/schemas/Pin"
-              }
-            },
-            "description": "Also price a return leg. Its pins default to the outbound's, reversed; give them when the return starts or ends elsewhere."
-          }
-        },
-        "required": [
-          "pickup",
-          "dropoff",
-          "passengers"
-        ]
-      },
-      "Pin": {
-        "type": "object",
-        "properties": {
-          "latitude": {
-            "type": "number",
-            "minimum": -90,
-            "maximum": 90
-          },
-          "longitude": {
-            "type": "number",
-            "minimum": -180,
-            "maximum": 180
-          }
-        },
-        "required": [
-          "latitude",
-          "longitude"
-        ],
-        "example": {
-          "latitude": 29.9602,
-          "longitude": 31.2569
-        }
-      },
-      "QuoteRequest": {
-        "type": "object",
-        "properties": {
-          "pickup": {
             "$ref": "#/components/schemas/TripPin"
           },
           "dropoff": {
@@ -4876,6 +4835,57 @@
         "required": [
           "latitude",
           "longitude"
+        ]
+      },
+      "QuoteRequest": {
+        "type": "object",
+        "properties": {
+          "pickup": {
+            "$ref": "#/components/schemas/TripPin"
+          },
+          "dropoff": {
+            "$ref": "#/components/schemas/TripPin"
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "largeLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "mediumLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "smallLuggage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50,
+            "default": 0
+          },
+          "return": {
+            "type": "object",
+            "properties": {
+              "pickup": {
+                "$ref": "#/components/schemas/TripPin"
+              },
+              "dropoff": {
+                "$ref": "#/components/schemas/TripPin"
+              }
+            },
+            "description": "Also price a return leg. Its pins default to the outbound's, reversed; give them when the return starts or ends elsewhere."
+          }
+        },
+        "required": [
+          "pickup",
+          "dropoff",
+          "passengers"
         ]
       },
       "SiteBooking": {
@@ -5205,10 +5215,10 @@
             "$ref": "#/components/schemas/CarBody"
           },
           "pickup": {
-            "$ref": "#/components/schemas/Pin"
+            "$ref": "#/components/schemas/TripPin"
           },
           "dropoff": {
-            "$ref": "#/components/schemas/Pin"
+            "$ref": "#/components/schemas/TripPin"
           },
           "pickupDate": {
             "type": "string",
@@ -5251,7 +5261,8 @@
           },
           "notes": {
             "type": "string",
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "For the driver. Required, with the exact address, when an end is a whole governorate (`locationId`)."
           },
           "expectedPrice": {
             "type": "string",
@@ -5278,16 +5289,18 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
-                "example": {
-                  "latitude": 29.9602,
-                  "longitude": 31.2569
-                },
                 "description": "Defaults to the outbound's drop-off."
               },
               "dropoff": {
@@ -5302,16 +5315,18 @@
                     "type": "number",
                     "minimum": -180,
                     "maximum": 180
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A flexible governorate to book as this end, the exact spot agreed with the client. Its `pin` from the location list is the usual pin."
                   }
                 },
                 "required": [
                   "latitude",
                   "longitude"
                 ],
-                "example": {
-                  "latitude": 29.9602,
-                  "longitude": 31.2569
-                },
                 "description": "Defaults to the outbound's pickup."
               },
               "expectedPrice": {
@@ -19933,7 +19948,7 @@
           "Locations"
         ],
         "summary": "The live location tree",
-        "description": "Every live location with its names, center and radius, for the map and for searching in the browser. Revalidate with `If-None-Match`; outlines come separately from /v1/site/locations/outlines.",
+        "description": "Every live location with its names, center and radius, for the map and for searching in the browser, and the governorates that can be booked as a whole (`flexible`, with their `pin`). Revalidate with `If-None-Match`; outlines come separately from /v1/site/locations/outlines.",
         "parameters": [
           {
             "schema": {
@@ -21556,7 +21571,7 @@
           "Quotes"
         ],
         "summary": "Price a trip",
-        "description": "Resolves each pin to the most specific place covering it, then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request.",
+        "description": "Resolves each pin to the most specific place covering it, or to the flexible governorate it names (`locationId`), then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21589,7 +21604,7 @@
             }
           },
           "422": {
-            "description": "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
+            "description": "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`), LOCATION_NOT_FLEXIBLE (`end`, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21617,7 +21632,7 @@
           "Quotes"
         ],
         "summary": "Price a trip",
-        "description": "Resolves each pin to the most specific place covering it, then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request. Needs `trips`.",
+        "description": "Resolves each pin to the most specific place covering it, or to the flexible governorate it names (`locationId`), then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request. Needs `trips`.",
         "security": [
           {
             "staffCookie": []
@@ -21675,7 +21690,7 @@
             }
           },
           "422": {
-            "description": "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
+            "description": "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`), LOCATION_NOT_FLEXIBLE (`end`, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21703,7 +21718,7 @@
           "Trips"
         ],
         "summary": "Book a trip",
-        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
+        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\nAn end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
         "security": [
           {
             "customerCookie": []
@@ -21799,7 +21814,7 @@
             }
           },
           "422": {
-            "description": "PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE (`end`, `leg`), QUOTE_SAME_PLACE (`leg`) or LOAD_DOES_NOT_FIT.",
+            "description": "PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE or LOCATION_NOT_FLEXIBLE (`end`, `leg`), QUOTE_SAME_PLACE (`leg`) or LOAD_DOES_NOT_FIT.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -150,6 +150,24 @@ brand. The brand belongs to the trip, not to each message, so a booker never get
 - Managing brands needs `team` (company setup, like the team); reading them needs `team` or `trips` (booking). Archiving
   takes a brand out of booking and stops it being the default; trips under it keep it.
 
+### Customers can book a whole governorate (2026-12-22)
+
+Most of the client's prices are for whole governorates, so searching "Alexandria" on the site has to offer Alexandria,
+not only its districts. Until now only staff could name one (`locationId` on a pickup or drop-off), because it skips the
+coverage check and prices the whole governorate.
+
+**The risk:** a customer going to a district with a dearer price of its own can pick "Alexandria" instead and be quoted
+the lower one. What limits it:
+
+- Only governorates switched to `flexible` in the dashboard can be named; any other is `LOCATION_NOT_FLEXIBLE`.
+- The trip is stored at the governorate's own pin, never at the coordinates sent with its name.
+- The exact address is required in the notes, checked by the API and asked for by the booking steps
+  ("Exact address in Alexandria").
+- The trip starts as `PENDING` like any other. Staff read the address before confirming, and propose another price when
+  it's in a dearer area; the customer has to accept it.
+
+What we gave up: nothing checks the address itself, so catching a dearer one depends on staff reading it.
+
 ---
 
 ## Code

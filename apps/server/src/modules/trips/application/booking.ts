@@ -19,6 +19,7 @@ import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import type { Booker } from "../../../platform/http/authenticate";
 import { brandForBooking } from "../../brands/index";
+import { withBoundary } from "../../location/index";
 import { extraRates, pricesFor, resolveRoute } from "../../pricing/index";
 import {
   CODE_LENGTH,
@@ -327,6 +328,44 @@ const idempotencyHash = (scope: string, key: string) => hashToken(`${scope}:${ke
 
 // --- On the site ---
 
+// Whole governorates named by a customer (docs/decisions.md, "Customers can book a whole governorate"): the price is the
+// governorate's, so the exact address has to be there for staff to read before they confirm, in case it's in a dearer
+// area.
+const assertAddressGiven = (input: BookTrip) => {
+  const pins = [input.pickup, input.dropoff, input.return?.pickup, input.return?.dropoff];
+  if (pins.some((pin) => pin?.locationId) && !input.notes) {
+    throw validationFailed([
+      {
+        in: "json",
+        path: "notes",
+        code: "custom",
+        message: "Give the exact address in the notes when booking a whole governorate.",
+      },
+    ]);
+  }
+};
+
+// The legs pinned where the trip is really stored: a whole governorate at its own pin, never at coordinates the client
+// sent with its name, which could say anything.
+const withOwnPins = async (legs: LegPlan[]): Promise<LegPlan[]> => {
+  const named = legs.flatMap(({ pickupPin, dropoffPin }) =>
+    [pickupPin, dropoffPin].flatMap((pin) => pin.locationId ?? []),
+  );
+  const pins = await withBoundary([...new Set(named)]);
+  const own = (pin: TripPin): TripPin => {
+    if (!pin.locationId) return pin;
+    const governorate = pins.get(pin.locationId);
+    // The Location_flexible check: a flexible governorate always has its outline.
+    if (!governorate) throw new Error(`Flexible governorate ${pin.locationId} has no outline.`);
+    return { ...governorate, locationId: pin.locationId };
+  };
+  return legs.map((leg) => ({
+    ...leg,
+    pickupPin: own(leg.pickupPin),
+    dropoffPin: own(leg.dropoffPin),
+  }));
+};
+
 // A customer or a verified guest booking (B1-B9, R1-R2, Q3, Q4). A repeat of the same Idempotency-Key by the same booker
 // returns the first booking (`replayed`).
 export const bookOnline = async (
@@ -353,6 +392,7 @@ export const bookOnline = async (
   const replay = await findBooking(idempotencyKey);
   if (replay) return { ...(await readBooking(replay)), replayed: true };
 
+  assertAddressGiven(input);
   const pickupDate = new Date(input.pickupDate);
   const outboundProblem = onlinePickupProblem(pickupDate, now);
   if (outboundProblem) throw pickupTimeInvalid(outboundProblem, "outbound");
@@ -410,7 +450,7 @@ export const bookOnline = async (
       clientPhone: input.clientPhone ?? who.phone,
       notes: input.notes,
       brandId: null,
-      legs,
+      legs: await withOwnPins(legs),
     },
     guestPhone ? { key: `guest:${guestPhone}`, guestPhone } : { key: `customer:${who.id}` },
   );

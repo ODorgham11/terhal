@@ -42,6 +42,7 @@ const book = createRoute({
   summary: "Book a trip",
   description: [
     "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.",
+    "An end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.",
     "`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).",
     "With `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.",
     "Send an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
@@ -61,7 +62,7 @@ const book = createRoute({
       "PRICE_CHANGED (`price`, `leg`), or PENDING_TRIP_LIMIT: 3 trips are already waiting for confirmation.",
     ),
     422: problemResponse(
-      "PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE (`end`, `leg`), QUOTE_SAME_PLACE (`leg`) or LOAD_DOES_NOT_FIT.",
+      "PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE or LOCATION_NOT_FLEXIBLE (`end`, `leg`), QUOTE_SAME_PLACE (`leg`) or LOAD_DOES_NOT_FIT.",
     ),
   },
 });

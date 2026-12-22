@@ -1,6 +1,6 @@
 import { Phone } from "@terhal/contracts";
 import type { Booker } from "@/components/session/RequireSession";
-import type { BookingDraft } from "./draft";
+import { wholeGovernorates, type BookingDraft } from "./draft";
 import { pickupInstant, pickupProblem } from "./quote";
 
 // The booking wizard's steps in order: one question each (the Figma's flow). The first ten are numbered "Step n of 10";
@@ -84,8 +84,9 @@ export function answered(
       return pickupProblem(pickupInstant(draft.date, draft.time)) === null;
     case "passengers":
     case "luggage":
-    case "notes":
       return true;
+    case "notes":
+      return wholeGovernorates(draft).length === 0 || draft.notes.trim() !== "";
     case "trip":
       return (
         draft.withReturn === false ||
