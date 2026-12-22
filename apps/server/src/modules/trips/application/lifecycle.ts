@@ -13,7 +13,7 @@ import { pricesFor } from "../../pricing/index";
 import { cairoMonth, isAssigned } from "../domain/rules";
 import { changeTrip, type TripActor } from "./events";
 import { onTripCompleted, onTripReopened } from "./hooks";
-import { proposeOn } from "./proposals";
+import { asksBooker, proposeOn } from "./proposals";
 import { visibleTo } from "./queries";
 import { lockTrip, statusConflict, toSiteTrip, toTrip, tripNotFound, tripSelect } from "./shared";
 
@@ -168,6 +168,7 @@ export const cancelPreview = async (id: string): Promise<CancelPreview> => {
           status: back.status,
           currentPrice: back.totalPrice.toFixed(2),
           oneWayPrice,
+          asksBooker: asksBooker(back),
         }
       : null,
   };

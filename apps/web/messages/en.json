@@ -1390,7 +1390,7 @@
           "submit": "Cancel trip",
           "returnTrip": {
             "checking": "Checking the return trip's price…",
-            "keeps": "The return {code} keeps its round-trip price of {current}. On its own it costs {oneWay}.",
+            "keeps": "The return {code} keeps its price of {current}. On its own it costs {oneWay}.",
             "reprice": "Change the return to {oneWay}",
             "asksCustomer": "The customer will be asked to accept the new price.",
             "confirmed": "The return is confirmed, so its price stays. Call the customer if it needs to change.",

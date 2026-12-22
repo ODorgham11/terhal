@@ -472,9 +472,9 @@ one-way the other way too.
 - **Cancelling only the outbound (2026-12-22):** the return keeps the discount it was booked with, although it costs
   more on its own (1,350 against 1,700). Staff choose, in the cancel dialog, whether it takes its one-way price
   (`repriceReturn`). It's never raised silently: the customer agreed to the price, and the cancellation may be ours. The
-  server works the price out again, and it's a proposal like any other: the booker has to accept it, except on a
-  staff member's own booking. A confirmed return keeps its price. Both changes happen or neither. Unlinking a round
-  trip leaves the same discount, and nothing asks about it yet.
+  server works the price out again, and it's a proposal like any other: the return's booker has to accept it, unless a
+  staff member booked the return (once linked, the two legs can have different bookers). A confirmed return keeps its
+  price. Both changes happen or neither. Unlinking a round trip leaves the same discount, and nothing asks about it yet.
 - **Kept in range:** left out of an update, it's kept while still in range. When a price changes without anyone
   choosing a round trip (a linked partner following, a price saved from a trip, an update leaving it out), a round
   trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when

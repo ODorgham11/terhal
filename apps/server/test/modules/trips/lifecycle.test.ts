@@ -311,6 +311,7 @@ describe("cancelling the outbound of a round trip", () => {
       status: "PENDING",
       currentPrice: "1350.00",
       oneWayPrice: "1700.00",
+      asksBooker: true,
     };
     expect(await preview(trip.id)).toEqual({ returnTrip: left });
     // Nothing is left behind by cancelling the return.
@@ -479,6 +480,33 @@ describe("cancelling the outbound of a round trip", () => {
       json: { expectedPrice: "1700.00" },
     });
     expect(accepted.status).toBe(200);
+  });
+
+  // Staff can link a return they booked themselves to a customer's outbound, or the other way round.
+  it("goes by who booked the return, not the outbound", async () => {
+    const online = await byCustomer();
+    const phoned = await byStaff();
+    for (const { trip } of [online, phoned]) {
+      const unlinked = await staff.request(`/v1/staff/trips/${trip.id}/link`, { method: "DELETE" });
+      expect(unlinked.status).toBe(200);
+    }
+    for (const [outbound, back, asksBooker] of [
+      [online.trip, phoned.returnTrip, false],
+      [phoned.trip, online.returnTrip, true],
+    ] as const) {
+      const linked = await staff.request(`/v1/staff/trips/${outbound.id}/link`, {
+        method: "POST",
+        json: { returnTripId: back.id },
+      });
+      expect(linked.status).toBe(200);
+      expect(await preview(outbound.id)).toMatchObject({ returnTrip: { id: back.id, asksBooker } });
+      expect((await cancel(outbound.id, true)).status).toBe(200);
+      expect(await priceOf(back.id)).toEqual([
+        "PENDING",
+        asksBooker ? "PROPOSED" : "ACCEPTED",
+        "1700.00",
+      ]);
+    }
   });
 
   it("undoes the cancellation when saving the new price fails halfway", async () => {

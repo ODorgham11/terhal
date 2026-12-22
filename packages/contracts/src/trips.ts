@@ -626,6 +626,10 @@ export const CancelPreview = z
           example: "1700.00",
           description: "EGP. What the price list charges for it on its own now.",
         }),
+        asksBooker: z.boolean().meta({
+          description:
+            "Whether the return's booker would have to accept the one-way price. False when a staff member booked the return: it applies at once.",
+        }),
       })
       .nullable(),
   })

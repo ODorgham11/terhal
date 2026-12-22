@@ -3,9 +3,11 @@ import type { Prisma, Trip } from "../../../../generated/prisma/client";
 import type { AppError } from "../../../platform/errors/app-error";
 import { changeTrip, type TripEventData } from "./events";
 
+// Whether a trip's booker has to accept a new price before the trip can be confirmed. Not on a trip a staff member
+// booked: they agreed it with the customer on the phone, so it goes straight to ACCEPTED.
+export const asksBooker = (trip: Pick<Trip, "staffId">) => trip.staffId === null;
+
 // Staff putting a new price on a pending trip, wherever it comes from (a proposal, a return that lost its outbound).
-// The booker accepts it before the trip can be confirmed, except on a trip a staff member booked: they agreed it with
-// the customer on the phone, so it goes straight to ACCEPTED.
 export const proposeOn = (
   tx: Prisma.TransactionClient,
   {
@@ -31,7 +33,7 @@ export const proposeOn = (
     refuse,
     set: (current) => ({
       totalPrice,
-      priceState: current.staffId ? "ACCEPTED" : "PROPOSED",
+      priceState: asksBooker(current) ? "PROPOSED" : "ACCEPTED",
     }),
     data,
     always: true,

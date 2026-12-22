@@ -97,12 +97,7 @@ export function CancelTripDialog({ trip, open, onOpenChange }: Props) {
           )}
           {preview.isError && <Alert tone="warning" title={t("returnTrip.unknown")} />}
           {returnTrip && (
-            <ReturnPrice
-              returnTrip={returnTrip}
-              // A staff member's own booking was agreed on the phone: nobody is asked.
-              asksCustomer={trip.booker.type !== "STAFF"}
-              checkbox={form.register("repriceReturn")}
-            />
+            <ReturnPrice returnTrip={returnTrip} checkbox={form.register("repriceReturn")} />
           )}
           <DialogFooter>
             <DialogClose asChild>
@@ -127,11 +122,9 @@ export function CancelTripDialog({ trip, open, onOpenChange }: Props) {
 // What cancelling only the outbound does to the return's price, and the choice staff have while it's pending.
 function ReturnPrice({
   returnTrip,
-  asksCustomer,
   checkbox,
 }: {
   returnTrip: NonNullable<CancelPreview["returnTrip"]>;
-  asksCustomer: boolean;
   checkbox: UseFormRegisterReturn;
 }) {
   const t = useTranslations("staff.trips.detail.cancelTrip.returnTrip");
@@ -146,7 +139,7 @@ function ReturnPrice({
       {returnTrip.status === "PENDING" ? (
         <Checkbox
           label={t("reprice", { oneWay })}
-          description={asksCustomer && t("asksCustomer")}
+          description={returnTrip.asksBooker && t("asksCustomer")}
           {...checkbox}
         />
       ) : (
