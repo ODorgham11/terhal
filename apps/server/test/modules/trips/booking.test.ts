@@ -342,6 +342,25 @@ describe("booking on the site", () => {
       leg: "return",
     });
   });
+
+  it("doesn't let the return start before the car could have arrived", async () => {
+    const { agent } = await signedInCustomer();
+    // Degla to Smouha is over 180 km in a straight line: nobody is there two hours later.
+    const stillDriving = await book(
+      agent,
+      booking(world, { return: { pickupDate: pickupIn(26).toISOString(), expectedPrice: "1400" } }),
+    );
+    expect(await problem(stillDriving)).toMatchObject({
+      code: "PICKUP_TIME_INVALID",
+      reason: "BEFORE_ARRIVAL",
+      leg: "return",
+    });
+    const arrived = await book(
+      agent,
+      booking(world, { return: { pickupDate: pickupIn(27).toISOString(), expectedPrice: "1400" } }),
+    );
+    expect(arrived.status).toBe(201);
+  });
 });
 
 // The whole of Alexandria to Degla, for a customer who picked the governorate by name.

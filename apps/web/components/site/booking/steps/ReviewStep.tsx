@@ -27,7 +27,7 @@ import { useSiteFormat } from "../../format";
 import type { BookingDraft } from "../draft";
 import { StepHeading } from "../parts";
 import { useGovernorateNames, usePlaceLabel } from "../places";
-import { optionTotal, pickupInstant, useQuote } from "../quote";
+import { optionTotal, pickupInstant, pickupProblem, useQuote } from "../quote";
 import type { StepId } from "../steps";
 
 function Row({
@@ -140,7 +140,10 @@ export function ReviewStep({
       if (isApiError(failure) && failure.code === "PRICE_CHANGED") {
         await quote.refetch();
       }
-      if (isApiError(failure) && failure.code === "PICKUP_TIME_INVALID") return goTo("when");
+      if (isApiError(failure) && failure.code === "PICKUP_TIME_INVALID") {
+        // The way there is still fine, so it's the way back's time.
+        return goTo(pickupProblem(pickupAt) === null ? "trip" : "when");
+      }
       setError(errorMessage(failure));
     }
   };
