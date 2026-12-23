@@ -65,7 +65,7 @@ const schema = z
     STAFF_SECRET: secret,
     // Signs customer access tokens. Changing it signs every customer out.
     CUSTOMER_SECRET: secret,
-    // Encrypts admins' two-factor secrets. Changing it breaks every admin's authenticator setup.
+    // Encrypts the two-factor secrets of admins and staff. Changing it breaks every authenticator they've set up.
     TOTP_ENCRYPTION_KEY: secret,
     // Signs the drivers' report links. Changing it breaks every live link; staff then make new ones.
     REPORT_LINK_SECRET: secret,
@@ -104,6 +104,11 @@ const schema = z
         .string()
         .regex(/^v\d+\.\d+$/)
         .default("v23.0"),
+    ),
+    // Where guests' codes go: their email, until Meta lets Terhal send codes on WhatsApp. The web app reads the same
+    // variable, so both must get the same value (deploy/compose.yml). A guest session keeps the channel it started with.
+    GUEST_CODES: blankIsUnset(
+      z.enum(["EMAIL", "WHATSAPP"], { error: "Expected EMAIL or WHATSAPP" }).default("EMAIL"),
     ),
   })
   .superRefine((env, ctx) => {

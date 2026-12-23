@@ -255,6 +255,13 @@ export const SiteLocation = z
     nameEn: z.string(),
     nameAr: z.string(),
     center: Center.nullable(),
+    flexible: z.boolean().meta({
+      description:
+        "A governorate that can be booked as a whole: name it as `locationId` on a pickup or drop-off.",
+    }),
+    pin: Pin.nullable().meta({
+      description: "Where a trip to the whole of a flexible governorate is pinned. Null otherwise.",
+    }),
   })
   .meta({ id: "SiteLocation" });
 

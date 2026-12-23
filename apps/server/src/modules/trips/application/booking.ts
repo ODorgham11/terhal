@@ -18,7 +18,9 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { validationFailed } from "../../../platform/errors/validation";
 import type { Booker } from "../../../platform/http/authenticate";
+import { guestKey, sameGuest, type GuestIdentity } from "../../../platform/http/guest-identity";
 import { brandForBooking } from "../../brands/index";
+import { withBoundary } from "../../location/index";
 import { extraRates, pricesFor, resolveRoute } from "../../pricing/index";
 import {
   CODE_LENGTH,
@@ -183,17 +185,22 @@ const loadOf = ({ passengers, largeLuggage, mediumLuggage, smallLuggage }: Load)
   smallLuggage,
 });
 
-// The booker's pending trips, for the cap (B5): a customer's, or a guest's across every session with the same verified
-// phone (B11 b).
-const pendingCount = (tx: Prisma.TransactionClient, booker: BookerColumns, guestPhone?: string) =>
+// Who the cap on pending trips counts (B5): a customer, or a guest across every session that confirmed the same contact
+// (B11 b).
+type Capped = { customerId: string } | { guest: GuestIdentity };
+
+const pendingCount = (tx: Prisma.TransactionClient, capped: Capped) =>
   tx.trip.count({
     where: {
       status: "PENDING",
-      ...("customerId" in booker
-        ? { customerId: booker.customerId }
-        : { guestSession: { phone: guestPhone, verifiedAt: { not: null } } }),
+      ...("customerId" in capped
+        ? { customerId: capped.customerId }
+        : { guestSession: sameGuest(capped.guest) }),
     },
   });
+
+const lockKey = (capped: Capped) =>
+  "customerId" in capped ? `customer:${capped.customerId}` : guestKey(capped.guest);
 
 // Serializes bookings by the same booker for the rest of the transaction, so two at once can't both pass the cap. A
 // transaction-level advisory lock, which works through the pooler (transaction mode).
@@ -213,16 +220,16 @@ const findBooking = async (idempotencyKey: string) => {
 // "created" event. The cap is checked under the booker's lock when one is given.
 const create = async (
   booking: Booking,
-  cap?: { key: string; guestPhone?: string },
+  capped?: Capped,
 ): Promise<{ tripId: string; returnTripId: string | null }> => {
   const tripClass = await assertClassActive(booking.classId);
   // Each leg keeps the extras' rates of the day it's booked.
   const rates = await extraRates();
   const write = () =>
     prisma.$transaction(async (tx) => {
-      if (cap) {
-        await lockBooker(tx, cap.key);
-        const pending = await pendingCount(tx, booking.booker, cap.guestPhone);
+      if (capped) {
+        await lockBooker(tx, lockKey(capped));
+        const pending = await pendingCount(tx, capped);
         if (pending + booking.legs.length > PENDING_TRIP_LIMIT) {
           throw new AppError({
             code: "PENDING_TRIP_LIMIT",
@@ -327,6 +334,44 @@ const idempotencyHash = (scope: string, key: string) => hashToken(`${scope}:${ke
 
 // --- On the site ---
 
+// Whole governorates named by a customer (docs/decisions.md, "Customers can book a whole governorate"): the price is the
+// governorate's, so the exact address has to be there for staff to read before they confirm, in case it's in a dearer
+// area.
+const assertAddressGiven = (input: BookTrip) => {
+  const pins = [input.pickup, input.dropoff, input.return?.pickup, input.return?.dropoff];
+  if (pins.some((pin) => pin?.locationId) && !input.notes) {
+    throw validationFailed([
+      {
+        in: "json",
+        path: "notes",
+        code: "custom",
+        message: "Give the exact address in the notes when booking a whole governorate.",
+      },
+    ]);
+  }
+};
+
+// The legs pinned where the trip is really stored: a whole governorate at its own pin, never at coordinates the client
+// sent with its name, which could say anything.
+const withOwnPins = async (legs: LegPlan[]): Promise<LegPlan[]> => {
+  const named = legs.flatMap(({ pickupPin, dropoffPin }) =>
+    [pickupPin, dropoffPin].flatMap((pin) => pin.locationId ?? []),
+  );
+  const pins = await withBoundary([...new Set(named)]);
+  const own = (pin: TripPin): TripPin => {
+    if (!pin.locationId) return pin;
+    const governorate = pins.get(pin.locationId);
+    // The Location_flexible check: a flexible governorate always has its outline.
+    if (!governorate) throw new Error(`Flexible governorate ${pin.locationId} has no outline.`);
+    return { ...governorate, locationId: pin.locationId };
+  };
+  return legs.map((leg) => ({
+    ...leg,
+    pickupPin: own(leg.pickupPin),
+    dropoffPin: own(leg.dropoffPin),
+  }));
+};
+
 // A customer or a verified guest booking (B1-B9, R1-R2, Q3, Q4). A repeat of the same Idempotency-Key by the same booker
 // returns the first booking (`replayed`).
 export const bookOnline = async (
@@ -345,7 +390,6 @@ export const bookOnline = async (
           where: { id: booker.guestSessionId },
           select: { id: true, firstName: true, lastName: true, phone: true },
         });
-  const guestPhone = "guestSessionId" in booker ? who.phone : undefined;
   const idempotencyKey = idempotencyHash(
     "customerId" in booker ? `customer:${who.id}` : `guest:${who.id}`,
     key,
@@ -353,6 +397,7 @@ export const bookOnline = async (
   const replay = await findBooking(idempotencyKey);
   if (replay) return { ...(await readBooking(replay)), replayed: true };
 
+  assertAddressGiven(input);
   const pickupDate = new Date(input.pickupDate);
   const outboundProblem = onlinePickupProblem(pickupDate, now);
   if (outboundProblem) throw pickupTimeInvalid(outboundProblem, "outbound");
@@ -399,7 +444,7 @@ export const bookOnline = async (
   const booked = await create(
     {
       source: "CUSTOMER",
-      // Only the id: a guest booker also carries its phone, which isn't a trip column.
+      // Only the id: a guest booker also carries who they are, which isn't a trip column.
       booker: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
       actor: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
       idempotencyKey,
@@ -410,9 +455,9 @@ export const bookOnline = async (
       clientPhone: input.clientPhone ?? who.phone,
       notes: input.notes,
       brandId: null,
-      legs,
+      legs: await withOwnPins(legs),
     },
-    guestPhone ? { key: `guest:${guestPhone}`, guestPhone } : { key: `customer:${who.id}` },
+    "customerId" in booker ? booker : { guest: booker.identity },
   );
   return { ...(await readBooking(booked)), replayed: false };
 };

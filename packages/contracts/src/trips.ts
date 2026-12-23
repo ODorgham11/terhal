@@ -3,7 +3,7 @@ import { TripBrand } from "./brands";
 import { CarBody } from "./cars";
 import { ExtraStops, TripExtras } from "./extras";
 import { Phone } from "./fields";
-import { Pin, TripPin } from "./locations";
+import { TripPin } from "./locations";
 import { Price } from "./pricing";
 import { TripEventAction } from "./trip-events";
 
@@ -17,7 +17,7 @@ export const BOOKING_LEAD_HOURS = 2;
 export const BOOKING_HORIZON_DAYS = 90;
 export const PICKUP_GRID_MINUTES = 15;
 
-// At most this many pending trips per customer, or per guest email (B5). Staff are unlimited.
+// At most this many pending trips per customer, or per guest, by the contact they confirmed (B5). Staff are unlimited.
 export const PENDING_TRIP_LIMIT = 3;
 
 // Another live trip of the same driver or vehicle this close to the pickup is a soft conflict (A3).
@@ -144,12 +144,12 @@ export const IdempotencyHeader = z.object({
 
 // --- Booking ---
 
-// The site books plain pins; only staff may name a flexible governorate as an end (see SiteQuoteRequest).
-const bookingFields = (pin: typeof Pin | typeof TripPin) => ({
+// An end can be the whole of a flexible governorate, named by `locationId` (see SiteQuoteRequest).
+const bookingFields = {
   classId: Id("Class"),
   car: CarBody,
-  pickup: pin,
-  dropoff: pin,
+  pickup: TripPin,
+  dropoff: TripPin,
   pickupDate: PickupDate,
   ...Load,
   clientName: PassengerName.optional().meta({
@@ -159,25 +159,29 @@ const bookingFields = (pin: typeof Pin | typeof TripPin) => ({
     description: "The passenger's phone. Defaults to the booker's.",
   }),
   notes: Notes.optional(),
-});
+};
 
-const returnLeg = (pin: typeof Pin | typeof TripPin) => ({
+const returnLeg = {
   pickupDate: PickupDate,
-  pickup: pin.optional().meta({ description: "Defaults to the outbound's drop-off." }),
-  dropoff: pin.optional().meta({ description: "Defaults to the outbound's pickup." }),
-});
+  pickup: TripPin.optional().meta({ description: "Defaults to the outbound's drop-off." }),
+  dropoff: TripPin.optional().meta({ description: "Defaults to the outbound's pickup." }),
+};
 
 // A customer or a verified guest booking on the site (B1). `expectedPrice` is the price the quote showed: required for a
 // priced option and left out for one without a price (booked on request).
 export const BookTrip = z
   .object({
-    ...bookingFields(Pin),
+    ...bookingFields,
+    notes: Notes.optional().meta({
+      description:
+        "For the driver. Required, with the exact address, when an end is a whole governorate (`locationId`).",
+    }),
     expectedPrice: Price.optional().meta({
       description: "The quoted price. Leave it out for an option the quote showed without a price.",
     }),
     return: z
       .object({
-        ...returnLeg(Pin),
+        ...returnLeg,
         expectedPrice: Price.optional().meta({ description: "The quote's `returnPrice`." }),
       })
       .optional()
@@ -193,7 +197,7 @@ export type BookTrip = z.output<typeof BookTrip>;
 // staff member is the booker, and the trip must have a price). Staff set the price themselves or take the price list's.
 export const StaffBookTrip = z
   .object({
-    ...bookingFields(TripPin),
+    ...bookingFields,
     customerId: Id("Customer").optional().meta({
       description:
         "Book for this customer (found by phone or email in the customer list). Left out, the staff member is the booker.",
@@ -214,7 +218,7 @@ export const StaffBookTrip = z
     }),
     return: z
       .object({
-        ...returnLeg(TripPin),
+        ...returnLeg,
         totalPrice: Price.optional(),
         extraStops: ExtraStops.optional(),
       })
@@ -444,6 +448,23 @@ export const TripDetail = Trip.extend({
   run: TripRun.nullable().meta({
     description: "Set while the trip is done with others in one outing (a run).",
   }),
+  phoneUnverified: z.boolean().meta({
+    description:
+      "A guest booked it and confirmed their email, not their phone: it may be mistyped or someone else's, so call before confirming.",
+  }),
+  leftBehind: z
+    .object({
+      oneWayPrice: z.string().meta({
+        example: "1700.00",
+        description: "EGP. What the price list charges for it on its own now.",
+      }),
+      currentPrice: z.string().meta({ example: "1350.00", description: "EGP, as charged." }),
+    })
+    .nullable()
+    .meta({
+      description:
+        "Set on a pending or confirmed return whose outbound was cancelled, while it costs more on its own and staff haven't set its price since. Its price never changes by itself.",
+    }),
 }).meta({ id: "TripDetail" });
 export type TripDetail = z.infer<typeof TripDetail>;
 
@@ -590,13 +611,52 @@ export const DeclinePrice = z
 // --- Lifecycle ---
 
 export const CancelTrip = z
-  .object({ reason: CancelReason, note: Note("Note").optional() })
+  .object({
+    reason: CancelReason,
+    note: Note("Note").optional(),
+    repriceReturn: z
+      .boolean({ error: "Reprice return must be true or false." })
+      .default(false)
+      .meta({
+        description:
+          "Cancelling an outbound: also give its pending return the one-way price in the cancel preview. The booker has to accept it, unless a staff member booked the return.",
+      }),
+  })
   .refine((body) => body.reason !== "OTHER" || body.note !== undefined, {
     message: "Say why in a note.",
     path: ["note"],
   })
   .meta({ id: "CancelTrip" });
 export type CancelTrip = z.output<typeof CancelTrip>;
+
+export const CancelPreview = z
+  .object({
+    returnTrip: z
+      .object({
+        id: z.string(),
+        code: z.string(),
+        status: z.enum(["PENDING", "CONFIRMED"]).meta({
+          description: "Only a pending return can take its one-way price (`repriceReturn`).",
+        }),
+        currentPrice: z.string().meta({ example: "1350.00", description: "EGP, as booked." }),
+        oneWayPrice: z.string().meta({
+          example: "1700.00",
+          description: "EGP. What the price list charges for it on its own now.",
+        }),
+        asksBooker: z.boolean().meta({
+          description:
+            "Whether the return's booker would have to accept the one-way price. False when a staff member booked the return: it applies at once.",
+        }),
+        paidDifference: z.string().nullable().meta({
+          example: "350.00",
+          description:
+            "EGP. Set when the return is marked paid: what's left to collect if it takes its one-way price.",
+        }),
+      })
+      .nullable(),
+  })
+  .meta({ id: "CancelPreview" });
+export type CancelPreview = z.infer<typeof CancelPreview>;
 
 export const SiteCancelTrip = z
   .object({ reason: Note("Reason").optional() })

@@ -185,12 +185,15 @@ export function RunReportEditor({
   trips,
   initial,
   types = driverExpenses,
+  feeHint = false,
   send,
 }: {
   surface: Surface;
   trips: RunTrip[];
   initial: () => RunDraft;
   types?: readonly ExpenseType[];
+  // Remind staff of the driver's fee while no trip has it.
+  feeHint?: boolean;
   send: (report: SubmitRunReport) => Promise<void>;
 }) {
   const t = useTranslations("report.form");
@@ -332,6 +335,11 @@ export function RunReportEditor({
           </Group>
         );
       })}
+
+      {feeHint &&
+        !draft.trips.some((part) => part.expenses.some((line) => line.type === "DRIVER_FEE")) && (
+          <p className="text-sm text-muted">{r("noFee")}</p>
+        )}
 
       <Group title={r("shared")}>
         <p className="-mt-2 text-sm text-muted">{r("sharedHint")}</p>

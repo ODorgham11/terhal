@@ -14,6 +14,7 @@ const secrets = [
   "token",
   "tokenHash",
   "totpSecret",
+  "pendingTotpSecret",
   "secret",
   "code",
   "email",

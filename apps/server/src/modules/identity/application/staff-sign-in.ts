@@ -10,8 +10,9 @@ const wrongCredentials = () =>
     detail: "The email or password is incorrect.",
   });
 
-// Checks a staff member's email and password. The caller then starts a session.
-export const signInStaff = async (email: string, password: string) => {
+// Checks a staff member's email and password. The caller then starts a session, or asks for the second factor their
+// permissions need (staff-two-factor.ts).
+export const checkStaffPassword = async (email: string, password: string) => {
   const staff = await prisma.staff.findUnique({ where: { email } });
 
   // The same error, after as much work, for both cases, so the response doesn't reveal which accounts exist.
@@ -25,5 +26,5 @@ export const signInStaff = async (email: string, password: string) => {
   // Checked after the password, so only someone who knows it learns the account is suspended.
   if (staff.status !== "ACTIVE") throw staffInactive();
 
-  return prisma.staff.update({ where: { id: staff.id }, data: { lastLoginAt: new Date() } });
+  return staff;
 };

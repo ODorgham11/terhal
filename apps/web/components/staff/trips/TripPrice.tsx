@@ -18,7 +18,7 @@ export function TripPrice({ trip }: { trip: Trip }) {
       <span className="text-[0.8125rem] font-medium text-foreground tabular-nums">
         {price(sumAmounts(trip.totalPrice, trip.extras.total))}
       </span>
-      {trip.priceState === "PROPOSED" && (
+      {trip.priceState === "PROPOSED" && trip.status !== "CANCELLED" && (
         <span className="text-xs text-muted">{t("proposed")}</span>
       )}
     </span>

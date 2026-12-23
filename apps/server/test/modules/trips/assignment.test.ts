@@ -11,6 +11,7 @@ import {
   signedInCustomer,
   tripWorld,
   tripsStaff,
+  emailGuest,
   verifiedGuest,
   type Agent,
   type TripBody,
@@ -355,5 +356,25 @@ describe("linking trips", () => {
     expect(
       (await prisma.trip.findUniqueOrThrow({ where: { id: theirs.id } })).previousTripId,
     ).toBeNull();
+  });
+
+  it("tells two guests apart by the contact they confirmed, not by a phone they both typed", async () => {
+    const { trip } = await bookedTrip((await emailGuest("a@example.com")).agent, world);
+    const later = { pickupDate: pickupIn(72).toISOString() };
+    const { trip: theirs } = await bookedTrip(
+      (await emailGuest("b@example.com")).agent,
+      world,
+      later,
+    );
+    const { trip: onWhatsApp } = await bookedTrip((await verifiedGuest()).agent, world, later);
+    const { trip: own } = await bookedTrip(
+      (await emailGuest("a@example.com", "+201112345699")).agent,
+      world,
+      later,
+    );
+
+    expect((await problem(await link(trip.id, theirs.id))).code).toBe("TRIP_LINK_INVALID");
+    expect((await problem(await link(trip.id, onWhatsApp.id))).code).toBe("TRIP_LINK_INVALID");
+    expect((await link(trip.id, own.id)).status).toBe(200);
   });
 });

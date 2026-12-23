@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CodeStep } from "@/components/auth/CodeStep";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
-import { CodeStep } from "./CodeStep";
 
 type StepUpDialogProps = {
   open: boolean;

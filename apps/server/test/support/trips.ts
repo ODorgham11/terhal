@@ -98,15 +98,25 @@ export const signedInCustomer = async (email?: string) => {
   return { customer, agent };
 };
 
-// A guest session, verified unless told otherwise, held by a new agent. Guests are the same booker by their phone.
-export const verifiedGuest = async (phone = "+201112345678", verified = true) => {
+// A guest session, held by a new agent, that confirmed its phone on WhatsApp (unless told otherwise): those guests are
+// the same booker by their phone.
+export const verifiedGuest = (phone = "+201112345678", verified = true) =>
+  guestSession({ phone, email: "guest@example.com", verifyBy: "WHATSAPP" }, verified);
+
+// One that confirmed its email: the same booker by that, whatever the phone.
+export const emailGuest = (email = "guest@example.com", phone = "+201112345678") =>
+  guestSession({ phone, email, verifyBy: "EMAIL" });
+
+const guestSession = async (
+  contact: { phone: string; email: string; verifyBy: "EMAIL" | "WHATSAPP" },
+  verified = true,
+) => {
   const token = generateToken();
   const session = await prisma.guestSession.create({
     data: {
       firstName: "Karim",
       lastName: "Fathy",
-      phone,
-      email: "guest@example.com",
+      ...contact,
       tokenHash: hashToken(token),
       verifiedAt: verified ? new Date() : null,
       expiresAt: new Date(Date.now() + 30 * 24 * HOUR),

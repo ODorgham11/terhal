@@ -15,8 +15,15 @@ env="${1:?environment (staging or main)}"
 server_image="${2:?server image}"
 web_image="${3:?web image}"
 
+# PRELAUNCH=true hides WhatsApp in the web app (compose.yml). Staging shows it, to test it. To go live with it once Meta
+# verifies the business account, set main's to false here: .env is rewritten on every deploy, so an edit there is lost.
+#
+# GUEST_CODES says where a guest's booking code goes: EMAIL, or WHATSAPP once Meta lets Terhal send codes there. The
+# server and the web app both read it. A guest keeps the way they started with, so it can change at any time.
+guest_codes=EMAIL
 case "$env" in
-  staging | main) ;;
+  staging) prelaunch=false ;;
+  main) prelaunch=true ;;
   *) echo "Unknown environment: $env" >&2; exit 1 ;;
 esac
 
@@ -38,6 +45,8 @@ COMPOSE_PROJECT_NAME=terhal-$env
 TERHAL_ENV=$env
 SERVER_IMAGE=$server_image
 WEB_IMAGE=$web_image
+PRELAUNCH=$prelaunch
+GUEST_CODES=$guest_codes
 EOF
 
 cd "$dir"
