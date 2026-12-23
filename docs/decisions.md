@@ -645,7 +645,10 @@ Choices made building booking, the lifecycle, price on request, assignment and l
   contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.
 - **Pickup times.** The grid is checked in UTC: Cairo's offset is whole hours, so a quarter hour is the same in both. A
-  return must pick up after its outbound (`BEFORE_OUTBOUND`). Staff edits have no time rule.
+  return must pick up after its outbound (`BEFORE_OUTBOUND`). On the site it also can't pick up before the car could
+  have arrived (`BEFORE_ARRIVAL`): an hour at least, or the drive estimated from the straight line between the outbound's
+  pins, on the quick side so it only rules out what can't be done (`earliestReturn` in contracts, 2026-12-23). Staff
+  aren't held to it: they may know the return is for someone else. Staff edits have no time rule.
 - **A return's price** is checked like the outbound's, against `return.expectedPrice` on the site (the quote's
   `returnPrice`) or set with `return.totalPrice` by staff.
 - **Staff bookings** name a customer by `customerId` (picked from the customer list, searched by phone or email; it must

@@ -138,6 +138,18 @@ describe("staff booking", () => {
     ).toBe(201);
   });
 
+  it("lets staff book a return before the outbound could have arrived, but not before it leaves", async () => {
+    const { agent } = await tripsStaff();
+    const pickupDate = pickupIn(24).toISOString();
+    const back = (hours: number) =>
+      staffBook(
+        agent,
+        staffBooking(world, { pickupDate, return: { pickupDate: pickupIn(hours).toISOString() } }),
+      );
+    expect((await back(25)).status).toBe(201);
+    expect(await problem(await back(23))).toMatchObject({ reason: "BEFORE_OUTBOUND" });
+  });
+
   it("prices a return from the round trip unless staff give a price", async () => {
     const { agent } = await tripsStaff();
     await prisma.pricing.updateMany({

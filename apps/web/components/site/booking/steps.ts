@@ -1,7 +1,7 @@
 import { Phone } from "@terhal/contracts";
 import type { Booker } from "@/components/session/RequireSession";
 import { addressedEnds, type BookingDraft } from "./draft";
-import { pickupInstant, pickupProblem } from "./quote";
+import { pickupInstant, pickupProblem, returnProblem } from "./quote";
 
 // The booking wizard's steps in order: one question each (the Figma's flow). The first ten are numbered "Step n of 10";
 // the account steps and the review come after.
@@ -95,12 +95,7 @@ export function answered(
     }
     case "trip":
       return (
-        draft.withReturn === false ||
-        (draft.withReturn === true &&
-          pickupProblem(
-            pickupInstant(draft.returnDate, draft.returnTime),
-            pickupInstant(draft.date, draft.time),
-          ) === null)
+        draft.withReturn === false || (draft.withReturn === true && returnProblem(draft) === null)
       );
     case "class":
       return draft.classId !== null;
