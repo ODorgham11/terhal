@@ -1,6 +1,6 @@
 import { Phone } from "@terhal/contracts";
 import type { Booker } from "@/components/session/RequireSession";
-import type { BookingDraft } from "./draft";
+import { addressedEnds, type BookingDraft } from "./draft";
 import { pickupInstant, pickupProblem } from "./quote";
 
 // The booking wizard's steps in order: one question each (the Figma's flow). The first ten are numbered "Step n of 10";
@@ -52,7 +52,7 @@ export const questionNumber: Record<QuestionStep, number> = {
 
 export const isQuestion = (step: StepId): step is QuestionStep => step in questionNumber;
 
-// `guests` is false before launch (PRELAUNCH): booking as a guest needs a code on WhatsApp.
+// `guests` is false when booking without an account isn't offered (useGuestCodes).
 export type BookerState = { booker: Booker | null; guestUnverified: boolean; guests: boolean };
 
 // The steps this booking goes through: rider details only for someone else, the account steps only while nobody is
@@ -84,8 +84,15 @@ export function answered(
       return pickupProblem(pickupInstant(draft.date, draft.time)) === null;
     case "passengers":
     case "luggage":
-    case "notes":
       return true;
+    case "notes": {
+      // Asked again when an end has become a whole governorate since: "child seat please" isn't its address.
+      const ends = addressedEnds(draft);
+      return (
+        ends.length === 0 ||
+        (draft.notes.trim() !== "" && ends.every((end) => draft.notesFor.includes(end)))
+      );
+    }
     case "trip":
       return (
         draft.withReturn === false ||
@@ -108,7 +115,8 @@ export function answered(
     case "guestName":
       return draft.guestFirstName.trim().length >= 2 && draft.guestLastName.trim().length >= 2;
     case "guestContact":
-      return booker !== null || guestUnverified;
+      // The code step says where the code went, so the page has to have sent it: after a reload it's asked again.
+      return booker !== null || (guestUnverified && draft.guestCodeSentTo !== null);
     case "guestCode":
       return booker !== null;
     case "review":

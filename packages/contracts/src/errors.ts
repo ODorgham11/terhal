@@ -140,6 +140,9 @@ export const errorCodes = [
   "TRIP_STATUS_CONFLICT",
   // A confirmed trip can't be cancelled online: the booker has to call.
   "CALL_TO_CANCEL",
+  // Cancelling an outbound with `repriceReturn` when it has no pending return that costs more on its own. Nothing is
+  // cancelled.
+  "RETURN_NOT_REPRICEABLE",
   // Confirming needs a price the booker saw: quoted at booking, or proposed and accepted.
   "PRICE_NOT_ACCEPTED",
   // Starting needs a driver and a vehicle, or an office.

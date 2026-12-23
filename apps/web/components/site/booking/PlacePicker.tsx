@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   IconBuildingCommunity,
   IconCurrentLocation,
+  IconMap,
   IconMapPin,
   IconSearch,
   IconX,
@@ -30,6 +31,13 @@ type PlacePickerProps = {
   // The home page's compact look: no border of its own, as one cell of the booking box.
   bare?: boolean;
 };
+
+// What a result is, under its name.
+const localities = {
+  GOVERNORATE: { icon: IconMap, label: "wholeGovernorate" },
+  DISTRICT: { icon: IconBuildingCommunity, label: "district" },
+  AREA: { icon: IconMapPin, label: "area" },
+} as const;
 
 // Search the places Terhal serves and pick one: a combobox, so arrow keys and Enter work. The list opens under the field
 // as the customer types: it drops open, its rows fade in, the highlight slides between them, and a pick settles into the
@@ -180,7 +188,7 @@ export function PlacePicker({
               <li className="px-3 py-2.5 text-sm text-muted">{t("noResults")}</li>
             ) : (
               results.map((place, index) => {
-                const Icon = place.locality === "AREA" ? IconMapPin : IconBuildingCommunity;
+                const { icon: Icon, label: kind } = localities[place.locality];
                 return (
                   <motion.li
                     key={place.id}
@@ -219,7 +227,7 @@ export function PlacePicker({
                         {name(place)}
                       </span>
                       <span className="truncate text-xs text-muted">
-                        {t(place.locality === "AREA" ? "area" : "district")}
+                        {t(kind)}
                         {place.parentEn &&
                           ` · ${name({ nameEn: place.parentEn, nameAr: place.parentAr ?? place.parentEn })}`}
                       </span>

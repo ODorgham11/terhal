@@ -7,6 +7,7 @@ import type { AuditActor } from "../../audit/index";
 import { savePrice } from "../../pricing/index";
 import { changeTrip, type TripActor } from "./events";
 import { findVisible, lockBooking, readTrip } from "./lifecycle";
+import { proposeOn } from "./proposals";
 import { toSiteTrip, tripSelect } from "./shared";
 
 // Price on request (docs/domains.md, Q3 and its follow-ups): staff propose a price for a trip booked without one, and
@@ -27,8 +28,7 @@ const notProposed = () =>
   });
 
 // Any pending trip: one booked on request, or a site booking whose price changes after the booker saw it (edit.ts refuses
-// that edit). Proposing again replaces the earlier proposal. A trip a staff member booked (on the phone) goes straight to ACCEPTED:
-// the customer agreed on the phone. `saveToPricing` also writes the price to the price list (needs `pricing`, checked
+// that edit). Proposing again replaces the earlier proposal. Who has to accept it is proposeOn's rule. `saveToPricing` also writes the price to the price list (needs `pricing`, checked
 // by the route).
 export const proposePrice = async (
   id: string,
@@ -36,18 +36,12 @@ export const proposePrice = async (
   { totalPrice, note, saveToPricing }: ProposePrice,
 ) => {
   await prisma.$transaction(async (tx) => {
-    const { trip } = await changeTrip(tx, {
+    const { trip } = await proposeOn(tx, {
       tripId: id,
-      actor: { staffId: actor.staffId },
-      action: tripEventActions.PRICE_PROPOSED,
-      from: ["PENDING"],
+      staffId: actor.staffId,
+      totalPrice,
       refuse: notRequested,
-      set: (current) => ({
-        totalPrice,
-        priceState: current.staffId ? "ACCEPTED" : "PROPOSED",
-      }),
       data: { ...(note && { note }), ...(saveToPricing && { savedToPricing: true }) },
-      always: true,
     });
     if (saveToPricing) {
       await savePrice(

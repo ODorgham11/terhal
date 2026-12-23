@@ -64,6 +64,45 @@ export const signChallenge = (adminId: string) =>
     "HS256",
   );
 
+// The same step for staff whose permissions need two-factor, under the staff secret, so an admin's challenge is never a
+// staff member's or the reverse. Entering a code and setting up an authenticator have an audience each, so a challenge
+// for one can't be used for the other. `stamp` ties it to the credentials it was issued against
+// (identity/application/staff-two-factor.ts).
+export type StaffChallengeStep = "code" | "setup";
+export interface StaffChallenge {
+  staffId: string;
+  stamp: string;
+}
+
+export const signStaffChallenge = (step: StaffChallengeStep, { staffId, stamp }: StaffChallenge) =>
+  sign(
+    {
+      sub: staffId,
+      stamp,
+      aud: `staff-challenge-${step}`,
+      iat: now(),
+      exp: now() + CHALLENGE_LIFETIME,
+    },
+    secrets.staff(),
+    "HS256",
+  );
+
+// What a challenge for this step was issued for, or null when it's expired, for the other step or not genuine.
+export const verifyStaffChallenge = async (
+  step: StaffChallengeStep,
+  token: string,
+): Promise<StaffChallenge | null> => {
+  try {
+    const { sub, stamp } = await verify(token, secrets.staff(), {
+      alg: "HS256",
+      aud: `staff-challenge-${step}`,
+    });
+    return typeof sub === "string" && typeof stamp === "string" ? { staffId: sub, stamp } : null;
+  } catch {
+    return null;
+  }
+};
+
 // The admin id behind a challenge, or null when it's expired or not genuine.
 export const verifyChallenge = async (token: string) => {
   try {

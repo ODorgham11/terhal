@@ -71,17 +71,37 @@ after 5 wrong tries; only its HMAC (under `VERIFICATION_CODE_SECRET`) is stored.
 - **Password reset links go only to a verified email.** A customer who verified only their phone verifies their email
   from the account first.
 - **Guests verify their phone on WhatsApp.** A guest's trips, the pending trip cap and linked trips group guests by
-  their verified phone, not their email.
+  their verified phone, not their email. **Replaced** by
+  [A guest is the contact they confirmed](#a-guest-is-the-contact-they-confirmed-2026-12-23).
 - Codes go through the WhatsApp Cloud API directly (Meta, no reseller), with an approved Authentication template
   (`WHATSAPP_TEMPLATE`): Meta fixes its wording and adds a copy code button. Without the API configured, development logs
   the code; everywhere else the server refuses to start.
+
+### A guest is the contact they confirmed (2026-12-23)
+
+Replaces "Guests verify their phone on WhatsApp" above. Meta hasn't verified the business account yet, so codes can't go
+out on WhatsApp in production, and booking without an account was hidden there. Guests now confirm by email, and by
+WhatsApp again once that works.
+
+- **The privacy rule: a guest is identified by the contact their code was sent to, and by nothing else.** The other
+  contact is only what they typed, and could be a stranger's. It never decides which trips they see or answer, whose
+  pending cap or rate limits they count towards, which trips can be linked to theirs, or where a message goes.
+- **One place decides it:** `platform/http/guest-identity.ts`, from the session's channel (`GuestSession.verifyBy`) and
+  the contact on that channel. The channel is part of who they are: a guest confirmed by email and one confirmed on
+  WhatsApp never share trips, even with the same phone and email. Someone who used both keeps two separate lists.
+- **`GUEST_CODES`** (`EMAIL`, the default, or `WHATSAPP`) picks the channel for new sessions, on the server and in the
+  web app alike. A session keeps the channel it started with, so changing the setting never changes who somebody is or
+  where their next code goes. Sessions from before this are all `WHATSAPP`. The site offers booking without an account
+  unless codes go on WhatsApp while WhatsApp is hidden (`PRELAUNCH`).
+- **The phone stays required**, for the driver. With email it isn't verified: nothing is sent to it on WhatsApp, and the
+  trip's page in the dashboard says "Phone not verified. Call before confirming."
 
 ### Trip messages on WhatsApp (2026-11-29)
 
 Changes N2 (docs/domains.md) from a to b: messages go on WhatsApp **as well as** by email, not instead of it.
 
 - **Bookers** get every booker notice on WhatsApp too, once their phone is verified (a customer's `phoneVerifiedAt`, a
-  guest's verified session). An unverified phone gets email only, so a typo never reaches a stranger.
+  guest's session confirmed on WhatsApp). An unverified phone gets email only, so a typo never reaches a stranger.
 - **Staff** with `trips` and a phone on file get the notices that need someone soon on WhatsApp too: a new booking, a
   price requested, a cancellation (by the booker or automatically) and the unassigned trip two hours before pickup.
   Accepted or declined prices and submitted reports stay in the inbox. Staff messages always come from Terhal's number
@@ -102,6 +122,32 @@ Changes N2 (docs/domains.md) from a to b: messages go on WhatsApp **as well as**
 A staff member holds a list of coarse permissions (`trips`, `fleet`, `pricing`, `customers`, `team`, `analytics`,
 defined in `packages/contracts/src/permissions.ts`), checked by the API on every request. The first staff member is
 invited from the admin panel with every permission; after that, staff with `team` invite the rest.
+
+### Two-factor for staff who can do the most damage (2026-12-23)
+
+Staff with `team` or `pricing` sign in with a password and a code from an authenticator app, like admins. Until now a
+password alone was enough for everyone on the dashboard, the client's full-access owner included. `pricing` can change
+what every trip costs, and `team` can grant any permission, so it equals full access. The rule is one function,
+`needsTwoFactor` in `packages/contracts/src/permissions.ts`; everyone else signs in as before.
+
+- **No session before the code.** The password earns a 5-minute challenge, signed with the staff secret. Entering a code
+  and setting up an authenticator have an audience each, so one can't stand in for the other, and an admin's works for
+  neither. A challenge also stops working once the password, the authenticator or the setup it was issued for changes.
+- **Every other way in leads there too:** accepting an invitation creates the account and starts the setup. A session
+  from before this can't be refreshed. Gaining either permission ends the person's sessions, also when they still have an
+  authenticator from an earlier time, since a password had been enough since.
+- **Each sign in that needs a setup starts it over** with a new secret. Asking again within one sign in returns the same.
+  Before the first setup the password is all there is: someone else who knows it could otherwise read the secret, wait
+  for the owner to confirm that same one, and hold both factors. The cost is that a half-finished setup leaves a dead
+  entry in the app, which the page says to delete.
+- **A lost phone is an admin's job.** Resetting takes the admin's own current code, ends the person's sessions, is audited
+  and emails them. A colleague with `team` can't: they could otherwise get into any account whose password they learned.
+- **No recovery codes.** An admin is the way back in, as it is for another admin.
+
+What we gave up: on release, everyone with either permission has to set up an authenticator at their next sign in, at
+most 15 minutes after it (when their access token runs out). And a session doesn't record whether it used a code, only
+the account whether it has an authenticator, so a rollback to before this needs every staff session ended by hand when
+it's released again ([infrastructure.md](infrastructure.md#8-open-items)).
 
 ### Barebones reset (2026-11-20)
 
@@ -149,6 +195,24 @@ brand. The brand belongs to the trip, not to each message, so a booker never get
   and logo; without one they come from Terhal's number, still worded as the brand. See "Trip messages on WhatsApp".
 - Managing brands needs `team` (company setup, like the team); reading them needs `team` or `trips` (booking). Archiving
   takes a brand out of booking and stops it being the default; trips under it keep it.
+
+### Customers can book a whole governorate (2026-12-22)
+
+Most of the client's prices are for whole governorates, so searching "Alexandria" on the site has to offer Alexandria,
+not only its districts. Until now only staff could name one (`locationId` on a pickup or drop-off), because it skips the
+coverage check and prices the whole governorate.
+
+**The risk:** a customer going to a district with a dearer price of its own can pick "Alexandria" instead and be quoted
+the lower one. What limits it:
+
+- Only governorates switched to `flexible` in the dashboard can be named; any other is `LOCATION_NOT_FLEXIBLE`.
+- The trip is stored at the governorate's own pin, never at the coordinates sent with its name.
+- The exact address is required in the notes, checked by the API and asked for by the booking steps
+  ("Exact address in Alexandria").
+- The trip starts as `PENDING` like any other. Staff read the address before confirming, and propose another price when
+  it's in a dearer area; the customer has to accept it.
+
+What we gave up: nothing checks the address itself, so catching a dearer one depends on staff reading it.
 
 ---
 
@@ -451,6 +515,21 @@ one-way the other way too.
   the return costs the rest (1,700 + 1,350), so each leg stays its own trip and cancelling the return leaves the
   outbound correctly priced. It wins over a more specific reverse price. Any other return is priced from the reverse
   route as before. The quote returns it as `roundTripPrice` on the option, and booking checks the return against it.
+- **Cancelling only the outbound (2026-12-22):** the return keeps the discount it was booked with, although it costs
+  more on its own (1,350 against 1,700). Staff choose, in the cancel dialog, whether it takes its one-way price
+  (`repriceReturn`). It's never raised silently: the customer agreed to the price, and the cancellation may be ours. The
+  server works the price out again, and it's a proposal like any other: the return's booker has to accept it, unless a
+  staff member booked the return (once linked, the two legs can have different bookers). A confirmed return keeps its
+  price. Both changes happen or neither. Unlinking a round trip leaves the same discount, and nothing asks about it yet.
+  The box is ticked to begin with, for staff bookings too, whose dialog says the price applies at once and to untick it
+  if another was agreed.
+- **A return already paid (2026-12-23):** its price can still change. The dialog says it's marked paid and what's left to
+  collect (`paidDifference`); the payment stays as recorded.
+- **A return left behind in other ways (2026-12-23):** its outbound can also expire unconfirmed, have its price
+  declined, or be cancelled with the box unticked. The return's page then says what it costs on its own and what it's
+  charged (`leftBehind`), while it's pending or confirmed and that's more. On a pending one a button opens the price
+  dialog with the one-way price filled in. It goes away once staff set the return's price, whatever they set, and the
+  price never changes by itself.
 - **Kept in range:** left out of an update, it's kept while still in range. When a price changes without anyone
   choosing a round trip (a linked partner following, a price saved from a trip, an update leaving it out), a round
   trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when
@@ -523,8 +602,9 @@ managers acting on each other at once can't leave nobody. Changes take effect on
   working (only its hash is stored, so it can't be sent again). The invitation list therefore includes expired ones.
 - **Every invitation is audited now**, from the dashboard too, under the staff member who sent it.
 - **Admins manage staff without a fresh authenticator code**, unlike managing other admins: it's support work on another
-  audience's accounts, and the guard rails still apply.
-- **Staff session changes aren't audited**, matching staff sign in, which isn't either; a staff password change is.
+  audience's accounts, and the guard rails still apply. Resetting someone's two-factor is the exception (2026-12-23).
+- **Staff session changes aren't audited**, matching staff sign in, which isn't either; a staff password change is. So
+  are setting up an authenticator, a wrong or reused code after a correct password, and a reset (2026-12-23).
 
 ### Customer self-service (2026-11-21)
 
@@ -561,8 +641,8 @@ Choices made building booking, the lifecycle, price on request, assignment and l
 - **Idempotency.** The `Idempotency-Key` header (8 to 100 characters) is required for site and staff bookings alike. The
   stored key is a hash of the key with the booker behind the request (customer, guest session or staff member), so two
   bookers never collide; only the outbound leg carries it. A first booking answers 201, a replay 200 with the same trips.
-- **The pending cap** counts a customer's pending trips, or a guest's across every verified session with the same email,
-  both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
+- **The pending cap** counts a customer's pending trips, or a guest's across every session that confirmed the same
+  contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.
 - **Pickup times.** The grid is checked in UTC: Cairo's offset is whole hours, so a quarter hour is the same in both. A
   return must pick up after its outbound (`BEFORE_OUTBOUND`). Staff edits have no time rule.
@@ -808,7 +888,15 @@ What we gave up: an email goes out up to 5 seconds after the change, and the swe
 
 ## Process
 
+### Every schema change is a new migration (2026-12-22)
+
+Production holds the client's price list, so the environments can't be wiped any more, and `prisma migrate deploy` never
+re-runs a migration it has applied. From now on a change is always a new migration, expand and contract, and the
+existing ones are never edited. Details in [architecture.md](architecture.md#migrations).
+
 ### One migration per domain (2026-11-21)
+
+**Replaced** by [Every schema change is a new migration](#every-schema-change-is-a-new-migration-2026-12-22).
 
 Each domain has exactly one migration, and its constraints and triggers live in it. While there's no client data in
 production, schema changes are folded into those migrations and the environments are wiped. Details in

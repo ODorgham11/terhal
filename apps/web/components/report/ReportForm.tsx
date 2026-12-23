@@ -426,11 +426,14 @@ export function ReportEditor({
   surface,
   initial,
   types = driverExpenses,
+  feeHint = false,
   send,
 }: {
   surface: Surface;
   initial: () => Draft;
   types?: readonly ExpenseType[];
+  // Remind staff of the driver's fee while no line has it.
+  feeHint?: boolean;
   send: (report: SubmitReport) => Promise<void>;
 }) {
   const t = useTranslations("report.form");
@@ -566,6 +569,9 @@ export function ReportEditor({
           onChange={(expenses) => set("expenses", expenses)}
           message={message}
         />
+        {feeHint && !draft.expenses.some((expense) => expense.type === "DRIVER_FEE") && (
+          <p className="text-sm text-muted">{t("noFee")}</p>
+        )}
       </Group>
     </ReportFrame>
   );

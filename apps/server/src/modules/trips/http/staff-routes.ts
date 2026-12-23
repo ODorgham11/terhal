@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import {
   AssignTrip,
   AssignmentCandidates,
+  CancelPreview,
   CancelTrip,
   IdempotencyHeader,
   LinkTrips,
@@ -23,6 +24,7 @@ import { assignTrip, assignmentCandidates } from "../application/assignment";
 import { bookByStaff } from "../application/booking";
 import { updateTrip } from "../application/edit";
 import {
+  cancelPreview,
   cancelTrip,
   completeTrip,
   confirmTrip,
@@ -247,7 +249,7 @@ const cancel = createRoute({
   tags,
   summary: "Cancel a trip",
   description:
-    "Pending, confirmed or in progress, with a reason (OTHER needs a note). Only this trip: its linked trip stays. Needs `trips`.",
+    "Pending, confirmed or in progress, with a reason (OTHER needs a note). Only this trip: its linked trip stays, at its price unless `repriceReturn` gives a pending return its one-way price. Needs `trips`.",
   middleware: staffWrite,
   security: staffSecurity,
   request: { params: IdParam, ...body(CancelTrip) },
@@ -256,7 +258,26 @@ const cancel = createRoute({
     400: invalid,
     ...staffProblems,
     404: notFound,
-    409: statusConflict,
+    409: problemResponse(
+      "TRIP_STATUS_CONFLICT (`tripStatus`), or RETURN_NOT_REPRICEABLE: `repriceReturn` without a pending return that costs more on its own. Nothing is cancelled.",
+    ),
+  },
+});
+
+const previewCancel = createRoute({
+  method: "get",
+  path: "/staff/trips/{id}/cancel-preview",
+  tags,
+  summary: "What cancelling leaves behind",
+  description:
+    "A return booked with a round trip's discount keeps it when only its outbound is cancelled. `returnTrip` is that return, while it's pending or confirmed and costs more on its own; null otherwise. Needs `trips`.",
+  middleware: staffRead,
+  security: staffSecurity,
+  request: { params: IdParam },
+  responses: {
+    200: { description: "The return left on its own, if any", ...json(CancelPreview) },
+    ...staffProblems,
+    404: notFound,
   },
 });
 
@@ -375,6 +396,7 @@ export const staffTripRoutes = createRouter()
   .openapi(cancel, async (c) =>
     c.json(await cancelTrip(id(c), staffId(c), c.req.valid("json")), 200),
   )
+  .openapi(previewCancel, async (c) => c.json(await cancelPreview(id(c)), 200))
   .openapi(unstart, async (c) => c.json(await unstartTrip(id(c), staffId(c)), 200))
   .openapi(reopen, async (c) => c.json(await reopenTrip(id(c), staffId(c)), 200))
   .openapi(assign, async (c) =>

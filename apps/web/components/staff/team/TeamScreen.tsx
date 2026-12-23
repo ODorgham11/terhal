@@ -48,6 +48,13 @@ import type { TeamApi } from "./teamApi";
 
 type Tab = "members" | "invitations";
 
+// Two-factor on the admin panel's Staff page: its column (a line on phones), and its item in a member's menu.
+export type TeamTwoFactor = {
+  label: string;
+  badge: (member: TeamMember) => ReactNode;
+  menuItem: (member: TeamMember) => ReactNode;
+};
+
 type TeamScreenProps = {
   api: TeamApi;
   // The signed-in staff member, whose own row has no menu; none in the admin panel.
@@ -56,11 +63,12 @@ type TeamScreenProps = {
   description: string;
   // Above the tabs: the admin panel's note while there's no staff yet.
   notice?: (members: number | undefined) => ReactNode;
+  twoFactor?: TeamTwoFactor;
 };
 
 // The company's staff and open invitations, as a members tab and an invitations tab: the staff dashboard's Team page
 // and the admin panel's Staff page, each with its own requests (teamApi.ts).
-export function TeamScreen({ api, meId, title, description, notice }: TeamScreenProps) {
+export function TeamScreen({ api, meId, title, description, notice, twoFactor }: TeamScreenProps) {
   const t = useTranslations("staff.team");
   const [tab, setTab] = useState<Tab>("members");
   const [inviting, setInviting] = useState(false);
@@ -100,7 +108,7 @@ export function TeamScreen({ api, meId, title, description, notice }: TeamScreen
         </TabsList>
       </Tabs>
       {tab === "members" ? (
-        <Members api={api} meId={meId} query={members} rows={live} />
+        <Members api={api} meId={meId} query={members} rows={live} twoFactor={twoFactor} />
       ) : (
         <Invitations api={api} query={invitations} onInvite={() => setInviting(true)} />
       )}
@@ -128,11 +136,13 @@ function Members({
   meId,
   query,
   rows,
+  twoFactor,
 }: {
   api: TeamApi;
   meId: string | undefined;
   query: { isPending: boolean; isError: boolean; error: unknown };
   rows: TeamMember[] | undefined;
+  twoFactor: TeamTwoFactor | undefined;
 }) {
   const t = useTranslations("staff.team");
   const list = useTranslations("staff.list");
@@ -140,9 +150,10 @@ function Members({
   const client = useQueryClient();
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
-  const columns = 5;
+  const columns = twoFactor ? 6 : 5;
   const actions = (member: TeamMember) => ({
     isMe: member.id === meId,
+    twoFactor,
     onEdit: () => setEditing(member),
     onRemove: () => setRemoving(member),
   });
@@ -170,6 +181,7 @@ function Members({
             <TableRow>
               <TableHead>{t("columns.member")}</TableHead>
               <TableHead>{t("columns.access")}</TableHead>
+              {twoFactor && <TableHead>{twoFactor.label}</TableHead>}
               <TableHead>{t("columns.lastActive")}</TableHead>
               <TableHead>{t("columns.status")}</TableHead>
               <TableHead>
@@ -179,7 +191,7 @@ function Members({
           </TableHeader>
           <TableBody>
             {query.isPending ? (
-              <MemberRowsLoading />
+              <MemberRowsLoading twoFactor={twoFactor !== undefined} />
             ) : query.isError || !rows ? (
               <TableEmpty columns={columns} title={errorMessage(query.error)} />
             ) : (
@@ -215,6 +227,7 @@ function Members({
 type MemberProps = {
   member: TeamMember;
   isMe: boolean;
+  twoFactor: TeamTwoFactor | undefined;
   onEdit: () => void;
   onRemove: () => void;
 };
@@ -253,7 +266,7 @@ function MemberStatus({ member }: { member: TeamMember }) {
   );
 }
 
-function MemberMenu({ member, isMe, onEdit, onRemove }: MemberProps) {
+function MemberMenu({ member, isMe, twoFactor, onEdit, onRemove }: MemberProps) {
   const t = useTranslations("staff.team");
   // No menu on your own row: you can't change your own access or remove yourself.
   if (isMe) return null;
@@ -269,6 +282,7 @@ function MemberMenu({ member, isMe, onEdit, onRemove }: MemberProps) {
           <IconPencil aria-hidden className="size-4" stroke={1.75} />
           {t("editAccess")}
         </DropdownMenuItem>
+        {twoFactor?.menuItem(member)}
         <DropdownMenuItem destructive onSelect={onRemove}>
           <IconTrash aria-hidden className="size-4" stroke={1.75} />
           {t("remove")}
@@ -279,7 +293,7 @@ function MemberMenu({ member, isMe, onEdit, onRemove }: MemberProps) {
 }
 
 function MemberRow(props: MemberProps) {
-  const { member, isMe } = props;
+  const { member, isMe, twoFactor } = props;
   const lastActive = useLastActive(member);
   return (
     <MotionTableRow {...fade} className={cn(member.status === "SUSPENDED" && "opacity-70")}>
@@ -289,6 +303,7 @@ function MemberRow(props: MemberProps) {
       <TableCell>
         <PermissionChips permissions={member.permissions} />
       </TableCell>
+      {twoFactor && <TableCell>{twoFactor.badge(member)}</TableCell>}
       <TableCell className="whitespace-nowrap text-muted">{lastActive}</TableCell>
       <TableCell>
         <MemberStatus member={member} />
@@ -301,7 +316,7 @@ function MemberRow(props: MemberProps) {
 }
 
 function MemberCard(props: MemberProps) {
-  const { member, isMe } = props;
+  const { member, isMe, twoFactor } = props;
   const lastActive = useLastActive(member);
   return (
     <motion.li
@@ -316,6 +331,12 @@ function MemberCard(props: MemberProps) {
         <MemberMenu {...props} />
       </div>
       <PermissionChips permissions={member.permissions} />
+      {twoFactor && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-muted">{twoFactor.label}</span>
+          {twoFactor.badge(member)}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
         <span className="text-xs text-muted">{lastActive}</span>
         <MemberStatus member={member} />
@@ -325,7 +346,7 @@ function MemberCard(props: MemberProps) {
 }
 
 // The members loading: rows shaped like them, so nothing moves when they arrive.
-function MemberRowsLoading() {
+function MemberRowsLoading({ twoFactor }: { twoFactor: boolean }) {
   const t = useTranslations("common.ui");
   return (
     <>
@@ -346,6 +367,11 @@ function MemberRowsLoading() {
           <TableCell>
             <Chips />
           </TableCell>
+          {twoFactor && (
+            <TableCell>
+              <Skeleton className="h-5.5 w-16 rounded-full" />
+            </TableCell>
+          )}
           <TableCell>
             <Skeleton className="h-3.5 w-20" />
           </TableCell>

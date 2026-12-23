@@ -1,6 +1,6 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ import { call, isApiError, siteApi, useErrorMessage } from "@/lib/api";
 import { useSiteFormat } from "../../format";
 import type { BookingDraft } from "../draft";
 import { StepHeading } from "../parts";
-import { usePlaceLabel } from "../places";
+import { useGovernorateNames, usePlaceLabel } from "../places";
 import { optionTotal, pickupInstant, useQuote } from "../quote";
 import type { StepId } from "../steps";
 
@@ -70,7 +70,7 @@ export function ReviewStep({
   goTo: (step: StepId) => void;
 }) {
   const t = useTranslations("site.book.review");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const cars = useTranslations("site.cars");
   const book = useTranslations("site.book");
   const locale = useLocale();
@@ -78,6 +78,7 @@ export function ReviewStep({
   const client = useQueryClient();
   const format = useSiteFormat();
   const label = usePlaceLabel();
+  const governorate = useGovernorateNames(draft);
   const errorMessage = useErrorMessage();
   const quote = useQuote(draft);
   const [busy, setBusy] = useState(false);
@@ -194,7 +195,11 @@ export function ReviewStep({
             {riderName} · <span dir="ltr">{riderPhone}</span>
           </Row>
           {draft.notes.trim() && (
-            <Row icon={IconMessage} label={t("notes")} onEdit={() => goTo("notes")}>
+            <Row
+              icon={IconMessage}
+              label={governorate ? book("notes.address.label", { governorate }) : t("notes")}
+              onEdit={() => goTo("notes")}
+            >
               <span className="whitespace-pre-line">{draft.notes.trim()}</span>
             </Row>
           )}

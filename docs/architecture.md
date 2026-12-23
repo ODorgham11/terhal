@@ -134,9 +134,14 @@ What we gave up:
   active admins' rows are locked, so two admins deactivating each other at once can't leave none). An admin who lost
   their authenticator has it reset by another admin: their sessions end and they're emailed a link (48 hours) to set up
   a new one, confirmed with their password and a code from it, which signs them in.
-- Staff sign in with a password only. A session lasts 7 days from its last refresh and 30 days at most, on up to 5
+- Staff sign in with a password, and those with `team` or `pricing` (`needsTwoFactor` in the contracts) with a TOTP code
+  too. Their password only earns a 5-minute challenge cookie: for entering a code, or for setting up an authenticator
+  when they have none. Accepting an invitation leads to the same step. Only an admin can reset a staff member's
+  authenticator, with a current code of their own ([why](decisions.md#two-factor-for-staff-who-can-do-the-most-damage-2026-12-23)).
+- A staff session lasts 7 days from its last refresh and 30 days at most, on up to 5
   devices; every request re-checks the staff member is active and reloads their permissions. Resetting a password ends
-  every session.
+  every session and leaves two-factor as it was. Gaining `team` or `pricing` ends them too, and a session of someone who
+  should have an authenticator and doesn't can't be refreshed.
 - Customers sign up with a password and confirm their email with a 6-digit code before their first session. A session
   lasts 30 days from its last refresh and 180 days at most, on up to 10 devices. They sign in with their email or phone.
 - Drivers have no accounts either: a trip's report link (`terhal.co/report#<token>`) is their credential for that trip
@@ -144,7 +149,8 @@ What we gave up:
   the token is a keyed HMAC, so the database holds only its hash and a salt, and it stops working when the driver
   changes, staff replace it, or 7 days after pickup.
 - Guests book without an account: a session cookie (30 days, never extended) that's only usable once they confirm the
-  code emailed to them.
+  code sent to their email, or to their phone on WhatsApp (`GUEST_CODES`). That contact alone is who they are
+  (`platform/http/guest-identity.ts`).
 - Everything security relevant is written to the audit log, in the same transaction as the change it records.
 
 ## Failure handling
@@ -159,7 +165,7 @@ What we gave up:
 | Redis down | Rate limits on sign in fail closed: an unreachable Redis must not mean unlimited password guesses.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Client IPs | Rate limits trust only the header named by `CLIENT_IP_HEADER`, which the edge Caddy overwrites. Never publish the server's port.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Neon       | `DATABASE_URL` is the pooled URL (PgBouncer, transaction mode), so no session state: no session advisory locks. Migrations use the direct URL. The API and the database must be in the same region.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Migrations | Expand and contract once the client's data is in production (see [Migrations](#migrations)): a deploy never breaks the code that's still running. They run in their own container before the new version starts (`deploy/deploy.sh`), never at boot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Migrations | Expand and contract (see [Migrations](#migrations)): a deploy never breaks the code that's still running. They run in their own container before the new version starts (`deploy/deploy.sh`), never at boot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Rollback   | Because migrations stay backward compatible, a rollback is a redeploy of the previous images (README, "Deploys").                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Files
@@ -179,18 +185,19 @@ that serves it.
 
 ## Migrations
 
-- **One migration per domain**, named after it in one word and applied in dependency order: `20261022010000_admin`,
+- **Every change is a new migration**, named with its date and what it does, e.g. `20261222010000_staff_two_factor`. Never
+  edit one that's already there: production holds the client's price list, `prisma migrate deploy` never re-runs a
+  migration it has applied, so an edited one would force a wipe.
+- **Expand and contract.** The version still running while a migration is applied, and the one before it after a
+  rollback, must keep working: add nullable columns or defaults first, and drop what's unused in a later release.
+- **The first ten hold one domain each**, in dependency order: `20261022010000_admin`,
   `…030000_locations`, `…040000_staff`, `…050000_customers`, `…060000_fleet`, `…065000_brands`, `…070000_trips`,
   `…080000_pricing`, `…090000_notifications`, `…100000_analytics`. Models live in the matching file under
   `prisma/schema/`. Brands come before trips because a trip names its brand. The add-on migrations made between
   2026-11-27 and 2026-12-14 were folded back into these on 2026-12-14.
-- **Everything a domain's tables need lives in its migration:** tables, indexes and foreign keys as Prisma generates them,
+- **A migration holds everything its change needs:** tables, columns, indexes and foreign keys as Prisma generates them,
   then the rules Prisma can't express (CHECK constraints, triggers) at the end, each with a comment saying why. They're
-  named `<Table>_<rule>`, e.g. `Trip_one_booker` or `Location_shape`. No add-on migrations that only add a constraint.
-- **Until the client's data is in production, a schema change is folded into its domain's migration**, not added as a new
-  one. `prisma migrate deploy` never re-runs a migration it has already applied, so after editing one, staging and
-  production have to be wiped before the next deploy (track it under Open items in [infrastructure.md](infrastructure.md)).
-  Once the client's data is live this stops: every change is a new migration, expand and contract.
+  named `<Table>_<rule>`, e.g. `Trip_one_booker` or `Location_shape`.
 - **Check for drift** after every schema change: apply the migrations to an empty database, then
   `prisma migrate diff --from-config-datasource --to-schema prisma/schema --script` must print an empty migration.
 

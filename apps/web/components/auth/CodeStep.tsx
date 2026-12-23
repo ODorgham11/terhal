@@ -15,9 +15,9 @@ type Props = {
   tone?: "primary" | "danger";
 };
 
-// Six digits from the authenticator app, sent as soon as the last one is typed.
+// Six digits from the authenticator app, sent as soon as the last one is typed. For admins and staff.
 export function CodeStep({ submitLabel, onSubmit, tone = "primary" }: Props) {
-  const t = useTranslations("admin.auth");
+  const t = useTranslations("common.authenticator");
   const errorMessage = useErrorMessage();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);

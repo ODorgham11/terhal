@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import {
   AdminInviteStaff,
+  AdminStepUp,
   IdParam,
   ListTeam,
   SetStaffPermissions,
@@ -23,6 +24,7 @@ import {
   resendStaffInvitation,
   revokeStaffInvitation,
 } from "../application/staff-invitations";
+import { resetStaffTwoFactor } from "../application/staff-two-factor-reset";
 import {
   deleteStaff,
   getTeamMember,
@@ -173,7 +175,7 @@ const permissions = createRoute({
   tags,
   summary: "Set a staff member's permissions",
   description:
-    "Replaces them. Someone active must keep the team permission. Takes effect on their next request.",
+    "Replaces them. Someone active must keep the team permission. Takes effect on their next request; gaining team or pricing signs them out, and they sign in again with two-factor.",
   middleware: admin("admin:staff:permissions", 60, 15 * MINUTE),
   security,
   request: { params: IdParam, ...body(SetStaffPermissions) },
@@ -218,6 +220,28 @@ const remove = createRoute({
   responses: { 204: { description: "Deleted" }, ...signedIn, ...guarded },
 });
 
+// Only admins: a colleague with the team permission has no such route.
+const resetTwoFactor = createRoute({
+  method: "post",
+  path: "/admin/staff/{id}/reset/two-factor",
+  tags,
+  summary: "Reset a staff member's two-factor authentication",
+  description:
+    "For a lost phone. Takes a current code from your authenticator. Theirs stops working, every session of theirs ends and they're emailed. Their next sign in sets up a new one, if their permissions need it.",
+  middleware: admin("admin:staff:reset-two-factor", 10, 60 * MINUTE),
+  security,
+  request: { params: IdParam, ...body(AdminStepUp) },
+  responses: {
+    204: { description: "Reset, and the email sent" },
+    ...signedIn,
+    400: problemResponse("TOTP_CODE_INVALID or VALIDATION_FAILED"),
+    403: problemResponse("ACCOUNT_NOT_ACTIVE or TOTP_SETUP_REQUIRED"),
+    404: notFound,
+    409: problemResponse("ACCOUNT_DELETED: deleting is final."),
+    503: problemResponse("SERVICE_UNAVAILABLE: reset, but the email couldn't be sent."),
+  },
+});
+
 // The invitation routes come first, so /admin/staff/invitations is never read as a staff member's id.
 export const adminStaffRoutes = createRouter()
   .openapi(invite, async (c) => {
@@ -259,5 +283,14 @@ export const adminStaffRoutes = createRouter()
   })
   .openapi(remove, async (c) => {
     await deleteStaff(c.req.valid("param").id, context(c));
+    return c.body(null, 204);
+  })
+  .openapi(resetTwoFactor, async (c) => {
+    await resetStaffTwoFactor(
+      c.req.valid("param").id,
+      c.req.valid("json").code,
+      currentAdminId(c),
+      requestInfo(c).ipAddress,
+    );
     return c.body(null, 204);
   });

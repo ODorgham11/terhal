@@ -80,7 +80,7 @@ const ask = async (json: Record<string, unknown>) => {
   return { response, body: (await response.json()) as Record<string, unknown> };
 };
 
-// Naming a flexible governorate as an end is for staff only (the site's pins are plain points).
+// The same quote from the dashboard.
 const askStaff = async (json: Record<string, unknown>) => {
   const { agent } = await signedInStaff(["trips"], `quotes.${crypto.randomUUID()}@terhal.co`);
   const response = await agent.request("/v1/staff/quotes", {
@@ -334,22 +334,65 @@ describe("quotes", () => {
     expect(byPin.body).toMatchObject({ code: "LOCATION_NOT_FLEXIBLE" });
   });
 
-  it("ignore a flexible governorate named on the site, so the pin's coverage and price still decide", async () => {
-    const { alexandria, degla, smouha } = await world();
-    await prisma.location.update({ where: { id: alexandria.id }, data: { flexible: true } });
-
-    const byPin = await ask({
-      pickup: pins.degla,
-      dropoff: { ...pins.smouha, locationId: alexandria.id },
+  it("price whole governorates on the site, there and back", async () => {
+    const { cairo, alexandria, smouha, economy } = await world();
+    await prisma.location.updateMany({
+      where: { id: { in: [cairo.id, alexandria.id] } },
+      data: { flexible: true },
     });
-    expect(byPin.response.status).toBe(200);
-    expect(byPin.body).toMatchObject({ pickup: { id: degla.id }, dropoff: { id: smouha.id } });
+    await price(alexandria.id, cairo.id, economy.id, "1700", "SEDAN", "3050");
+    await price(cairo.id, alexandria.id, economy.id, "1700", "SEDAN", "3050");
+    // A district with a price of its own never decides the whole governorate's, whatever the pin says.
+    await price(smouha.id, cairo.id, economy.id, "2500");
 
-    const outside = await ask({
-      pickup: pins.degla,
-      dropoff: { ...pins.sea, locationId: alexandria.id },
+    const ends = {
+      pickup: { ...pins.smouha, locationId: alexandria.id },
+      dropoff: { ...pins.cairoOnly, locationId: cairo.id },
+    };
+    const oneWay = await ask(ends);
+    expect(oneWay.response.status).toBe(200);
+    expect(oneWay.body).toMatchObject({
+      pickup: { id: alexandria.id, locality: "GOVERNORATE" },
+      dropoff: { id: cairo.id, locality: "GOVERNORATE" },
     });
-    expect(outside.body).toMatchObject({ code: "OUT_OF_COVERAGE", end: "dropoff" });
+    expect(sedan(oneWay.body.options as Option[])).toMatchObject({ price: "1700.00" });
+
+    const back = await ask({ ...ends, return: {} });
+    expect(back.body).toMatchObject({
+      return: { pickup: { id: cairo.id }, dropoff: { id: alexandria.id } },
+    });
+    expect(sedan(back.body.options as Option[])).toMatchObject({
+      price: "1700.00",
+      returnPrice: "1350.00",
+      roundTripPrice: "3050.00",
+    });
+  });
+
+  it("refuse a governorate that isn't flexible, or anything else named, on the site", async () => {
+    const { alexandria, smouha } = await world();
+    for (const locationId of [alexandria.id, smouha.id, "missing"]) {
+      const refused = await ask({
+        pickup: pins.degla,
+        dropoff: { ...pins.smouha, locationId },
+      });
+      expect(refused.response.status).toBe(422);
+      expect(refused.body).toMatchObject({
+        code: "LOCATION_NOT_FLEXIBLE",
+        end: "dropoff",
+        leg: "outbound",
+      });
+    }
+
+    const onReturn = await ask({
+      pickup: pins.degla,
+      dropoff: pins.smouha,
+      return: { pickup: { ...pins.smouha, locationId: alexandria.id } },
+    });
+    expect(onReturn.body).toMatchObject({
+      code: "LOCATION_NOT_FLEXIBLE",
+      end: "pickup",
+      leg: "return",
+    });
   });
 
   it("check the request", async () => {

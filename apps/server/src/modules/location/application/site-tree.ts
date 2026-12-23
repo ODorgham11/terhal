@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { SiteLocationOutlines, SiteLocations } from "@terhal/contracts";
 import { prisma } from "../../../platform/db/prisma";
-import { boundariesOf } from "./queries";
+import { boundariesOf, withBoundary } from "./queries";
 import { cached } from "../../../platform/cache/cache";
 import { LOOKUP_TAG, LOOKUP_TTL } from "../../../platform/cache/tags";
 
@@ -14,12 +14,22 @@ const hash = (value: string) => createHash("sha256").update(value).digest("base6
 // The tree's version (the L8 assessment): a hash of the latest updatedAt and the row count. Locations are never hard
 // deleted and a soft delete or a restore bumps updatedAt, so any change gives a new version; the seed bumps it too when
 // it writes an outline. Cached, and forgotten whenever a location is written (the seed's raw writes forget it by hand).
-export const treeVersion = () =>
-  cached("locations:version", { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.locations] }, async () => {
-    const [row] = await prisma.$queryRaw<{ latest: Date | null; count: number }[]>`
-      SELECT max("updatedAt") AS "latest", count(*)::int AS "count" FROM "Location"`;
-    return hash(`${row?.latest?.toISOString() ?? "none"}:${String(row?.count ?? 0)}`);
-  });
+//
+// SHAPE is part of it: raise it when the response gains or loses a field, or browsers holding the old one would be told
+// it's unchanged (304) until a location is next written.
+const SHAPE = 2;
+export const treeVersion = async () => {
+  const rows = await cached(
+    "locations:version",
+    { ttl: LOOKUP_TTL, tags: [LOOKUP_TAG.locations] },
+    async () => {
+      const [row] = await prisma.$queryRaw<{ latest: Date | null; count: number }[]>`
+        SELECT max("updatedAt") AS "latest", count(*)::int AS "count" FROM "Location"`;
+      return hash(`${row?.latest?.toISOString() ?? "none"}:${String(row?.count ?? 0)}`);
+    },
+  );
+  return hash(`${String(SHAPE)}:${rows}`);
+};
 
 interface Built {
   version: string;
@@ -46,10 +56,12 @@ const build = async (version: string): Promise<Built> => {
         latitude: true,
         longitude: true,
         radius: true,
+        flexible: true,
       },
     }),
     boundariesOf("live"),
   ]);
+  const pins = await withBoundary(rows.filter((row) => row.flexible).map((row) => row.id));
 
   const outlines: SiteLocationOutlines = {
     data: [...boundaries].map(([id, boundary]) => ({ id, boundary })),
@@ -69,6 +81,8 @@ const build = async (version: string): Promise<Built> => {
         row.latitude !== null && row.longitude !== null && row.radius !== null
           ? { latitude: Number(row.latitude), longitude: Number(row.longitude), radius: row.radius }
           : null,
+      flexible: row.flexible,
+      pin: pins.get(row.id) ?? null,
     })),
     outlinesVersion,
   };

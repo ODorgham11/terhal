@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 import { useLocale } from "next-intl";
 import { MotionConfig } from "motion/react";
 import { Direction } from "radix-ui";
+import type { ContactChannel } from "@terhal/contracts";
 import { Toaster } from "@/components/ui/Toast";
 import { directionOf } from "@/i18n/locales";
 import type { Audience } from "@/lib/api";
 import { useSeededAnswer, useSignedOutWatcher } from "@/lib/session/sessions";
+import { GuestCodesProvider } from "./GuestCodes";
 import { PrelaunchProvider } from "./Prelaunch";
 import { QueryProvider } from "./QueryProvider";
 
@@ -67,16 +69,18 @@ export const StaffProviders = ({
 // header and the account pages render signed in or out from the start instead of flickering through loading.
 export const SiteProviders = ({
   prelaunch,
+  guestCodes,
   sessions,
   children,
 }: {
   prelaunch: boolean;
+  guestCodes: ContactChannel;
   sessions: SiteSessions;
   children: ReactNode;
 }) => (
   <HostProviders audiences={["customer"]} prelaunch={prelaunch}>
     <SiteSessionSeed sessions={sessions} />
-    {children}
+    <GuestCodesProvider channel={guestCodes}>{children}</GuestCodesProvider>
   </HostProviders>
 );
 

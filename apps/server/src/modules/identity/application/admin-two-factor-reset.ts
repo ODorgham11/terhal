@@ -134,7 +134,7 @@ export const startTwoFactorSetup = async (token: string, ipAddress: string | nul
 
   if (admin.pendingTotpSecret) {
     const secret = decrypt(admin.pendingTotpSecret);
-    return { uri: getTotpUri(secret, admin.email), secret };
+    return { uri: getTotpUri(secret, admin.email, "admin"), secret };
   }
 
   const secret = createTotpSecret();
@@ -168,7 +168,7 @@ export const startTwoFactorSetup = async (token: string, ipAddress: string | nul
   if (!stored.pendingTotpSecret) throw invalid();
 
   const current = decrypt(stored.pendingTotpSecret);
-  return { uri: getTotpUri(current, admin.email), secret: current };
+  return { uri: getTotpUri(current, admin.email, "admin"), secret: current };
 };
 
 // Makes the new authenticator the admin's once they've proven it works, and their password too, so the emailed link alone

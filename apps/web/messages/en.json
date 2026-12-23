@@ -69,6 +69,12 @@
       "forbiddenTitle": "You don't have access to this page",
       "forbiddenDescription": "Ask a colleague who manages the team to give you access.",
       "signOut": "Sign out"
+    },
+    "authenticator": {
+      "code": "Authentication code",
+      "codeHint": "The 6-digit code from your authenticator app.",
+      "qrLabel": "QR code for your authenticator app",
+      "manual": "Can't scan? Enter this key in the app instead:"
     }
   },
   "errors": {
@@ -138,6 +144,7 @@
       "CUSTOMER_NOT_AVAILABLE": "That customer doesn't exist or isn't active.",
       "TRIP_STATUS_CONFLICT": "This trip has moved on. Refresh to see where it stands.",
       "CALL_TO_CANCEL": "This trip is confirmed, so it can't be cancelled online. Please call us to cancel it.",
+      "RETURN_NOT_REPRICEABLE": "The return trip can't take a new price any more, so nothing was cancelled. Check it and try again.",
       "PRICE_NOT_ACCEPTED": "The customer has to accept the price before the trip can be confirmed.",
       "ASSIGNMENT_REQUIRED": "Assign a driver and a vehicle, or an office, before starting the trip.",
       "ASSIGNEE_BUSY": "That driver or vehicle is already on a trip in progress.",
@@ -209,7 +216,6 @@
       "companies": "For companies",
       "help": "Help",
       "myTrips": "My trips",
-      "cancellation": "Cancellation policy",
       "talk": "Talk to us",
       "rights": "© {year} Terhal. All rights reserved.",
       "operatedBy": "Operated by",
@@ -278,10 +284,8 @@
           "bodyPlain": "We confirm by email and send the driver and car details before pickup."
         }
       },
-      "testimonial": {
-        "quote": "“Our flight landed two hours late and the driver was still there, smiling, with water in the car. That is why we book Terhal for every family visit.”",
-        "by": "Nadia H. · Booked 14 trips",
-        "regions": "Where we drive",
+      "regions": {
+        "title": "Where we drive",
         "region": {
           "alexandria": "Alexandria",
           "cairo": "Cairo",
@@ -306,6 +310,7 @@
       "noResults": "We don't serve a place by that name yet.",
       "area": "Area",
       "district": "District",
+      "wholeGovernorate": "Anywhere in the governorate",
       "useMyLocation": "Use my location",
       "notCovered": "We don't pick up where you are yet.",
       "locateFailed": "We couldn't find where you are. Search for the place instead."
@@ -436,13 +441,11 @@
       "riderDetails": {
         "eyebrow": "Passenger",
         "title": "Who should the driver ask for?",
-        "body": "We send them the driver and car details on WhatsApp too.",
+        "body": "So the driver can reach them at pickup.",
         "name": "Their full name",
-        "phone": "Their WhatsApp number",
+        "phone": "Their phone number",
         "nameRequired": "Enter their name.",
-        "phoneRequired": "Enter a valid phone number.",
-        "bodyPlain": "So the driver can reach them at pickup.",
-        "phonePlain": "Their phone number"
+        "phoneRequired": "Enter a valid phone number."
       },
       "notes": {
         "eyebrow": "Notes (optional)",
@@ -450,6 +453,14 @@
         "body": "A flight number, a gate, a landmark near the pickup.",
         "placeholder": "Flight MS 781 lands at 14:05. We will wait by gate 2.",
         "skip": "Skip",
+        "address": {
+          "eyebrow": "Exact address",
+          "title": "Where exactly in {governorate}?",
+          "body": "The street, the building and a landmark nearby. We check it before we confirm your trip.",
+          "label": "Exact address in {governorate}",
+          "placeholder": "12 Fouad Street, second floor, opposite the bank.",
+          "required": "Write the exact address in {governorate} so the driver can find it."
+        },
         "chips": {
           "flight": {
             "label": "Flight number",
@@ -475,7 +486,9 @@
         "signUpHint": "Book faster next time and see all your trips.",
         "guest": "Continue as a guest",
         "guestHint": "Just your name and number. We verify it on WhatsApp.",
+        "guestHintEmail": "Just your name, number and email. We send a code to your email.",
         "required": "Choose how to book.",
+        "bodyEmail": "Either way, you get updates by email.",
         "bodyPlain": "Sign in or make an account to book, and keep your trips in one place."
       },
       "guest": {
@@ -485,19 +498,23 @@
         "nameRequired": "Enter at least 2 letters.",
         "contactTitle": "How can we reach you?",
         "contactBody": "We send a code to this number on WhatsApp, then your booking details by email.",
+        "contactBodyEmail": "We send a code to your email, then your booking details. Your number is for the driver.",
+        "phone": "Phone number",
         "whatsapp": "WhatsApp number",
         "email": "Email",
         "phoneRequired": "Enter a valid phone number.",
         "emailRequired": "Enter a valid email address.",
         "sendCode": "Send code",
         "codeTitle": "Enter the code we sent you.",
-        "codeBody": "We sent a 6-digit code to <phone></phone> on WhatsApp.",
+        "codeBody": "We sent a 6-digit code to <to></to> on WhatsApp.",
+        "codeBodyEmail": "We sent a 6-digit code to <to></to>. If you don't see it, check your spam folder.",
         "code": "Code",
         "codeRequired": "Enter the 6-digit code.",
         "verify": "Verify",
         "resend": "Resend code",
         "resent": "We sent you a new code.",
-        "changeNumber": "Change number"
+        "changeNumber": "Change number",
+        "changeEmail": "Change email"
       },
       "review": {
         "eyebrow": "Review",
@@ -588,8 +605,6 @@
       "bodyRequestedPlain": "We'll send you a price for this route to accept. Once you accept it, we confirm by email."
     },
     "auth": {
-      "quote": "“The driver was waiting at arrivals with my name. That's all I wanted after a long flight.”",
-      "quoteBy": "Mona S., Borg El Arab to Smouha",
       "back": "Back",
       "continue": "Continue",
       "code": {
@@ -737,22 +752,27 @@
       "declineConfirm": "Decline and cancel",
       "keep": "Keep booking",
       "helpTitle": "Need to change something?",
-      "helpBody": "Call or message us and we update the trip for you.",
+      "helpTitleDone": "Need help with this trip?",
+      "helpBody": "Call or message us and we'll update the trip for you.",
       "messageUs": "Message us on WhatsApp",
       "cancel": "Cancel this trip",
       "cancelFree": "Free while the trip is waiting for confirmation.",
       "callToCancel": "The trip is confirmed. To cancel it, call or message us.",
       "cancelTitle": "Cancel this booking?",
+      "cancelTitleReturnOnly": "Cancel the return trip?",
       "cancelBody": "The trip is cancelled and the driver is not sent.",
       "cancelBodyReturn": "This cancels the whole booking, the return trip included.",
+      "cancelBodyReturnOnly": "Only the return trip is cancelled. The outbound trip stays as it is.",
       "cancelReason": "Why are you cancelling?",
       "cancelConfirm": "Cancel booking",
+      "cancelConfirmReturnOnly": "Cancel return trip",
       "cancelled": "The booking is cancelled.",
+      "cancelledReturn": "The return trip is cancelled.",
       "cancelledTitle": "This trip is cancelled.",
       "cancelledBody": "Book again any time, or message us if this is a mistake.",
       "priceRequestedBodyPlain": "We're pricing this trip and will send you a price to accept.",
       "callUs": "Call us",
-      "helpBodyPlain": "Call us and we update the trip for you.",
+      "helpBodyPlain": "Call us and we'll update the trip for you.",
       "callToCancelPlain": "The trip is confirmed. To cancel it, call us."
     },
     "account": {
@@ -919,6 +939,7 @@
       "stopFrom": "From",
       "stopTo": "Until",
       "expenses": "Expenses you paid",
+      "noFee": "No driver fee yet. Add an expense of type “Driver fee”, or the driver earns nothing for this trip.",
       "addExpense": "Add an expense",
       "expense": "Expense {number}",
       "expenseType": "Type",
@@ -989,6 +1010,7 @@
       "removed": "Trip taken out"
     },
     "runForm": {
+      "noFee": "No driver fee yet. Add it to the expenses of one of the trips, or the driver earns nothing for this run.",
       "title": "Your report for the outing",
       "dropoffMileage": "Odometer at drop-off",
       "tripExpenses": "Expenses for this trip only",
@@ -1044,6 +1066,18 @@
         "description": "Use your staff email and password.",
         "forgotPassword": "Forgot password?",
         "submit": "Sign in"
+      },
+      "twoFactor": {
+        "codeTitle": "Enter your code",
+        "codeDescription": "Open your authenticator app and enter the code it shows for Terhal.",
+        "verify": "Sign in",
+        "lostPhone": "Lost your phone? Ask a Terhal admin to reset your two-factor.",
+        "setupTitle": "Set up your authenticator",
+        "setupDescription": "With your access, every sign-in asks for a code from an authenticator app, such as Google Authenticator. Scan this code with the app, then enter the 6 digits it shows.",
+        "oldEntry": "Added Terhal to the app before? Delete the old entry first. It no longer works.",
+        "finish": "Finish and sign in",
+        "back": "Use a different account",
+        "toSignIn": "Go to sign in"
       },
       "forgotPassword": {
         "title": "Reset your password",
@@ -1215,6 +1249,7 @@
         "copied": "Code copied",
         "cancel": "Cancel",
         "loading": "Loading…",
+        "leftBehind": "Its outbound trip was cancelled. This trip costs {oneWay} on its own; it's charged {current}.",
         "returnTripUnlink": "Unlink",
         "actions": {
           "proposePrice": "Propose a price",
@@ -1324,11 +1359,14 @@
         "booker": {
           "title": "Booker",
           "phone": "Phone",
-          "email": "Email"
+          "email": "Email",
+          "phoneUnverified": "Phone not verified.",
+          "phoneUnverifiedCall": "Phone not verified. Call before confirming."
         },
         "price": {
           "title": "Price",
           "requested": "Price requested",
+          "declined": "Price declined",
           "paid": "Paid",
           "states": {
             "QUOTED": "From the price list",
@@ -1375,6 +1413,16 @@
           "note": "Note",
           "keep": "Keep trip",
           "submit": "Cancel trip",
+          "returnTrip": {
+            "checking": "Checking the return trip's price…",
+            "keeps": "The return {code} keeps its price of {current}. On its own it costs {oneWay}.",
+            "reprice": "Change the return to {oneWay}",
+            "asksCustomer": "The customer will be asked to accept the new price.",
+            "atOnce": "Applies at once. Untick it if you agreed another price with the customer.",
+            "paid": "The return is marked as paid. If its price changes, collect the difference: {difference}.",
+            "confirmed": "The return is confirmed, so its price stays. Call the customer if it needs to change.",
+            "unknown": "We couldn't check the return trip's price. If you cancel now, it stays as it is."
+          },
           "reasons": {
             "CUSTOMER_REQUEST": "The customer asked",
             "NO_SHOW": "The passenger didn't show up",
@@ -1451,7 +1499,12 @@
         "completeTrip": {
           "title": "Complete this trip?",
           "description": "The driver's fee and the expenses they paid, less the cash they collected, are written to their ledger.",
-          "officeDescription": "The trip is marked completed."
+          "officeDescription": "The trip is marked completed.",
+          "noFee": "No driver fee is recorded. {driver} earns nothing for this trip.",
+          "feeUnknown": "We couldn't check whether this run has a driver fee. If it has none, {driver} earns nothing for it.",
+          "checkAgain": "Check again",
+          "withoutFee": "Complete without a fee",
+          "addFee": "Add the fee"
         },
         "reopenTrip": {
           "title": "Reopen this trip?",
@@ -2531,8 +2584,6 @@
     "title": "Admin panel",
     "signOut": "Sign out",
     "auth": {
-      "code": "Authentication code",
-      "codeHint": "The 6-digit code from your authenticator app.",
       "signIn": {
         "title": "Sign in to the admin panel",
         "description": "Admins set up the company's staff accounts.",
@@ -2549,8 +2600,6 @@
         "next": "Continue",
         "authenticatorTitle": "Set up your authenticator",
         "authenticatorDescription": "Every sign-in asks for a code from an authenticator app, such as Google Authenticator or 1Password. Scan this code with it, then enter the 6 digits it shows.",
-        "qrLabel": "QR code for your authenticator app",
-        "manual": "Can't scan? Enter this key in the app instead:",
         "finish": "Create account",
         "back": "Back",
         "expiredTitle": "This invitation can't be used",
@@ -2562,7 +2611,21 @@
       "title": "Staff",
       "description": "Who can use the staff dashboard, and what each can do.",
       "firstTitle": "No staff yet",
-      "firstBody": "Invite the first staff member with team access. They can then invite everyone else from the dashboard's Team page."
+      "firstBody": "Invite the first staff member with team access. They can then invite everyone else from the dashboard's Team page.",
+      "twoFactor": {
+        "column": "Two-factor",
+        "on": "On",
+        "notSetUp": "Not set up",
+        "notNeeded": "Not needed",
+        "reset": {
+          "action": "Reset two-factor",
+          "title": "Reset two-factor for {name}?",
+          "description": "They're signed out everywhere, and set up a new authenticator the next time they sign in. Use this when they lose their phone, once you're sure it's them asking.",
+          "submit": "Reset two-factor",
+          "done": "Two-factor was reset for {name}.",
+          "emailFailed": "Two-factor was reset, but the email to {name} couldn't be sent. Tell them yourself."
+        }
+      }
     },
     "admins": {
       "title": "Admins",

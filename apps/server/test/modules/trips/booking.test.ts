@@ -4,6 +4,7 @@ import { resetDatabase } from "../../support/database";
 import { SITE_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
 import {
+  act,
   book,
   bookedTrip,
   booking,
@@ -13,7 +14,9 @@ import {
   pins,
   signedInCustomer,
   tripWorld,
+  tripsStaff,
   verifiedGuest,
+  type Agent,
   type Booked,
   type TripBody,
   type TripWorld,
@@ -337,6 +340,316 @@ describe("booking on the site", () => {
       code: "PICKUP_TIME_INVALID",
       reason: "BEFORE_OUTBOUND",
       leg: "return",
+    });
+  });
+});
+
+// The whole of Alexandria to Degla, for a customer who picked the governorate by name.
+describe("booking a whole governorate on the site", () => {
+  let world: TripWorld;
+  let agent: Agent;
+  const address = "12 Fouad Street, second floor";
+  beforeEach(async () => {
+    world = await tripWorld();
+    agent = (await signedInCustomer()).agent;
+    await prisma.location.update({
+      where: { id: world.alexandria.id },
+      data: { flexible: true },
+    });
+    const row = { classId: world.economy.id, car: "SEDAN" as const };
+    await prisma.pricing.createMany({
+      data: [
+        { ...row, fromId: world.alexandria.id, toId: world.degla.id, price: "1000" },
+        { ...row, fromId: world.degla.id, toId: world.alexandria.id, price: "900" },
+      ],
+    });
+  });
+
+  // Named with a pin of the client's own choosing: Smouha, a dearer area.
+  const alexandria = () => ({ ...pins.smouha, locationId: world.alexandria.id });
+  const whole = (overrides: Record<string, unknown> = {}) =>
+    booking(world, {
+      pickup: alexandria(),
+      dropoff: pins.degla,
+      expectedPrice: "1000",
+      notes: address,
+      ...overrides,
+    });
+  const spots = async (id: string) => {
+    const trip = await prisma.trip.findUniqueOrThrow({ where: { id } });
+    return {
+      pickup: [trip.pickupId, trip.pickupLatitude.toNumber(), trip.pickupLongitude.toNumber()],
+      dropoff: [trip.dropoffId, trip.dropoffLatitude.toNumber(), trip.dropoffLongitude.toNumber()],
+    };
+  };
+
+  it("stores the governorate's own pin, not the one sent, and the address", async () => {
+    const response = await book(agent, whole());
+    expect(response.status).toBe(201);
+    const { trip } = await json<Booked>(response);
+    expect(trip).toMatchObject({
+      status: "PENDING",
+      totalPrice: "1000.00",
+      pickup: { id: world.alexandria.id, nameEn: "Alexandria" },
+      notes: address,
+    });
+    expect(await spots(trip.id)).toEqual({
+      pickup: [world.alexandria.id, 31.2, 29.9],
+      dropoff: [world.degla.id, pins.degla.latitude, pins.degla.longitude],
+    });
+  });
+
+  it("takes the return back to the whole governorate, at its pin", async () => {
+    const response = await book(
+      agent,
+      whole({ return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "900" } }),
+    );
+    expect(response.status).toBe(201);
+    const { returnTrip } = await json<Booked>(response);
+    expect(await spots(returnTrip?.id ?? "")).toEqual({
+      pickup: [world.degla.id, pins.degla.latitude, pins.degla.longitude],
+      dropoff: [world.alexandria.id, 31.2, 29.9],
+    });
+  });
+
+  it("needs the exact address in the notes, whichever end or leg names it", async () => {
+    const requests = [
+      whole({ notes: undefined }),
+      whole({ notes: "   " }),
+      whole({ pickup: pins.degla, dropoff: alexandria(), notes: undefined }),
+      booking(world, {
+        return: {
+          pickupDate: pickupIn(72).toISOString(),
+          pickup: alexandria(),
+          expectedPrice: "1000",
+        },
+      }),
+    ];
+    for (const request of requests) {
+      const response = await book(agent, request);
+      expect(response.status).toBe(400);
+      expect(await problem(response)).toMatchObject({
+        code: "VALIDATION_FAILED",
+        errors: [{ path: "notes" }],
+      });
+    }
+    expect(await prisma.trip.count()).toBe(0);
+  });
+
+  it("stores its pin for a return that alone names it, however far the pin sent", async () => {
+    const far = (pin: { latitude: number; longitude: number }) => ({
+      ...pin,
+      locationId: world.alexandria.id,
+    });
+    const own = [world.alexandria.id, 31.2, 29.9];
+    const degla = [world.degla.id, pins.degla.latitude, pins.degla.longitude];
+    // The return starts somewhere else: anywhere in Alexandria, sent with a pin in the sea.
+    const from = await book(
+      agent,
+      booking(world, {
+        notes: address,
+        return: {
+          pickupDate: pickupIn(72).toISOString(),
+          pickup: far(pins.sea),
+          dropoff: pins.degla,
+          expectedPrice: "1000",
+        },
+      }),
+    );
+    expect(from.status).toBe(201);
+    const first = await json<Booked>(from);
+    expect(await spots(first.returnTrip?.id ?? "")).toEqual({ pickup: own, dropoff: degla });
+
+    // And ends somewhere else, with a pin in Cairo. Another customer: one may only have 3 trips waiting.
+    const to = await book(
+      (await signedInCustomer()).agent,
+      booking(world, {
+        pickup: pins.smouha,
+        dropoff: pins.degla,
+        expectedPrice: "1400",
+        notes: address,
+        return: {
+          pickupDate: pickupIn(72).toISOString(),
+          dropoff: far(pins.cairoOnly),
+          expectedPrice: "900",
+        },
+      }),
+    );
+    expect(to.status).toBe(201);
+    const second = await json<Booked>(to);
+    expect(await spots(second.returnTrip?.id ?? "")).toEqual({ pickup: degla, dropoff: own });
+  });
+
+  it("takes no white space, null or missing notes for an address", async () => {
+    const requests = [
+      whole({ notes: "" }),
+      whole({ notes: "\n\t \n" }),
+      whole({ notes: "\u00a0\u3000" }),
+      whole({ notes: null }),
+      booking(world, {
+        return: {
+          pickupDate: pickupIn(72).toISOString(),
+          dropoff: alexandria(),
+          expectedPrice: "900",
+        },
+      }),
+    ];
+    for (const request of requests) {
+      const response = await book(agent, request);
+      expect(response.status).toBe(400);
+      expect(await problem(response)).toMatchObject({
+        code: "VALIDATION_FAILED",
+        errors: [{ path: "notes" }],
+      });
+    }
+    expect(await prisma.trip.count()).toBe(0);
+  });
+
+  it("charges the governorate's price for a dearer district, until staff read the address", async () => {
+    // Smouha to Degla is 1400; the whole of Alexandria to Degla is 1000.
+    const dearer = await book(agent, whole({ expectedPrice: "1400" }));
+    expect(dearer.status).toBe(409);
+    expect(await problem(dearer)).toMatchObject({ code: "PRICE_CHANGED", price: "1000.00" });
+
+    const notes = "5 Victor Emanuel Square, Smouha";
+    const { trip } = await json<Booked>(await book(agent, whole({ notes })));
+    expect(trip).toMatchObject({ status: "PENDING", priceState: "QUOTED" });
+
+    const { agent: staff } = await tripsStaff();
+    const seen = await staff.request(`/v1/staff/trips/${trip.id}`);
+    expect(await json<TripBody>(seen)).toMatchObject({ notes });
+    expect((await act(staff, trip.id, "price", { totalPrice: "1400" })).status).toBe(200);
+    const early = await act(staff, trip.id, "confirm");
+    expect(await problem(early)).toMatchObject({ code: "PRICE_NOT_ACCEPTED" });
+    const accepted = await agent.request(`/v1/site/trips/${trip.id}/price/accept`, {
+      method: "POST",
+      json: { expectedPrice: "1400.00" },
+    });
+    expect(accepted.status).toBe(200);
+    expect((await act(staff, trip.id, "confirm")).status).toBe(200);
+  });
+
+  it("books on request a governorate without a price, whatever the district in its pin costs", async () => {
+    await prisma.location.update({ where: { id: world.cairo.id }, data: { flexible: true } });
+    // Smouha to Degla has a price; Smouha to the whole of Cairo has none.
+    const response = await book(
+      agent,
+      booking(world, {
+        pickup: pins.smouha,
+        dropoff: { ...pins.degla, locationId: world.cairo.id },
+        expectedPrice: undefined,
+        notes: address,
+      }),
+    );
+    expect(response.status).toBe(201);
+    const { trip } = await json<Booked>(response);
+    expect(trip).toMatchObject({
+      priceState: "REQUESTED",
+      totalPrice: null,
+      dropoff: { id: world.cairo.id },
+    });
+  });
+
+  it("holds a guest to the same address and pin", async () => {
+    const { agent: guest } = await verifiedGuest();
+    const blank = await book(guest, whole({ notes: "  " }));
+    expect(blank.status).toBe(400);
+    const response = await book(guest, whole());
+    expect(response.status).toBe(201);
+    const { trip } = await json<Booked>(response);
+    expect((await spots(trip.id)).pickup).toEqual([world.alexandria.id, 31.2, 29.9]);
+  });
+
+  it("refuses one that isn't flexible, and prices a place by its pin without notes", async () => {
+    await prisma.location.update({
+      where: { id: world.alexandria.id },
+      data: { flexible: false },
+    });
+    const refused = await book(agent, whole());
+    expect(refused.status).toBe(422);
+    expect(await problem(refused)).toMatchObject({ code: "LOCATION_NOT_FLEXIBLE" });
+
+    const { trip } = await bookedTrip(agent, world);
+    expect(trip).toMatchObject({ totalPrice: "1500.00", notes: null });
+  });
+
+  it("refuses a deleted governorate, and the same one at both ends", async () => {
+    const same = await book(agent, whole({ dropoff: alexandria() }));
+    expect(same.status).toBe(422);
+    expect(await problem(same)).toMatchObject({ code: "QUOTE_SAME_PLACE" });
+
+    await prisma.location.update({
+      where: { id: world.alexandria.id },
+      data: { deletedAt: new Date(), deletedWithId: world.alexandria.id },
+    });
+    const deleted = await book(agent, whole());
+    expect(deleted.status).toBe(422);
+    expect(await problem(deleted)).toMatchObject({ code: "LOCATION_NOT_FLEXIBLE" });
+    expect(await prisma.trip.count()).toBe(0);
+  });
+
+  // The route the pre-launch testing used: a round trip between two whole governorates, then its outbound cancelled.
+  it("offers the one-way price for a round trip between whole governorates", async () => {
+    await prisma.location.update({ where: { id: world.cairo.id }, data: { flexible: true } });
+    const row = {
+      classId: world.economy.id,
+      car: "SEDAN" as const,
+      price: "1700",
+      roundTripPrice: "3050",
+    };
+    await prisma.pricing.createMany({
+      data: [
+        { ...row, fromId: world.alexandria.id, toId: world.cairo.id },
+        { ...row, fromId: world.cairo.id, toId: world.alexandria.id },
+      ],
+    });
+    const { trip, returnTrip } = await json<Booked>(
+      await book(
+        agent,
+        whole({
+          dropoff: { ...pins.degla, locationId: world.cairo.id },
+          expectedPrice: "1700",
+          return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1350" },
+        }),
+      ),
+    );
+    const back = returnTrip?.id ?? "";
+    const booked = await spots(back);
+    expect(booked).toEqual({
+      pickup: [world.cairo.id, 30, 31.25],
+      dropoff: [world.alexandria.id, 31.2, 29.9],
+    });
+
+    const { agent: staff } = await tripsStaff();
+    const preview = await staff.request(`/v1/staff/trips/${trip.id}/cancel-preview`);
+    expect(await json(preview)).toMatchObject({
+      returnTrip: { id: back, currentPrice: "1350.00", oneWayPrice: "1700.00" },
+    });
+    const cancelled = await act(staff, trip.id, "cancel", {
+      reason: "NO_VEHICLE",
+      repriceReturn: true,
+    });
+    expect(cancelled.status).toBe(200);
+    expect(await prisma.trip.findUniqueOrThrow({ where: { id: back } })).toMatchObject({
+      status: "PENDING",
+      priceState: "PROPOSED",
+      notes: address,
+    });
+    expect(await spots(back)).toEqual(booked);
+  });
+
+  // Staff read the address and may correct the other end: the governorate end mustn't slide to a district.
+  it("stays on the whole governorate when staff change the other end", async () => {
+    const { trip } = await json<Booked>(await book(agent, whole()));
+    const { agent: staff } = await tripsStaff();
+    const edited = await staff.request(`/v1/staff/trips/${trip.id}`, {
+      method: "PATCH",
+      json: { dropoff: pins.maadiOnly },
+    });
+    expect(edited.status).toBe(200);
+    expect(await spots(trip.id)).toEqual({
+      pickup: [world.alexandria.id, 31.2, 29.9],
+      dropoff: [world.maadi.id, pins.maadiOnly.latitude, pins.maadiOnly.longitude],
     });
   });
 });

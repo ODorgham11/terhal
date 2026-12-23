@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
-import { Guest, GuestStart, GuestVerify, Phone } from "@terhal/contracts";
+import { Email, Guest, GuestStart, GuestVerify, Phone } from "@terhal/contracts";
 import type { Context } from "hono";
+import { env } from "../../../platform/config/env";
 import {
   GUEST_COOKIE_AUTH,
   clearGuestSession,
@@ -9,11 +10,12 @@ import {
   requireGuest,
   setGuestSession,
 } from "../../../platform/http/authenticate";
+import { guestKey } from "../../../platform/http/guest-identity";
 import { body, createRouter, json, problemResponse } from "../../../platform/http/router";
 import { createRateLimitKey, ipKey, rateLimit } from "../../../platform/rate-limit/rate-limit";
 import {
   currentGuest,
-  pendingGuestPhone,
+  pendingGuestIdentity,
   resendGuestCode,
   signOutGuest,
   startGuest,
@@ -34,10 +36,18 @@ const sessionKey = (scope: string) => (c: Context) => {
   return token ? createRateLimitKey(scope, "user", token) : undefined;
 };
 
-// Limits them per phone too, across every guest session started with it, so opening more sessions buys no more guesses.
-const phoneKey = (scope: string) => async (c: Context) => {
-  const phone = await pendingGuestPhone(guestToken(c));
-  return phone ? createRateLimitKey(scope, "identifier", phone) : undefined;
+// Limits them per contact the code went to as well, across every guest session started with it, so opening more sessions
+// buys no more guesses.
+const contactKey = (scope: string) => async (c: Context) => {
+  const identity = await pendingGuestIdentity(guestToken(c));
+  return identity ? createRateLimitKey(scope, "identifier", guestKey(identity)) : undefined;
+};
+
+// Limits starting per contact the code is about to go to. Only that one: typing someone's other contact mustn't use up
+// their limit.
+const startKeys = {
+  EMAIL: normalizedBodyKey("guest:start", "email", Email),
+  WHATSAPP: normalizedBodyKey("guest:start", "phone", Phone),
 };
 
 const start = createRoute({
@@ -46,13 +56,13 @@ const start = createRoute({
   tags,
   summary: "Continue as a guest",
   description:
-    "Starts a 30-day guest session (the cookie) and sends a 6-digit code to the phone on WhatsApp, to confirm it with /v1/site/guest/verify. Ends any guest session the browser already had.",
+    "Starts a 30-day guest session (the cookie) and sends a 6-digit code, to confirm with /v1/site/guest/verify. The code goes to the email, or to the phone on WhatsApp, as the environment is set up: `verifyBy` says which. Ends any guest session the browser already had.",
   middleware: [
     rateLimit({ limit: 10, windowMs: 60 * MINUTE, key: ipKey("guest:start") }),
     rateLimit({
       limit: 5,
       windowMs: 60 * MINUTE,
-      key: normalizedBodyKey("guest:start", "phone", Phone),
+      key: (c) => startKeys[env.GUEST_CODES](c),
     }),
   ] as const,
   request: body(GuestStart),
@@ -76,12 +86,13 @@ const verify = createRoute({
   method: "post",
   path: "/site/guest/verify",
   tags,
-  summary: "Confirm the guest's phone with the WhatsApp code",
-  description: "A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
+  summary: "Confirm the guest with the code we sent",
+  description:
+    "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
   middleware: [
     rateLimit({ limit: 20, windowMs: 15 * MINUTE, key: ipKey("guest:verify") }),
     rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: sessionKey("guest:verify") }),
-    rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: phoneKey("guest:verify") }),
+    rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: contactKey("guest:verify") }),
   ] as const,
   request: body(GuestVerify),
   security,
@@ -99,12 +110,13 @@ const resend = createRoute({
   method: "post",
   path: "/site/guest/verify/resend",
   tags,
-  summary: "Send a new code on WhatsApp",
-  description: "Replaces the previous code. Does nothing once the guest is verified.",
+  summary: "Send the guest a new code",
+  description:
+    "Replaces the previous code, sent the same way as the first. Does nothing once the guest is verified.",
   middleware: [
     rateLimit({ limit: 10, windowMs: 60 * MINUTE, key: ipKey("guest:verify:resend") }),
     rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: sessionKey("guest:verify:resend") }),
-    rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: phoneKey("guest:verify:resend") }),
+    rateLimit({ limit: 3, windowMs: 15 * MINUTE, key: contactKey("guest:verify:resend") }),
   ] as const,
   security,
   responses: {
@@ -124,7 +136,7 @@ const current = createRoute({
   responses: {
     200: { description: "The guest", ...json(Guest) },
     401: noSession,
-    403: problemResponse("VERIFICATION_REQUIRED: verify the WhatsApp code first."),
+    403: problemResponse("VERIFICATION_REQUIRED: verify the code first."),
   },
 });
 

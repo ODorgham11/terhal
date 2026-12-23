@@ -56,3 +56,27 @@ export const staffPasswordResetEmail = (link: string, locale: Locale) =>
           "This link can only be used once and expires in an hour. You'll be signed out on all your devices. If you didn't ask for this, you can ignore this email and your password stays the same.",
         ].join("\n"),
       };
+
+// To someone whose authenticator an admin cleared. No link: they sign in as usual and set up a new one there.
+export const staffTwoFactorResetEmail = (locale: Locale) =>
+  locale === "ar"
+    ? {
+        subject: "إعادة تعيين المصادقة الثنائية لحسابك في ترحال",
+        text: [
+          "أعاد أحد مسؤولي ترحال تعيين المصادقة الثنائية لحسابك في لوحة التحكم. توقف تطبيق المصادقة السابق عن العمل، وتم تسجيل خروجك من جميع أجهزتك.",
+          "",
+          "سجّل الدخول بكلمة مرورك كالمعتاد، وسنعرض لك خطوات إعداد تطبيق المصادقة من جديد إذا كان حسابك يتطلبه.",
+          "",
+          "إذا لم تطلب ذلك، فأخبر المسؤول عن فريقك فورًا.",
+        ].join("\n"),
+      }
+    : {
+        subject: "Your Terhal two-factor authentication was reset",
+        text: [
+          "A Terhal admin reset the two-factor authentication of your dashboard account. Your old authenticator has stopped working, and you've been signed out on all your devices.",
+          "",
+          "Sign in with your password as usual, and we'll show you how to set up an authenticator again if your account needs one.",
+          "",
+          "If you didn't ask for this, tell whoever manages your team right away.",
+        ].join("\n"),
+      };

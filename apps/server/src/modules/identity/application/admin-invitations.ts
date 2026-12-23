@@ -260,7 +260,7 @@ export const startTotpSetup = async (token: string, ipAddress: string | null) =>
 
   if (invitation.totpSecret) {
     const secret = decrypt(invitation.totpSecret);
-    return { uri: getTotpUri(secret, invitation.email), secret };
+    return { uri: getTotpUri(secret, invitation.email, "admin"), secret };
   }
 
   const secret = createTotpSecret();
@@ -294,7 +294,7 @@ export const startTotpSetup = async (token: string, ipAddress: string | null) =>
   if (!stored.totpSecret) throw invalid();
 
   const current = decrypt(stored.totpSecret);
-  return { uri: getTotpUri(current, invitation.email), secret: current };
+  return { uri: getTotpUri(current, invitation.email, "admin"), secret: current };
 };
 
 // Creates the admin account once they've proven their authenticator app works. The invitation is claimed in the same

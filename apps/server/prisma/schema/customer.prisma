@@ -86,8 +86,9 @@ model CustomerSession {
   @@index([customerId])
 }
 
-// Booking without an account. Guests confirm their phone number with a code sent to it on WhatsApp; every guest trip
-// booked with the same verified phone is theirs.
+// Booking without an account. Guests confirm one contact with a code sent to it: their email, or their phone on WhatsApp
+// (verifyBy, from the GUEST_CODES setting when they started). Every guest trip booked with that same confirmed contact is
+// theirs. The other contact is only what they typed, and proves nothing (platform/http/guest-identity.ts).
 model GuestSession {
   id String @id @default(cuid())
 
@@ -98,6 +99,10 @@ model GuestSession {
   locale    Locale @default(ar)
 
   tokenHash String @unique
+
+  // The contact the code goes to, for the life of the session. Always set by the app; the default is only for sessions
+  // from before it existed.
+  verifyBy VerificationMethod @default(WHATSAPP)
 
   verificationHash      String?
   verificationExpiresAt DateTime?
@@ -115,4 +120,5 @@ model GuestSession {
   updatedAt DateTime @updatedAt
 
   @@index([phone])
+  @@index([email])
 }
