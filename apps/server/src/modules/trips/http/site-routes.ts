@@ -44,7 +44,7 @@ const book = createRoute({
     "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.",
     "An end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.",
     "`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).",
-    "With `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.",
+    "With `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer, or per guest by the contact they confirmed.",
     "Send an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
   ].join("\n\n"),
   middleware: [
@@ -73,7 +73,7 @@ const list = createRoute({
   tags,
   summary: "List my trips",
   description:
-    "Newest pickup first. A customer sees the trips booked for them; a verified guest, every guest trip booked with the same verified email.",
+    "Newest pickup first. A customer sees the trips booked for them; a verified guest, every guest trip booked with the same confirmed contact (their email, or their phone on WhatsApp).",
   middleware: siteRead,
   security: siteSecurity,
   request: { query: ListSiteTrips },

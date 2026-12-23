@@ -15,6 +15,7 @@ import { resetRedis } from "../../support/redis";
 import {
   act,
   bookedTrip,
+  emailGuest,
   fleet,
   json,
   signedInCustomer,
@@ -196,6 +197,20 @@ describe("sending", () => {
     const { session, agent } = await verifiedGuest();
     await bookedTrip(agent, world);
     expect(await whatsappDeliveries(session.phone)).toHaveLength(1);
+  });
+
+  it("only emails a guest who confirmed their email: the phone they typed could be anyone's", async () => {
+    const { session, agent } = await emailGuest();
+    const { trip } = await bookedTrip(agent, world);
+    const { agent: staff } = await tripsStaff();
+    expect((await act(staff, trip.id, "confirm")).status).toBe(200);
+
+    expect(await whatsappDeliveries(session.phone)).toHaveLength(0);
+    expect(
+      await prisma.notificationDelivery.count({
+        where: { channel: "EMAIL", recipient: session.email },
+      }),
+    ).toBe(2);
   });
 
   it("sends a branded trip's messages from the brand's own number", async () => {

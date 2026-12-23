@@ -1,6 +1,5 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -243,17 +242,12 @@ export function RiderStep({ draft, update, next, back }: StepProps) {
 
 export function RiderDetailsStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.riderDetails");
-  const whatsapp = useWhatsApp();
   const [tried, setTried] = useState(false);
   const nameProblem = draft.clientName.trim().length < 2;
   const phoneProblem = !Phone.safeParse(draft.clientPhone).success;
   return (
     <StepForm onSubmit={() => (riderDetailsValid(draft) ? next() : setTried(true))}>
-      <StepHeading
-        eyebrow={t("eyebrow")}
-        title={t("title")}
-        body={t(whatsapp ? "body" : "bodyPlain")}
-      />
+      <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
       <div className="flex max-w-140 flex-col gap-4">
         <Field label={t("name")} error={tried && nameProblem ? t("nameRequired") : undefined}>
           <Input
@@ -265,10 +259,7 @@ export function RiderDetailsStep({ draft, update, next, back }: StepProps) {
             autoFocus
           />
         </Field>
-        <Field
-          label={t(whatsapp ? "phone" : "phonePlain")}
-          error={tried && phoneProblem ? t("phoneRequired") : undefined}
-        >
+        <Field label={t("phone")} error={tried && phoneProblem ? t("phoneRequired") : undefined}>
           <PhoneInput
             value={draft.clientPhone}
             onChange={(clientPhone) => update({ clientPhone })}

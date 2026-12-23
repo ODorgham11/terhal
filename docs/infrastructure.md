@@ -223,6 +223,15 @@ falls back to `true`. **Going live with WhatsApp** (once Meta verifies the
 business account) means changing `main`'s value to `false` in
 `deploy/deploy.sh` and releasing it to `main`.
 
+**Guests' booking codes go by email in both environments** (2026-12-23).
+`GUEST_CODES` is `EMAIL` or `WHATSAPP`. `deploy/deploy.sh` sets it once for
+both and writes it to `.env` next to `PRELAUNCH`; `deploy/compose.yml` gives
+it to the server, the worker and the web app, and falls back to `EMAIL`. The
+server refuses to start with any other value. To move guests to WhatsApp once
+Meta allows it, turn WhatsApp on first (above): with `PRELAUNCH` still `true`
+and `WHATSAPP` here, the site doesn't offer booking without an account.
+Guests who already confirmed keep the way they used.
+
 ---
 
 ## 5. Gotchas learned during setup (2026-11-15/16)
@@ -355,6 +364,19 @@ readiness plan (Section 9) is meant to land.
   ```sql
   UPDATE "StaffSession" SET "revokedAt" = now() WHERE "revokedAt" IS NULL;
   ```
+- **If guest codes by email are rolled back, end the sessions that used
+  them first.** The version from before it takes every confirmed guest's
+  phone as proven, so someone who confirmed only their email would see the
+  trips of whoever's phone they typed. Before the old version starts, run
+  this on that environment's database. The server caches session checks for
+  up to 2 minutes:
+  ```sql
+  UPDATE "GuestSession" SET "revokedAt" = now()
+  WHERE "verifyBy" = 'EMAIL' AND "revokedAt" IS NULL;
+  ```
+  Don't let the old version take guest bookings for long either: the trips
+  those sessions booked stay in the database, and it would show them to a
+  guest who confirms the same phone on WhatsApp.
 - Hostinger renewal on 2026-12-15: being renewed (2026-12-14).
 - The repo stays public (decided 2026-12-02): no secret, password or key
   goes in it.

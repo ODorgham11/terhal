@@ -71,17 +71,37 @@ after 5 wrong tries; only its HMAC (under `VERIFICATION_CODE_SECRET`) is stored.
 - **Password reset links go only to a verified email.** A customer who verified only their phone verifies their email
   from the account first.
 - **Guests verify their phone on WhatsApp.** A guest's trips, the pending trip cap and linked trips group guests by
-  their verified phone, not their email.
+  their verified phone, not their email. **Replaced** by
+  [A guest is the contact they confirmed](#a-guest-is-the-contact-they-confirmed-2026-12-23).
 - Codes go through the WhatsApp Cloud API directly (Meta, no reseller), with an approved Authentication template
   (`WHATSAPP_TEMPLATE`): Meta fixes its wording and adds a copy code button. Without the API configured, development logs
   the code; everywhere else the server refuses to start.
+
+### A guest is the contact they confirmed (2026-12-23)
+
+Replaces "Guests verify their phone on WhatsApp" above. Meta hasn't verified the business account yet, so codes can't go
+out on WhatsApp in production, and booking without an account was hidden there. Guests now confirm by email, and by
+WhatsApp again once that works.
+
+- **The privacy rule: a guest is identified by the contact their code was sent to, and by nothing else.** The other
+  contact is only what they typed, and could be a stranger's. It never decides which trips they see or answer, whose
+  pending cap or rate limits they count towards, which trips can be linked to theirs, or where a message goes.
+- **One place decides it:** `platform/http/guest-identity.ts`, from the session's channel (`GuestSession.verifyBy`) and
+  the contact on that channel. The channel is part of who they are: a guest confirmed by email and one confirmed on
+  WhatsApp never share trips, even with the same phone and email. Someone who used both keeps two separate lists.
+- **`GUEST_CODES`** (`EMAIL`, the default, or `WHATSAPP`) picks the channel for new sessions, on the server and in the
+  web app alike. A session keeps the channel it started with, so changing the setting never changes who somebody is or
+  where their next code goes. Sessions from before this are all `WHATSAPP`. The site offers booking without an account
+  unless codes go on WhatsApp while WhatsApp is hidden (`PRELAUNCH`).
+- **The phone stays required**, for the driver. With email it isn't verified: nothing is sent to it on WhatsApp, and the
+  trip's page in the dashboard says "Phone not verified. Call before confirming."
 
 ### Trip messages on WhatsApp (2026-11-29)
 
 Changes N2 (docs/domains.md) from a to b: messages go on WhatsApp **as well as** by email, not instead of it.
 
 - **Bookers** get every booker notice on WhatsApp too, once their phone is verified (a customer's `phoneVerifiedAt`, a
-  guest's verified session). An unverified phone gets email only, so a typo never reaches a stranger.
+  guest's session confirmed on WhatsApp). An unverified phone gets email only, so a typo never reaches a stranger.
 - **Staff** with `trips` and a phone on file get the notices that need someone soon on WhatsApp too: a new booking, a
   price requested, a cancellation (by the booker or automatically) and the unassigned trip two hours before pickup.
   Accepted or declined prices and submitted reports stay in the inbox. Staff messages always come from Terhal's number
@@ -612,8 +632,8 @@ Choices made building booking, the lifecycle, price on request, assignment and l
 - **Idempotency.** The `Idempotency-Key` header (8 to 100 characters) is required for site and staff bookings alike. The
   stored key is a hash of the key with the booker behind the request (customer, guest session or staff member), so two
   bookers never collide; only the outbound leg carries it. A first booking answers 201, a replay 200 with the same trips.
-- **The pending cap** counts a customer's pending trips, or a guest's across every verified session with the same email,
-  both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
+- **The pending cap** counts a customer's pending trips, or a guest's across every session that confirmed the same
+  contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.
 - **Pickup times.** The grid is checked in UTC: Cairo's offset is whole hours, so a quarter hour is the same in both. A
   return must pick up after its outbound (`BEFORE_OUTBOUND`). Staff edits have no time rule.

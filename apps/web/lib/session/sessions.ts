@@ -26,7 +26,7 @@ export type SessionState<User> =
   | { status: "signed-in"; user: User }
   // No session, or one that ended (expired, revoked, the account deactivated). `reason` is the API's code.
   | { status: "signed-out"; reason: ClientErrorCode }
-  // A guest who hasn't confirmed the emailed code yet.
+  // A guest who hasn't confirmed the code we sent yet.
   | { status: "unverified" }
   // The API couldn't be reached or failed: not the same as signed out, so offer a retry instead of sending them away.
   | { status: "error"; error: ApiError; retry: () => void };

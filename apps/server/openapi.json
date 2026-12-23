@@ -1894,6 +1894,14 @@
           "locale": {
             "$ref": "#/components/schemas/Locale"
           },
+          "verifyBy": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ],
+            "description": "Where this guest's codes go: the email, or the phone on WhatsApp. Once verified, that contact is who they are; the other is only what they typed."
+          },
           "verified": {
             "type": "boolean"
           },
@@ -1909,6 +1917,7 @@
           "phone",
           "email",
           "locale",
+          "verifyBy",
           "verified",
           "expiresAt"
         ]
@@ -6384,6 +6393,10 @@
               "trips"
             ],
             "description": "Set while the trip is done with others in one outing (a run)."
+          },
+          "phoneUnverified": {
+            "type": "boolean",
+            "description": "A guest booked it and confirmed their email, not their phone: it may be mistyped or someone else's, so call before confirming."
           }
         },
         "required": [
@@ -6424,7 +6437,8 @@
           "previousTrip",
           "returnTrip",
           "report",
-          "run"
+          "run",
+          "phoneUnverified"
         ]
       },
       "TripEvent": {
@@ -16140,7 +16154,7 @@
           "Guest"
         ],
         "summary": "Continue as a guest",
-        "description": "Starts a 30-day guest session (the cookie) and sends a 6-digit code to the phone on WhatsApp, to confirm it with /v1/site/guest/verify. Ends any guest session the browser already had.",
+        "description": "Starts a 30-day guest session (the cookie) and sends a 6-digit code, to confirm with /v1/site/guest/verify. The code goes to the email, or to the phone on WhatsApp, as the environment is set up: `verifyBy` says which. Ends any guest session the browser already had.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16224,7 +16238,7 @@
             }
           },
           "403": {
-            "description": "VERIFICATION_REQUIRED: verify the WhatsApp code first.",
+            "description": "VERIFICATION_REQUIRED: verify the code first.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16241,8 +16255,8 @@
         "tags": [
           "Guest"
         ],
-        "summary": "Confirm the guest's phone with the WhatsApp code",
-        "description": "A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
+        "summary": "Confirm the guest with the code we sent",
+        "description": "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
         "security": [
           {
             "guestCookie": []
@@ -16307,8 +16321,8 @@
         "tags": [
           "Guest"
         ],
-        "summary": "Send a new code on WhatsApp",
-        "description": "Replaces the previous code. Does nothing once the guest is verified.",
+        "summary": "Send the guest a new code",
+        "description": "Replaces the previous code, sent the same way as the first. Does nothing once the guest is verified.",
         "security": [
           {
             "guestCookie": []
@@ -22095,7 +22109,7 @@
           "Trips"
         ],
         "summary": "Book a trip",
-        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\nAn end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer or guest email.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
+        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\nAn end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer, or per guest by the contact they confirmed.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
         "security": [
           {
             "customerCookie": []
@@ -22217,7 +22231,7 @@
           "Trips"
         ],
         "summary": "List my trips",
-        "description": "Newest pickup first. A customer sees the trips booked for them; a verified guest, every guest trip booked with the same verified email.",
+        "description": "Newest pickup first. A customer sees the trips booked for them; a verified guest, every guest trip booked with the same confirmed contact (their email, or their phone on WhatsApp).",
         "security": [
           {
             "customerCookie": []

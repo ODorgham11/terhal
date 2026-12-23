@@ -17,6 +17,7 @@ import {
 import type { TripDetail, TripEvent } from "@terhal/contracts";
 import { Avatar } from "@/components/staff/Avatar";
 import { SectionCard } from "@/components/staff/SectionCard";
+import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { call, staffApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -274,6 +275,7 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
   const phoneLink = usePhoneLink();
   const bookers = useTranslations("staff.trips.booker");
   const [first = "", last] = trip.booker.name.split(" ");
+  const live = trip.status !== "CANCELLED" && trip.status !== "COMPLETED";
 
   return (
     <SectionCard title={t("title")}>
@@ -298,7 +300,13 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
           <div className="flex justify-between gap-4">
             <dt className="text-muted">{t("phone")}</dt>
             <dd dir="ltr">
-              <a {...phoneLink(trip.booker.phone)} className="text-foreground hover:underline">
+              {/* An unverified number may be a stranger's: a call, never a chat about the trip. */}
+              <a
+                {...(trip.phoneUnverified
+                  ? { href: `tel:${trip.booker.phone}` }
+                  : phoneLink(trip.booker.phone))}
+                className="text-foreground hover:underline"
+              >
                 {trip.booker.phone}
               </a>
             </dd>
@@ -313,6 +321,12 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
           </dd>
         </div>
       </dl>
+      {trip.phoneUnverified && live && (
+        <Alert
+          tone="warning"
+          title={t(trip.status === "PENDING" ? "phoneUnverifiedCall" : "phoneUnverified")}
+        />
+      )}
     </SectionCard>
   );
 }

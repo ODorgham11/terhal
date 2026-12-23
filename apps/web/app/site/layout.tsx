@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Fraunces, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { SiteProviders } from "@/components/providers/HostProviders";
+import { guestCodes } from "@/lib/guest-codes";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { siteSessions } from "@/lib/session/server";
 
@@ -54,14 +55,18 @@ export async function generateMetadata(): Promise<Metadata> {
 // terhal.co, the customer site (proxy.ts rewrites it here). Each part brings its own frame: (home) the site's, report/
 // the driver's.
 export default async function SiteLayout({ children }: LayoutProps<"/site">) {
-  const [prelaunch, sessions] = await Promise.all([isPrelaunch(), siteSessions()]);
+  const [prelaunch, codes, sessions] = await Promise.all([
+    isPrelaunch(),
+    guestCodes(),
+    siteSessions(),
+  ]);
   return (
     <>
       {/* globals.css sets the page in var(--font-plex) and headlines in var(--font-fraunces). React hoists this into <head>. */}
       <style href="font-plex" precedence="default">
         {`:root { --font-plex: ${plex.style.fontFamily}; --font-fraunces: ${fraunces.style.fontFamily}; }`}
       </style>
-      <SiteProviders prelaunch={prelaunch} sessions={sessions}>
+      <SiteProviders prelaunch={prelaunch} guestCodes={codes} sessions={sessions}>
         {children}
       </SiteProviders>
     </>

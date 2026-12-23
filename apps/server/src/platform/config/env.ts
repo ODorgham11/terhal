@@ -105,6 +105,11 @@ const schema = z
         .regex(/^v\d+\.\d+$/)
         .default("v23.0"),
     ),
+    // Where guests' codes go: their email, until Meta lets Terhal send codes on WhatsApp. The web app reads the same
+    // variable, so both must get the same value (deploy/compose.yml). A guest session keeps the channel it started with.
+    GUEST_CODES: blankIsUnset(
+      z.enum(["EMAIL", "WHATSAPP"], { error: "Expected EMAIL or WHATSAPP" }).default("EMAIL"),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.RESEND_KEY && !env.RESEND_EMAIL) {

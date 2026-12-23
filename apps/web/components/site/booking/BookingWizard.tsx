@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconX } from "@tabler/icons-react";
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useGuestCodes } from "@/components/providers/GuestCodes";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -98,13 +98,13 @@ export function BookingWizard() {
   const guest = useGuest();
   const [hash, go] = useHashStep();
   const quote = useQuote(draft);
-  const whatsapp = useWhatsApp();
+  const guestCodes = useGuestCodes();
 
   const settled = hash !== null && bookerSession.status !== "loading" && guest.status !== "loading";
   const state: BookerState = {
     booker: bookerSession.status === "signed-in" ? bookerSession.user : null,
     guestUnverified: guest.status === "unverified",
-    guests: whatsapp,
+    guests: guestCodes !== null,
   };
   const flow = flowOf(draft, state);
   const open = firstOpen(flow, draft, state);

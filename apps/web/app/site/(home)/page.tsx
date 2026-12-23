@@ -17,6 +17,7 @@ import { internalEndpoint } from "@/lib/api/server";
 import { contact, operator } from "@/lib/contact";
 import { siteRoutes } from "@/lib/session/routes";
 import { originOf } from "@/lib/seo";
+import { guestCodes } from "@/lib/guest-codes";
 import { isPrelaunch } from "@/lib/prelaunch";
 import { whatsappLink } from "@/lib/whatsapp";
 
@@ -71,6 +72,8 @@ export default async function SiteHome() {
   const classes = await tripClasses();
   // Before launch there's no WhatsApp: what would be a chat is a phone call.
   const whatsapp = !(await isPrelaunch());
+  // Guests whose code is emailed get everything by email, so updates on WhatsApp aren't promised to everyone.
+  const updatesOnWhatsApp = whatsapp && (await guestCodes()) === "WHATSAPP";
   const talk = whatsapp ? whatsappLink(contact.whatsapp) : `tel:${contact.phone}`;
 
   // Booking online is point to point, so a driver by the hour is arranged on WhatsApp (by phone before launch).
@@ -264,7 +267,7 @@ export default async function SiteHome() {
                   <p className="max-w-140 text-base leading-6 text-muted">
                     {step !== "meet"
                       ? t(`how.${step}.body`)
-                      : t(whatsapp ? "how.meet.body" : "how.meet.bodyPlain")}
+                      : t(updatesOnWhatsApp ? "how.meet.body" : "how.meet.bodyPlain")}
                   </p>
                 </div>
               </Reveal>

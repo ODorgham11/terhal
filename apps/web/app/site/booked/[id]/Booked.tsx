@@ -1,6 +1,6 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -25,7 +25,7 @@ import { siteRoutes } from "@/lib/session/routes";
 
 function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; guest: boolean }) {
   const t = useTranslations("site.booked");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const cars = useTranslations("site.cars");
   const locale = useLocale();
   const name = useLocalName();

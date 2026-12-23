@@ -276,7 +276,7 @@ export const lockBooking = async (tx: Prisma.TransactionClient, trip: Trip) => {
 
 // A trip the booker can see, or a 404.
 export const findVisible = async (booker: Booker, id: string) => {
-  const trip = await prisma.trip.findFirst({ where: { id, ...(await visibleTo(booker)) } });
+  const trip = await prisma.trip.findFirst({ where: { id, ...visibleTo(booker) } });
   if (!trip) throw tripNotFound();
   return trip;
 };

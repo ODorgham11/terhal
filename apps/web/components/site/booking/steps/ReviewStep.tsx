@@ -1,6 +1,6 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -70,7 +70,7 @@ export function ReviewStep({
   goTo: (step: StepId) => void;
 }) {
   const t = useTranslations("site.book.review");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const cars = useTranslations("site.cars");
   const book = useTranslations("site.book");
   const locale = useLocale();

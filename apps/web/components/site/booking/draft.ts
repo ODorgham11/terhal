@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { CarBody, TripPin } from "@terhal/contracts";
+import type { CarBody, ContactChannel, TripPin } from "@terhal/contracts";
 
 // A trip end as the customer picked it: a district or an area from the location list (its centre is the pin), or where
 // they are now (their own pin, named after the place that covers it), or anywhere in a flexible governorate (its pin
@@ -46,6 +46,8 @@ export type BookingDraft = {
   guestLastName: string;
   guestPhone: string;
   guestEmail: string;
+  // Where the guest's code went, once sent: the contact it confirms.
+  guestCodeSentTo: { via: ContactChannel; to: string } | null;
   // Made once per booking attempt and sent with every retry of it, so a retry never books twice.
   idempotencyKey: string;
 };
@@ -78,6 +80,7 @@ const fresh = (): BookingDraft => ({
   guestLastName: "",
   guestPhone: "",
   guestEmail: "",
+  guestCodeSentTo: null,
   idempotencyKey: crypto.randomUUID(),
 });
 

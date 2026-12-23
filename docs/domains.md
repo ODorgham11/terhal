@@ -359,6 +359,8 @@ choose.
 - a) A verified guest sees only the trips booked in this session.
 - b) A verified guest sees every guest trip booked with the same verified email (verification proves they own it).
   **(Recommended)** — someone who books twice from two devices, or comes back after 30 days, still finds their trips.
+  Since 2026-12-23 it's the contact they confirmed: the email, or the phone for a guest confirmed on WhatsApp
+  (`docs/decisions.md`, "A guest is the contact they confirmed").
 - c) b, plus a "find my booking" form: trip code + email → emailed code → session.
 
 ---
@@ -664,7 +666,7 @@ Suspend and reactivate are admin-panel only (X5 answer); staff only view.
 
 **U4. Guests in the customers list.**
 - a) No; guest trips are found through trip search (name, phone, code). **(Recommended)**
-- b) A separate "guests" list grouped by verified email.
+- b) A separate "guests" list grouped by the contact they confirmed.
 
 **U5. Customer self-service** (the identity module has no profile or password-change routes yet): edit name, change
 phone or email (re-verified), change password, list and end sessions.
@@ -944,7 +946,7 @@ When to switch to search plus coverage only: if the tree passes about 2,000 plac
 - **The booker answers.**
   - `POST /v1/site/trips/{id}/price/accept { expectedPrice }` accepts. `expectedPrice` must equal the current proposal, so a replaced proposal can't be accepted by mistake; otherwise `PRICE_CHANGED`.
   - `POST /v1/site/trips/{id}/price/decline { reason? }` cancels the trip, with the booker as the actor.
-  - Guests use the same routes through their verified session. Under B11 (b), a guest who comes back with the same verified email still finds the trip.
+  - Guests use the same routes through their verified session. Under B11 (b), a guest who comes back and confirms the same contact still finds the trip.
 - **T1 (confirming).** Staff can confirm only a `QUOTED` or `ACCEPTED` trip, and the CHECK above enforces it. After confirmation, editing `totalPrice` (B10, P4) needs no new acceptance.
 - **Expiry.** The T5 job also cancels `REQUESTED` and `PROPOSED` trips that are still pending at their pickup time.
 - **Return legs.** Each leg has its own price state. The site shows both legs together, and "Accept" accepts every proposed leg of the booking in one call. Declining the outbound leg cancels both, as in R3 a.
@@ -973,7 +975,7 @@ Anything not listed takes the recommended option.
 **B. Booking**
 - B1 a, B2 a, B3 a.
 - **B4 a**, with separate caps per luggage size. The placeholder numbers become named constants in contracts. **The real numbers are still needed.**
-- **B5: at most 3 PENDING trips** per customer or guest.
+- **B5: at most 3 PENDING trips** per customer or guest (by the contact they confirmed).
 - B6 a, B7 a, B8 b, B9 a, B10 a, B11 b.
 
 **T. Lifecycle**

@@ -149,7 +149,8 @@ What we gave up:
   the token is a keyed HMAC, so the database holds only its hash and a salt, and it stops working when the driver
   changes, staff replace it, or 7 days after pickup.
 - Guests book without an account: a session cookie (30 days, never extended) that's only usable once they confirm the
-  code emailed to them.
+  code sent to their email, or to their phone on WhatsApp (`GUEST_CODES`). That contact alone is who they are
+  (`platform/http/guest-identity.ts`).
 - Everything security relevant is written to the audit log, in the same transaction as the change it records.
 
 ## Failure handling

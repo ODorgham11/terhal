@@ -21,6 +21,7 @@ import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
 import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -244,7 +245,7 @@ function Details({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined 
 
 function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined }) {
   const t = useTranslations("site.trip");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const format = useSiteFormat();
   const errorMessage = useErrorMessage();
   const client = useQueryClient();

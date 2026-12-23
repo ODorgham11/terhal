@@ -17,7 +17,7 @@ export const BOOKING_LEAD_HOURS = 2;
 export const BOOKING_HORIZON_DAYS = 90;
 export const PICKUP_GRID_MINUTES = 15;
 
-// At most this many pending trips per customer, or per guest email (B5). Staff are unlimited.
+// At most this many pending trips per customer, or per guest, by the contact they confirmed (B5). Staff are unlimited.
 export const PENDING_TRIP_LIMIT = 3;
 
 // Another live trip of the same driver or vehicle this close to the pickup is a soft conflict (A3).
@@ -447,6 +447,10 @@ export const TripDetail = Trip.extend({
   report: TripReportSummary.nullable(),
   run: TripRun.nullable().meta({
     description: "Set while the trip is done with others in one outing (a run).",
+  }),
+  phoneUnverified: z.boolean().meta({
+    description:
+      "A guest booked it and confirmed their email, not their phone: it may be mistyped or someone else's, so call before confirming.",
   }),
 }).meta({ id: "TripDetail" });
 export type TripDetail = z.infer<typeof TripDetail>;

@@ -18,6 +18,7 @@ import { SESSION_TAG, SESSION_TTL } from "../cache/tags";
 import { hashToken } from "../crypto/tokens";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
+import { guestIdentity, guestIdentitySelect, type GuestIdentity } from "./guest-identity";
 
 // Each frontend reaches the API under its own host's /api (the edge Caddy sends terhal.co/api, dashboard.terhal.co/api and
 // admin.terhal.co/api to this server), so every cookie set here is host-only on the frontend that asked: the customer
@@ -343,8 +344,8 @@ export const requireCustomer = createMiddleware<{ Variables: { customer: Custome
 
 export interface GuestActor {
   guestSessionId: string;
-  // The verified phone: a guest sees every trip booked with it (trips/application/queries.ts, visibleTo).
-  phone: string;
+  // The contact they confirmed: a guest sees every trip booked with it (trips/application/queries.ts, visibleTo).
+  identity: GuestIdentity;
 }
 
 export const currentGuestSessionId = (c: Context) => (c.get("guest") as GuestActor).guestSessionId;
@@ -355,17 +356,24 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
   if (!token) throw unauthenticated();
 
   const tokenHash = hashToken(token);
-  const session = await sessionCheck("guest", tokenHash, async () => {
+  // "identity:" keeps these apart from what the version before guest identities cached, which held only a phone.
+  const session = await sessionCheck("guest", `identity:${tokenHash}`, async () => {
     const row = await prisma.guestSession.findUnique({
       where: { tokenHash },
-      select: { id: true, phone: true, verifiedAt: true, expiresAt: true, revokedAt: true },
+      select: {
+        id: true,
+        ...guestIdentitySelect,
+        verifiedAt: true,
+        expiresAt: true,
+        revokedAt: true,
+      },
     });
     // A guest's token is its own subject.
     return (
       row && {
         id: row.id,
         ownerId: tokenHash,
-        phone: row.phone,
+        identity: guestIdentity(row),
         verified: row.verifiedAt !== null,
         revoked: row.revokedAt !== null,
         expiresAt: row.expiresAt.getTime(),
@@ -382,7 +390,7 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
       detail: "Please verify your contact details first.",
     });
   }
-  return { guestSessionId: session.id, phone: session.phone };
+  return { guestSessionId: session.id, identity: session.identity };
 };
 
 export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } }>(
@@ -393,8 +401,7 @@ export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } 
 );
 
 // Who is booking on the customer site: a signed in customer or a verified guest.
-// A guest's phone comes along when it's already known (from the session), so it isn't read again.
-export type Booker = { customerId: string } | { guestSessionId: string; phone?: string };
+export type Booker = { customerId: string } | GuestActor;
 
 // For routes open to a customer or a verified guest. A customer's access cookie wins when both are there (someone who
 // booked as a guest and then signed in); without one, the guest session is checked.

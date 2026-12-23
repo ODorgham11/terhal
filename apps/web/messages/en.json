@@ -441,13 +441,11 @@
       "riderDetails": {
         "eyebrow": "Passenger",
         "title": "Who should the driver ask for?",
-        "body": "We send them the driver and car details on WhatsApp too.",
+        "body": "So the driver can reach them at pickup.",
         "name": "Their full name",
-        "phone": "Their WhatsApp number",
+        "phone": "Their phone number",
         "nameRequired": "Enter their name.",
-        "phoneRequired": "Enter a valid phone number.",
-        "bodyPlain": "So the driver can reach them at pickup.",
-        "phonePlain": "Their phone number"
+        "phoneRequired": "Enter a valid phone number."
       },
       "notes": {
         "eyebrow": "Notes (optional)",
@@ -488,7 +486,9 @@
         "signUpHint": "Book faster next time and see all your trips.",
         "guest": "Continue as a guest",
         "guestHint": "Just your name and number. We verify it on WhatsApp.",
+        "guestHintEmail": "Just your name, number and email. We send a code to your email.",
         "required": "Choose how to book.",
+        "bodyEmail": "Either way, you get updates by email.",
         "bodyPlain": "Sign in or make an account to book, and keep your trips in one place."
       },
       "guest": {
@@ -498,19 +498,23 @@
         "nameRequired": "Enter at least 2 letters.",
         "contactTitle": "How can we reach you?",
         "contactBody": "We send a code to this number on WhatsApp, then your booking details by email.",
+        "contactBodyEmail": "We send a code to your email, then your booking details. Your number is for the driver.",
+        "phone": "Phone number",
         "whatsapp": "WhatsApp number",
         "email": "Email",
         "phoneRequired": "Enter a valid phone number.",
         "emailRequired": "Enter a valid email address.",
         "sendCode": "Send code",
         "codeTitle": "Enter the code we sent you.",
-        "codeBody": "We sent a 6-digit code to <phone></phone> on WhatsApp.",
+        "codeBody": "We sent a 6-digit code to <to></to> on WhatsApp.",
+        "codeBodyEmail": "We sent a 6-digit code to <to></to>. If you don't see it, check your spam folder.",
         "code": "Code",
         "codeRequired": "Enter the 6-digit code.",
         "verify": "Verify",
         "resend": "Resend code",
         "resent": "We sent you a new code.",
-        "changeNumber": "Change number"
+        "changeNumber": "Change number",
+        "changeEmail": "Change email"
       },
       "review": {
         "eyebrow": "Review",
@@ -1354,7 +1358,9 @@
         "booker": {
           "title": "Booker",
           "phone": "Phone",
-          "email": "Email"
+          "email": "Email",
+          "phoneUnverified": "Phone not verified.",
+          "phoneUnverifiedCall": "Phone not verified. Call before confirming."
         },
         "price": {
           "title": "Price",

@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE, Locale } from "./locale";
 
 // Customers (accounts on the customer site) and guests (booking without one). Both confirm their contact details with a
 // 6-digit code: a customer by email or WhatsApp, whichever they choose at sign up (the other later, from their account),
-// a guest by WhatsApp.
+// a guest by whichever the environment is set up for (GUEST_CODES).
 
 // The language their emails are sent in. The API can't read the site's locale cookie (it's on another host), so the site
 // sends the visitor's language with sign up and guest start.
@@ -119,6 +119,10 @@ export const Guest = z
     phone: z.string(),
     email: z.string(),
     locale: Locale,
+    verifyBy: ContactChannel.meta({
+      description:
+        "Where this guest's codes go: the email, or the phone on WhatsApp. Once verified, that contact is who they are; the other is only what they typed.",
+    }),
     verified: z.boolean(),
     expiresAt: z.iso.datetime().meta({ description: "When the guest session ends." }),
   })
