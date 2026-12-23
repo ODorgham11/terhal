@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { IconArrowRight, IconCalendar, IconCar, IconCash, IconRoute } from "@tabler/icons-react";
+import type { SiteTrip } from "@terhal/contracts";
 import airport from "@/assets/site/airport.jpg";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { clearBookingDraft } from "@/components/site/booking/draft";
@@ -23,17 +24,83 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { call, siteApi } from "@/lib/api";
 import { siteRoutes } from "@/lib/session/routes";
 
+const useBookedTrip = (id: string | null) =>
+  useQuery({
+    queryKey: ["site", "trips", id],
+    queryFn: () => call(siteApi.trips[":id"].$get({ param: { id: id ?? "" } })),
+    enabled: id !== null,
+  });
+
+const useRoute = () => {
+  const locale = useLocale();
+  const name = useLocalName();
+  return (trip: SiteTrip) =>
+    `${name(trip.pickup)} ${locale === "ar" ? "←" : "→"} ${name(trip.dropoff)}`;
+};
+
+// One trip of the booking: its code, when, where, the car and the price. The way back has the same car as the way there,
+// so it isn't said twice.
+function TripSummary({ trip, isReturn = false }: { trip: SiteTrip; isReturn?: boolean }) {
+  const t = useTranslations("site.booked");
+  const cars = useTranslations("site.cars");
+  const name = useLocalName();
+  const route = useRoute();
+  const format = useSiteFormat();
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs text-muted">{t(isReturn ? "returnCode" : "code")}</span>
+          <span dir="ltr" className="text-lg font-semibold tracking-wide">
+            {trip.code}
+          </span>
+        </div>
+        <SiteStatusBadge status={trip.status} />
+      </div>
+      <ul className="flex flex-col gap-3 text-sm">
+        <li className="flex items-center gap-3">
+          <IconCalendar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+          {format.longWhen(trip.pickupDate)}
+        </li>
+        <li className="flex items-center gap-3">
+          <IconRoute aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+          {route(trip)}
+        </li>
+        {!isReturn && (
+          <li className="flex items-center gap-3">
+            <IconCar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+            {t("car", {
+              class: name(trip.class),
+              car: cars(trip.car),
+              passengers: trip.passengers,
+            })}
+          </li>
+        )}
+        <li className="flex items-center gap-3">
+          <IconCash aria-hidden className="size-4.5 text-accent" stroke={1.75} />
+          {trip.totalPrice
+            ? t("price", { price: format.price(trip.totalPrice) })
+            : t("priceRequested")}
+        </li>
+      </ul>
+    </>
+  );
+}
+
+// What both ways cost, once both have a price and neither is cancelled.
+const bothWays = (there: SiteTrip, back: SiteTrip) =>
+  there.totalPrice && back.totalPrice && there.status !== "CANCELLED" && back.status !== "CANCELLED"
+    ? Number(there.totalPrice) + Number(back.totalPrice)
+    : null;
+
 function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; guest: boolean }) {
   const t = useTranslations("site.booked");
   const whatsapp = useUpdatesOnWhatsApp();
-  const cars = useTranslations("site.cars");
-  const locale = useLocale();
   const name = useLocalName();
+  const route = useRoute();
   const format = useSiteFormat();
-  const trip = useQuery({
-    queryKey: ["site", "trips", id],
-    queryFn: () => call(siteApi.trips[":id"].$get({ param: { id } })),
-  });
+  const trip = useBookedTrip(id);
+  const returnTrip = useBookedTrip(trip.data?.returnTripId ?? null);
 
   // The draft is booked: forget it, so the next booking starts fresh.
   useEffect(() => clearBookingDraft(), []);
@@ -49,7 +116,13 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
   }
 
   const booked = trip.data;
-  const route = `${name(booked.pickup)} ${locale === "ar" ? "←" : "→"} ${name(booked.dropoff)}`;
+  const back = booked.returnTripId ? returnTrip.data : undefined;
+  const total = back ? bothWays(booked, back) : null;
+  const event = (leg: SiteTrip) => ({
+    trip: leg,
+    title: t("calendarTitle", { route: route(leg) }),
+    place: name(leg.pickup),
+  });
   return (
     <div className="flex max-w-140 flex-col gap-7">
       <motion.span
@@ -87,39 +160,24 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
         delay={0.2}
         className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 md:p-6"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-muted">{t("code")}</span>
-            <span dir="ltr" className="text-lg font-semibold tracking-wide">
-              {booked.code}
-            </span>
+        <TripSummary trip={booked} />
+        {booked.returnTripId && (
+          <div className="flex flex-col gap-4 border-t border-border pt-4">
+            {back ? (
+              <TripSummary trip={back} isReturn />
+            ) : returnTrip.isError ? (
+              <p className="text-sm">{t("returnBooked")}</p>
+            ) : (
+              <Skeleton className="h-28 w-full rounded-xl" />
+            )}
           </div>
-          <SiteStatusBadge status={booked.status} />
-        </div>
-        <ul className="flex flex-col gap-3 text-sm">
-          <li className="flex items-center gap-3">
-            <IconCalendar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
-            {format.longWhen(booked.pickupDate)}
-          </li>
-          <li className="flex items-center gap-3">
-            <IconRoute aria-hidden className="size-4.5 text-accent" stroke={1.75} />
-            {route}
-          </li>
-          <li className="flex items-center gap-3">
-            <IconCar aria-hidden className="size-4.5 text-accent" stroke={1.75} />
-            {t("car", {
-              class: name(booked.class),
-              car: cars(booked.car),
-              passengers: booked.passengers,
-            })}
-          </li>
-          <li className="flex items-center gap-3">
-            <IconCash aria-hidden className="size-4.5 text-accent" stroke={1.75} />
-            {booked.totalPrice
-              ? t("price", { price: format.price(booked.totalPrice) })
-              : t("priceRequested")}
-          </li>
-        </ul>
+        )}
+        {total !== null && (
+          <p className="flex items-baseline justify-between gap-3 border-t border-border pt-4">
+            <span className="text-sm font-medium">{t("total")}</span>
+            <span className="text-xl font-semibold">{format.price(total)}</span>
+          </p>
+        )}
       </Reveal>
       <Reveal delay={0.3} className="flex flex-wrap gap-3">
         <Button asChild size="lg" className="h-13 rounded-[10px]">
@@ -132,9 +190,9 @@ function BookedTrip({ id, firstName, guest }: { id: string; firstName: string; g
           variant="secondary"
           size="lg"
           className="h-13 rounded-[10px]"
-          onClick={() =>
-            downloadCalendar(booked, t("calendarTitle", { route }), name(booked.pickup))
-          }
+          // The return would be left out while it loads.
+          disabled={booked.returnTripId !== null && returnTrip.isPending}
+          onClick={() => downloadCalendar(back ? [event(booked), event(back)] : [event(booked)])}
         >
           {t("calendar")}
         </Button>
