@@ -76,7 +76,8 @@ export function ClassStep({ draft, update, next, back }: StepProps) {
   const format = useSiteFormat();
   const quote = useQuote(draft);
   const [tried, setTried] = useState(false);
-  const choices = classChoices(quote.data?.options ?? []);
+  const withReturn = draft.withReturn === true;
+  const choices = classChoices(quote.data?.options ?? [], withReturn);
   const chosen = choices.find((choice) => choice.id === draft.classId && choice.fits);
 
   return (
@@ -105,7 +106,7 @@ export function ClassStep({ draft, update, next, back }: StepProps) {
                     )
                   ) : null
                 }
-                metaHint={choice.fits && choice.from ? t("from") : null}
+                metaHint={choice.fits && choice.from ? t(withReturn ? "fromBoth" : "from") : null}
                 selected={draft.classId === choice.id}
                 disabled={!choice.fits}
                 onSelect={() => {

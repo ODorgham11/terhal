@@ -350,7 +350,7 @@
       "dropoff": {
         "eyebrow": "Drop-off",
         "title": "And where are you going?",
-        "body": "We cover Alexandria, Cairo, Giza, the North Coast and trips between them.",
+        "body": "We cover Alexandria, Cairo, Giza, the North Coast, the Canal cities, the Red Sea and Sinai, and trips between them.",
         "placeholder": "Search for a place",
         "required": "Choose where you're going.",
         "same": "That's where we pick you up. Choose a different drop-off."
@@ -413,6 +413,7 @@
         "title": "Pick your class.",
         "body": "Every class comes with a professional driver and a fixed price.",
         "from": "from",
+        "fromBoth": "from, both ways",
         "onRequest": "On request",
         "tooSmall": "No car in this class fits your group.",
         "required": "Choose a class."
@@ -481,7 +482,7 @@
       "account": {
         "eyebrow": "Your details",
         "title": "How would you like to book?",
-        "body": "Either way, you get updates on WhatsApp.",
+        "body": "Whichever you choose, you get updates on WhatsApp.",
         "signIn": "Sign in",
         "signInHint": "Your trips and details are saved in your account.",
         "signUp": "Create an account",
@@ -490,7 +491,7 @@
         "guestHint": "Just your name and number. We verify it on WhatsApp.",
         "guestHintEmail": "Just your name, number and email. We send a code to your email.",
         "required": "Choose how to book.",
-        "bodyEmail": "Either way, you get updates by email.",
+        "bodyEmail": "Whichever you choose, you get updates by email.",
         "bodyPlain": "Sign in or make an account to book, and keep your trips in one place."
       },
       "guest": {
@@ -538,7 +539,7 @@
         "total": "Total",
         "roundTrip": "The round-trip price: the way back costs less.",
         "onRequest": "On request",
-        "payDriver": "Pay the driver in cash when you ride.",
+        "payDriver": "Pay the driver in cash at the end of the trip.",
         "requestHint": "We don't have a set price for this route yet. We send you one to accept before we confirm.",
         "book": "Book for {price}",
         "request": "Request a price",

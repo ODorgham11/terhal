@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "../../../src/platform/config/env";
 import { generateToken, hashToken } from "../../../src/platform/crypto/tokens";
 import { prisma } from "../../../src/platform/db/prisma";
@@ -97,6 +97,83 @@ const tripWithPrice = async (agent: Agent) => {
   expect((await act(staff, trip.id, "price", { totalPrice: "1800" })).status).toBe(200);
   return trip.id;
 };
+
+describe("a guest in a browser where a customer was signed in", () => {
+  // The customer's cookies as this browser keeps them, next to a guest session confirmed since.
+  const sharedBrowser = async () => {
+    const { customer, agent } = await signedInCustomer();
+    const guest = await emailGuest("karim@example.com", PHONE);
+    agent.jar.set("guest_session", guest.agent.jar.get("guest_session") ?? "");
+    return { customer, agent, guest };
+  };
+
+  const endSessions = (customerId: string) =>
+    prisma.customerSession.updateMany({ where: { customerId }, data: { revokedAt: new Date() } });
+
+  const later = (minutes: number) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + minutes * 60_000 });
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("books as the guest once the customer's session was ended elsewhere", async () => {
+    const { customer, agent, guest } = await sharedBrowser();
+    await endSessions(customer.id);
+
+    const { trip } = await bookedTrip(agent, world);
+    expect(await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({
+      customerId: null,
+      guestSessionId: guest.session.id,
+    });
+    expect(await tripIds(agent)).toEqual([trip.id]);
+  });
+
+  it("does so when the customer's access token has expired as well", async () => {
+    const { customer, agent } = await sharedBrowser();
+    await endSessions(customer.id);
+    later(20);
+
+    expect((await agent.request("/v1/site/trips")).status).toBe(200);
+  });
+
+  it("books as the guest after confirming a code, even while the customer's session lives on", async () => {
+    // The browser lost its refresh token, so it can't renew an access token whose session is still live.
+    const { agent } = await signedInCustomer();
+    agent.jar.set("customer_refresh", "lost");
+    later(20);
+    const started = await agent.request("/v1/site/guest", {
+      method: "POST",
+      json: { firstName: "Karim", lastName: "Fathy", email: "karim@example.com", phone: PHONE },
+    });
+    expect(started.status).toBe(201);
+    await verify(agent, lastCodeTo("karim@example.com"));
+
+    expect(agent.jar.has("customer_access")).toBe(false);
+    expect((await agent.request("/v1/site/trips")).status).toBe(200);
+  });
+
+  it("stays the customer while their session is live, and is told to refresh an expired token", async () => {
+    const { customer, agent } = await sharedBrowser();
+    const { trip } = await bookedTrip(agent, world);
+    expect(await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({
+      customerId: customer.id,
+      guestSessionId: null,
+    });
+
+    later(20);
+    const expired = await agent.request("/v1/site/trips");
+    expect(expired.status).toBe(401);
+    expect(await expired.json()).toMatchObject({ code: "ACCESS_TOKEN_EXPIRED" });
+  });
+
+  it("is still signed out when there's no guest session", async () => {
+    const { customer, agent } = await signedInCustomer();
+    await endSessions(customer.id);
+    expect((await agent.request("/v1/site/trips")).status).toBe(401);
+  });
+});
 
 describe("a guest confirmed by email", () => {
   it("books, sees and cancels their trip, with nothing sent on WhatsApp", async () => {

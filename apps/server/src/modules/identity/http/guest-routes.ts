@@ -5,6 +5,7 @@ import { env } from "../../../platform/config/env";
 import {
   GUEST_COOKIE_AUTH,
   clearGuestSession,
+  clearSession,
   currentGuestSessionId,
   guestToken,
   requireGuest,
@@ -88,7 +89,7 @@ const verify = createRoute({
   tags,
   summary: "Confirm the guest with the code we sent",
   description:
-    "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
+    "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless. Clears any customer cookies the browser still had, so it acts as this guest from here on.",
   middleware: [
     rateLimit({ limit: 20, windowMs: 15 * MINUTE, key: ipKey("guest:verify") }),
     rateLimit({ limit: 10, windowMs: 15 * MINUTE, key: sessionKey("guest:verify") }),
@@ -158,7 +159,12 @@ export const guestRoutes = createRouter()
     return c.json(guest, 201);
   })
   .openapi(verify, async (c) => {
-    return c.json(await verifyGuest(guestToken(c), c.req.valid("json").code), 200);
+    const guest = await verifyGuest(guestToken(c), c.req.valid("json").code);
+
+    // The site only offers this to someone signed out, so customer cookies here are ones it couldn't refresh. Left in
+    // place they'd win over the guest while their session lives (requireBooker).
+    clearSession(c, "customer");
+    return c.json(guest, 200);
   })
   .openapi(resend, async (c) => {
     await resendGuestCode(guestToken(c));

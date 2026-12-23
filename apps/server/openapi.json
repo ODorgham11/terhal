@@ -16289,7 +16289,7 @@
           "Guest"
         ],
         "summary": "Confirm the guest with the code we sent",
-        "description": "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless.",
+        "description": "Confirms the contact the code went to (`verifyBy`), and only that one. A code lasts 10 minutes and takes 5 tries at most. Verifying twice is harmless. Clears any customer cookies the browser still had, so it acts as this guest from here on.",
         "security": [
           {
             "guestCookie": []

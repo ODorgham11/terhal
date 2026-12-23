@@ -62,9 +62,12 @@ const TERHAL: Record<Locale, string> = { ar: "ترحال", en: "Terhal" };
 export const brandName = (data: NoticeData, locale: Locale) =>
   data.brand ? (locale === "ar" ? data.brand.nameAr : data.brand.nameEn) : TERHAL[locale];
 
+// Arabic with the digits the site shows (26, not ٢٦), so a time or a price reads the same in both.
+const ARABIC = "ar-EG-u-nu-latn";
+
 // Cairo time, where the company works (X4 a).
 export const formatPickup = (iso: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  new Intl.DateTimeFormat(locale === "ar" ? ARABIC : "en-GB", {
     timeZone: "Africa/Cairo",
     weekday: "long",
     day: "numeric",
@@ -75,7 +78,7 @@ export const formatPickup = (iso: string, locale: Locale) =>
   }).format(new Date(iso));
 
 export const formatPrice = (price: string, locale: Locale) => {
-  const amount = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  const amount = new Intl.NumberFormat(locale === "ar" ? ARABIC : "en-GB", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(price));
@@ -175,7 +178,7 @@ const templates: Record<TripNotificationKind, Text> = {
             `استلمنا طلب رحلتك ${route(data, locale)}.`,
             data.price === null
               ? "سنرسل لك السعر قريبًا لتوافق عليه."
-              : "سنراسلك فور تأكيد الرحلة.",
+              : `السعر: ${price(data, locale)}. سنراسلك فور تأكيد الرحلة.`,
             ...linkLine(data, locale),
           ],
         }
@@ -186,7 +189,7 @@ const templates: Record<TripNotificationKind, Text> = {
             `We received your trip ${route(data, locale)}.`,
             data.price === null
               ? "We'll send you its price shortly for you to accept."
-              : "We'll email you once it's confirmed.",
+              : `Price: ${price(data, locale)}. We'll email you once it's confirmed.`,
             ...linkLine(data, locale),
           ],
         },
@@ -514,7 +517,7 @@ export interface CarMilestoneData {
 }
 
 export const renderCarMilestone = (locale: Locale, data: CarMilestoneData) => {
-  const km = (value: number) => value.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB");
+  const km = (value: number) => value.toLocaleString(locale === "ar" ? ARABIC : "en-GB");
   const lines =
     locale === "ar"
       ? [
