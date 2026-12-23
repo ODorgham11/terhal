@@ -500,7 +500,7 @@ describe("a session that used a code", () => {
 
   it("keeps the authenticator through a suspension: back again, they're asked for its code", async () => {
     const admin = await signedInAdmin();
-    const staff = await createStaff(EMAIL, ["team"]);
+    const staff = await createStaff(EMAIL, ["pricing"]);
     const secret = await staffTotpSecret(EMAIL);
     for (const change of ["suspend", "reactivate"]) {
       expect((await post(admin.agent, `/v1/admin/staff/${staff.id}/${change}`)).status).toBe(204);
@@ -641,7 +641,7 @@ describe("accepting an invitation", () => {
 describe("an admin resetting two-factor", () => {
   it("leaves a suspended staff member suspended", async () => {
     const admin = await signedInAdmin();
-    const staff = await createStaff(EMAIL, ["team"]);
+    const staff = await createStaff(EMAIL, ["pricing"]);
     expect((await post(admin.agent, `/v1/admin/staff/${staff.id}/suspend`)).status).toBe(204);
 
     expect((await resetByAdmin(admin, staff.id)).status).toBe(204);
