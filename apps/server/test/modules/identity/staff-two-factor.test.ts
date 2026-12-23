@@ -1,6 +1,7 @@
 import { sign } from "hono/jwt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStaffSession } from "../../../src/modules/identity/application/staff-sessions";
+import { startStaffTwoFactor } from "../../../src/modules/identity/application/staff-two-factor";
 import { encrypt } from "../../../src/platform/crypto/encryption";
 import { createTotpSecret } from "../../../src/platform/crypto/totp";
 import { prisma } from "../../../src/platform/db/prisma";
@@ -125,6 +126,24 @@ describe("starting a session from what was checked a moment ago", () => {
       code: "TOTP_CHALLENGE_INVALID",
     });
     expect(await prisma.staffSession.count()).toBe(0);
+  });
+});
+
+describe("starting a setup from what was checked a moment ago", () => {
+  const row = (id: string) => prisma.staff.findUniqueOrThrow({ where: { id } });
+
+  it.each([
+    ["the password changed", () => ({ passwordHash: "another" })],
+    ["an authenticator was set up", () => ({ totpSecret: encrypt(createTotpSecret()) })],
+  ])("gives no challenge once %s", async (_, change) => {
+    const stale = await row((await createStaff(EMAIL, ["pricing"], { twoFactor: false })).id);
+    await prisma.staff.update({ where: { id: stale.id }, data: change() });
+
+    await expect(startStaffTwoFactor(stale)).rejects.toMatchObject({
+      code: "TOTP_CHALLENGE_INVALID",
+    });
+    // Nor does it start a setup, or restart the one of whoever knows the new password.
+    expect((await row(stale.id)).pendingTotpSecret).toBeNull();
   });
 });
 

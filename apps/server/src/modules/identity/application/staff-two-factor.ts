@@ -33,9 +33,11 @@ export const startStaffTwoFactor = async (
     return { step: "code", challenge: { staffId: staff.id, stamp: stampOf(staff) } };
   }
 
-  // Only while there's still none, so a setup confirmed a moment ago isn't restarted.
+  // Only while there's still none, so a setup confirmed a moment ago isn't restarted. And only for the password that was
+  // checked: the stamp below comes from the row as it is now, so without this an old password, replaced while it was
+  // being compared, would earn a challenge that stands for the new one.
   const [pending] = await prisma.staff.updateManyAndReturn({
-    where: { id: staff.id, totpSecret: null },
+    where: { id: staff.id, passwordHash: staff.passwordHash, totpSecret: null },
     data: { pendingTotpSecret: encrypt(createTotpSecret()) },
   });
   if (!pending) throw challengeExpired();
