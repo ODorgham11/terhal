@@ -21,7 +21,13 @@ import { useSiteFormat } from "../../format";
 import type { BookingDraft } from "../draft";
 import { CounterCard, CounterRow, OptionCard, StepActions, StepHeading } from "../parts";
 import { PlacePicker } from "../PlacePicker";
-import { pickupInstant, pickupProblem, type PickupProblem } from "../quote";
+import {
+  pickupInstant,
+  pickupProblem,
+  returnFrom,
+  returnProblem as problemOfReturn,
+  type PickupProblem,
+} from "../quote";
 
 export type StepProps = {
   draft: BookingDraft;
@@ -112,12 +118,12 @@ const cairoDay = (days: number) => cairoParts(new Date(Date.now() + days * 86_40
 const QUARTER = 15 * 60_000;
 
 // The window a pickup can be booked in, as Cairo dates and times: from the first quarter hour at least the lead time
-// away (and, for a return, after the outbound pickup) to the last one inside the horizon. Worked out on every render,
+// away (and, for a return, once the car could have arrived) to the last one inside the horizon. Worked out on every render,
 // so a page left open moves with the clock.
-function bookingWindow(after?: Date | null) {
+function bookingWindow(from?: Date | null) {
   const now = Date.now();
   let soonest = Math.ceil((now + BOOKING_LEAD_HOURS * 3_600_000) / QUARTER) * QUARTER;
-  if (after) soonest = Math.max(soonest, after.getTime() + QUARTER);
+  if (from) soonest = Math.max(soonest, from.getTime());
   const latest = Math.floor((now + BOOKING_HORIZON_DAYS * 86_400_000) / QUARTER) * QUARTER;
   return { soonest: cairoParts(new Date(soonest)), latest: cairoParts(new Date(latest)) };
 }
@@ -139,7 +145,7 @@ function WhenFields({
   onChange,
   problem,
   shortcuts = true,
-  after,
+  from,
   labels,
 }: {
   date: string | null;
@@ -147,13 +153,13 @@ function WhenFields({
   onChange: (value: { date: string; time: string }) => void;
   problem: PickupProblem | null;
   shortcuts?: boolean;
-  // A return: its pickup has to come after this one.
-  after?: Date | null;
+  // A return: the first time it can start.
+  from?: Date | null;
   labels: { date: string; time: string };
 }) {
   const t = useTranslations("site.book.when");
   const format = useSiteFormat();
-  const bounds = bookingWindow(after);
+  const bounds = bookingWindow(from);
   const { soonest, latest } = bounds;
   const choose = (day: string) => onChange({ date: day, time: timeFor(day, time, bounds) });
   // Three days to pick in one tap, from the first one with a slot left: late in the evening "today" has none (nothing
@@ -315,10 +321,9 @@ export function TripStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.trip");
   const when = useTranslations("site.book.when");
   const [tried, setTried] = useState(false);
-  const outbound = pickupInstant(draft.date, draft.time);
-  const returnProblem = draft.withReturn
-    ? pickupProblem(pickupInstant(draft.returnDate, draft.returnTime), outbound)
-    : null;
+  const format = useSiteFormat();
+  const from = returnFrom(draft);
+  const returnProblem = draft.withReturn ? problemOfReturn(draft) : null;
   const problem = draft.withReturn === null ? "choose" : returnProblem;
 
   return (
@@ -345,7 +350,7 @@ export function TripStep({ draft, update, next, back }: StepProps) {
               date={draft.returnDate}
               time={draft.returnTime}
               shortcuts={false}
-              after={outbound}
+              from={from}
               onChange={({ date, time }) => update({ returnDate: date, returnTime: time })}
               problem={tried || (draft.returnDate && draft.returnTime) ? returnProblem : null}
               labels={{ date: t("returnDate"), time: t("returnTime") }}
@@ -354,6 +359,12 @@ export function TripStep({ draft, update, next, back }: StepProps) {
               <div className="mt-3">
                 <Problem>{when("problems.missingReturn")}</Problem>
               </div>
+            )}
+            {from && (
+              <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+                <IconInfoCircle aria-hidden className="size-4 shrink-0" stroke={1.75} />
+                {t("returnFrom", { when: format.when(from) })}
+              </p>
             )}
           </div>
         )}

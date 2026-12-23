@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   PENDING_TRIP_LIMIT,
+  earliestReturn,
   extrasOf,
   fitsCar,
   tripEventActions,
@@ -79,13 +80,16 @@ interface Booking {
   legs: LegPlan[];
 }
 
-const pickupTimeInvalid = (reason: PickupProblem | "BEFORE_OUTBOUND", leg: Leg) => {
-  const details: Record<PickupProblem | "BEFORE_OUTBOUND", string> = {
+type ReturnProblem = "BEFORE_OUTBOUND" | "BEFORE_ARRIVAL";
+
+const pickupTimeInvalid = (reason: PickupProblem | ReturnProblem, leg: Leg) => {
+  const details: Record<PickupProblem | ReturnProblem, string> = {
     TOO_SOON: "A pickup must be at least 2 hours from now.",
     TOO_FAR: "A pickup can be at most 90 days from now.",
     OFF_GRID: "A pickup must be on a quarter hour (:00, :15, :30 or :45).",
     IN_PAST: "This pickup time has passed. Mark the booking as backdated to record it.",
     BEFORE_OUTBOUND: "The return must pick up after the outbound trip.",
+    BEFORE_ARRIVAL: "The return can't pick up before the outbound trip could have arrived.",
   };
   return new AppError({
     code: "PICKUP_TIME_INVALID",
@@ -406,6 +410,9 @@ export const bookOnline = async (
     const problem = onlinePickupProblem(returnDate, now);
     if (problem) throw pickupTimeInvalid(problem, "return");
     if (returnDate <= pickupDate) throw pickupTimeInvalid("BEFORE_OUTBOUND", "return");
+    if (returnDate < earliestReturn(pickupDate, input.pickup, input.dropoff)) {
+      throw pickupTimeInvalid("BEFORE_ARRIVAL", "return");
+    }
   }
 
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();

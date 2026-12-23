@@ -118,8 +118,8 @@ export const errorCodes = [
 
   // Booking
   // The pickup time breaks the booking rules: `reason` is TOO_SOON (under 2 hours ahead), TOO_FAR (over 90 days ahead),
-  // OFF_GRID (not on a quarter hour), IN_PAST (staff need `backdated`) or BEFORE_OUTBOUND (a return before its
-  // outbound). `leg` says which trip.
+  // OFF_GRID (not on a quarter hour), IN_PAST (staff need `backdated`), BEFORE_OUTBOUND (a return before its outbound)
+  // or BEFORE_ARRIVAL (a return on the site before the car could have got there). `leg` says which trip.
   "PICKUP_TIME_INVALID",
   // The passengers or the luggage don't fit the car body.
   "LOAD_DOES_NOT_FIT",

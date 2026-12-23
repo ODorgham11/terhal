@@ -371,7 +371,8 @@
           "tooSoon": "That's too soon. Book at least 2 hours ahead.",
           "tooFar": "That's too far ahead. Book up to 90 days ahead.",
           "offGrid": "Choose a time on the quarter hour.",
-          "beforeOutbound": "The way back has to be after the first pickup."
+          "beforeOutbound": "The way back has to be after the first pickup.",
+          "beforeArrival": "You'd still be on the way at that time. Choose a later one."
         }
       },
       "passengers": {
@@ -404,6 +405,7 @@
         "returnHint": "We pick you up again at the time you choose.",
         "returnDate": "Return date",
         "returnTime": "Return time",
+        "returnFrom": "Allowing for the drive, the earliest return is {when}.",
         "required": "Choose one way or return."
       },
       "class": {
