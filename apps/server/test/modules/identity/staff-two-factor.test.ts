@@ -1,3 +1,4 @@
+import { auditActions } from "@terhal/contracts";
 import { sign } from "hono/jwt";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createStaffSession } from "../../../src/modules/identity/application/staff-sessions";
@@ -460,5 +461,213 @@ describe("limiting code guesses", () => {
       expect((await verify(forger, "123456")).status).toBe(401);
     }
     expect((await verify(agent, totpCode(secret))).status).toBe(200);
+  });
+});
+
+describe("a session that used a code", () => {
+  it.each(["code", "setup"] as const)("can be refreshed after a %s step", async (step) => {
+    const { agent, secret } = await (step === "code" ? startCode() : startSetup());
+    const enter = step === "code" ? verify : confirmSetup;
+    expect((await enter(agent, totpCode(secret))).status).toBe(200);
+
+    for (let i = 0; i < 2; i++) {
+      const before = agent.jar.get("staff_refresh");
+      expect((await post(agent, "/v1/staff/auth/refresh")).status).toBe(204);
+      expect(agent.jar.get("staff_refresh")).not.toBe(before);
+    }
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+  });
+
+  it("leaves nothing to refresh when pricing is granted while a password session refreshes", async () => {
+    await createStaff("mona@terhal.co", ["team"]);
+    const { agent: mona } = await signInStaff("mona@terhal.co");
+    const karim = await createStaff(EMAIL, ["trips"]);
+    const { agent } = await signInStaff(EMAIL);
+
+    const [, granted] = await Promise.all([
+      post(agent, "/v1/staff/auth/refresh"),
+      mona.request(`/v1/staff/team/${karim.id}/permissions`, {
+        method: "PUT",
+        json: { permissions: ["pricing"] },
+      }),
+    ]);
+
+    expect(granted.status).toBe(204);
+    expect(await liveSessions(karim.id)).toBe(0);
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(401);
+    expect((await post(agent, "/v1/staff/auth/refresh")).status).toBe(401);
+  });
+
+  it("keeps the authenticator through a suspension: back again, they're asked for its code", async () => {
+    const admin = await signedInAdmin();
+    const staff = await createStaff(EMAIL, ["team"]);
+    const secret = await staffTotpSecret(EMAIL);
+    for (const change of ["suspend", "reactivate"]) {
+      expect((await post(admin.agent, `/v1/admin/staff/${staff.id}/${change}`)).status).toBe(204);
+    }
+
+    const { agent, response } = await enterPassword();
+    expect(await response.json()).toEqual({ twoFactor: "code" });
+    expect(await staffTotpSecret(EMAIL)).toBe(secret);
+    expect((await verify(agent, totpCode(secret))).status).toBe(200);
+  });
+});
+
+describe("the first step", () => {
+  const pendingSecretOf = async (id: string) =>
+    (await prisma.staff.findUniqueOrThrow({ where: { id } })).pendingTotpSecret;
+
+  it("doesn't restart someone's setup for a wrong password", async () => {
+    const { staff, agent, secret } = await startSetup();
+    const pending = await pendingSecretOf(staff.id);
+
+    const guess = await enterPassword(EMAIL, "Wrong-password-1");
+    await expectRefused(guess.response, "INVALID_CREDENTIALS", 401);
+    expect([...guess.agent.jar.keys()]).toEqual([]);
+
+    expect(await pendingSecretOf(staff.id)).toBe(pending);
+    expect((await confirmSetup(agent, totpCode(secret))).status).toBe(200);
+  });
+
+  it.each(["SUSPENDED", "DELETED"] as const)(
+    "starts no setup and gives no challenge to someone %s",
+    async (status) => {
+      const staff = await createStaff(EMAIL, ["pricing"], { twoFactor: false });
+      await prisma.staff.update({ where: { id: staff.id }, data: { status } });
+
+      const { agent, response } = await enterPassword();
+
+      await expectRefused(response, "ACCOUNT_NOT_ACTIVE", 403);
+      expect([...agent.jar.keys()]).toEqual([]);
+      expect(await pendingSecretOf(staff.id)).toBeNull();
+    },
+  );
+
+  it("leaves one setup usable when the password is entered twice at the same moment", async () => {
+    await createStaff(EMAIL, ["pricing"], { twoFactor: false });
+
+    const [first, second] = await Promise.all([enterPassword(), enterPassword()]);
+    const answers = await Promise.all([setUp(first.agent), setUp(second.agent)]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 401]);
+  });
+
+  it("hands the challenge over as a 5-minute cookie that scripts can't read", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const { response } = await enterPassword();
+
+    const cookies = response.headers.getSetCookie();
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(/^staff_challenge=/);
+    for (const attribute of [
+      /; HttpOnly/i,
+      /; Secure/i,
+      /; SameSite=Lax/i,
+      /; Max-Age=300(;|$)/i,
+    ]) {
+      expect(cookies[0]).toMatch(attribute);
+    }
+    // No Domain, so it stays with the dashboard's own host.
+    expect(cookies[0]).not.toMatch(/; Domain=/i);
+  });
+
+  it("refuses a setup once its 5 minutes are up", async () => {
+    const { staff, agent, secret } = await startSetup();
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 5 * 60 * 1000 + 1000 });
+    try {
+      await expectRefused(await setUp(agent), "TOTP_CHALLENGE_INVALID", 401);
+      await expectRefused(
+        await confirmSetup(agent, totpCode(secret)),
+        "TOTP_CHALLENGE_INVALID",
+        401,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await liveSessions(staff.id)).toBe(0);
+    expect(await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } })).toMatchObject({
+      totpSecret: null,
+      totpEnabledAt: null,
+    });
+  });
+});
+
+describe("accepting an invitation", () => {
+  const INVITEE = "new@terhal.co";
+
+  const acceptAs = async (permissions: string[]) => {
+    await createStaff("lead@terhal.co", ["team"]);
+    const { agent: lead } = await signInStaff("lead@terhal.co");
+    const invited = await post(lead, "/v1/staff/invitations", { email: INVITEE, permissions });
+    expect(invited.status).toBe(201);
+
+    const agent = createAgent(DASHBOARD_ORIGIN);
+    const response = await post(agent, "/v1/staff/invitations/accept", {
+      token: lastLinkTokenTo(INVITEE, "invite"),
+      firstName: "New",
+      lastName: "Staff",
+      password: STAFF_PASSWORD,
+    });
+    expect(response.status).toBe(201);
+    const staff = await prisma.staff.findUniqueOrThrow({ where: { email: INVITEE } });
+    return { agent, response, staff };
+  };
+
+  it.each([[["trips"]], [["fleet", "customers", "analytics"]]])(
+    "signs someone invited with %j in at once",
+    async (permissions) => {
+      const { agent, response, staff } = await acceptAs(permissions);
+
+      expect(await response.json()).toMatchObject({ id: staff.id, permissions });
+      expect([...agent.jar.keys()].sort()).toEqual(["staff_access", "staff_refresh"]);
+      expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+      expect(staff.lastLoginAt).not.toBeNull();
+      expect(staff.pendingTotpSecret).toBeNull();
+    },
+  );
+
+  it("gives someone invited with team alone only the setup step", async () => {
+    const { agent, response, staff } = await acceptAs(["team"]);
+
+    expect(await response.json()).toEqual({ twoFactor: "setup" });
+    expect([...agent.jar.keys()]).toEqual(["staff_challenge"]);
+    expect(await liveSessions(staff.id)).toBe(0);
+    expect(staff.lastLoginAt).toBeNull();
+  });
+});
+
+describe("an admin resetting two-factor", () => {
+  it("leaves a suspended staff member suspended", async () => {
+    const admin = await signedInAdmin();
+    const staff = await createStaff(EMAIL, ["team"]);
+    expect((await post(admin.agent, `/v1/admin/staff/${staff.id}/suspend`)).status).toBe(204);
+
+    expect((await resetByAdmin(admin, staff.id)).status).toBe(204);
+
+    expect(await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } })).toMatchObject({
+      status: "SUSPENDED",
+      totpSecret: null,
+    });
+    await expectRefused((await enterPassword()).response, "ACCOUNT_NOT_ACTIVE", 403);
+  });
+
+  it("records each wrong code, and stops after 10 tries in an hour", async () => {
+    const admin = await signedInAdmin();
+    const staff = await createStaff(EMAIL, ["team"]);
+    const path = `/v1/admin/staff/${staff.id}/reset/two-factor`;
+
+    for (let i = 0; i < 10; i++) {
+      const wrong = totpCode(admin.secret, 240);
+      await expectRefused(await post(admin.agent, path, { code: wrong }), "TOTP_CODE_INVALID", 400);
+    }
+    await expectRefused(await resetByAdmin(admin, staff.id), "RATE_LIMITED", 429);
+
+    expect(await staffTotpSecret(EMAIL)).toBeTruthy();
+    const failures = await prisma.auditLog.findMany({ where: { adminId: admin.admin.id } });
+    const stepUps = failures.filter(({ action }) => action === auditActions.STEP_UP_FAILED);
+    expect(stepUps).toHaveLength(10);
+    expect(stepUps[0]?.after).toEqual({ purpose: "reset_staff_two_factor", reason: "wrong_code" });
   });
 });
