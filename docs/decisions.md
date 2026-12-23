@@ -125,7 +125,9 @@ what every trip costs, and `team` can grant any permission, so it equals full ac
 - **No recovery codes.** An admin is the way back in, as it is for another admin.
 
 What we gave up: on release, everyone with either permission has to set up an authenticator at their next sign in, at
-most 15 minutes after it (when their access token runs out).
+most 15 minutes after it (when their access token runs out). And a session doesn't record whether it used a code, only
+the account whether it has an authenticator, so a rollback to before this needs every staff session ended by hand when
+it's released again ([infrastructure.md](infrastructure.md#8-open-items)).
 
 ### Barebones reset (2026-11-20)
 

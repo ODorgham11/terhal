@@ -163,6 +163,8 @@ its direct URL, used only for migrations.
 
 If a step fails, whatever was running keeps serving. To redeploy a commit, re-run its Deploy run in the Actions tab. To roll
 back by hand: `cd /opt/terhal/<env> && cp .env.previous .env && docker compose up -d --wait` (migrations aren't undone).
+Rolling back to before two-factor for staff needs one more step at the next release
+([open items](docs/infrastructure.md#8-open-items)).
 From `/opt/terhal/<env>`, plain `docker compose ps`, `logs -f server` and `restart` work.
 
 ### Setting up a VPS

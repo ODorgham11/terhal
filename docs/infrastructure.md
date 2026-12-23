@@ -345,6 +345,16 @@ readiness plan (Section 9) is meant to land.
 - **Tell the client before two-factor for staff is released.** Everyone with
   `team` or `pricing`, the owner included, has to set up an authenticator app
   at their next sign-in (`docs/decisions.md`).
+- **If two-factor for staff is rolled back, end every staff session when it's
+  released again.** The version from before it signs anyone in with a password
+  alone. For someone who already has an authenticator, such a session would
+  keep refreshing afterwards, for up to 30 days, without ever asking for a
+  code. Once the new version is running and the old one has stopped, run this
+  on that environment's database. It takes up to 2 minutes, because the server
+  caches session checks:
+  ```sql
+  UPDATE "StaffSession" SET "revokedAt" = now() WHERE "revokedAt" IS NULL;
+  ```
 - Hostinger renewal on 2026-12-15: being renewed (2026-12-14).
 - The repo stays public (decided 2026-12-02): no secret, password or key
   goes in it.
