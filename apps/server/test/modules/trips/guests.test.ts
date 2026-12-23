@@ -138,6 +138,22 @@ describe("a guest in a browser where a customer was signed in", () => {
     expect((await agent.request("/v1/site/trips")).status).toBe(200);
   });
 
+  it("books as the guest after confirming a code, even while the customer's session lives on", async () => {
+    // The browser lost its refresh token, so it can't renew an access token whose session is still live.
+    const { agent } = await signedInCustomer();
+    agent.jar.set("customer_refresh", "lost");
+    later(20);
+    const started = await agent.request("/v1/site/guest", {
+      method: "POST",
+      json: { firstName: "Karim", lastName: "Fathy", email: "karim@example.com", phone: PHONE },
+    });
+    expect(started.status).toBe(201);
+    await verify(agent, lastCodeTo("karim@example.com"));
+
+    expect(agent.jar.has("customer_access")).toBe(false);
+    expect((await agent.request("/v1/site/trips")).status).toBe(200);
+  });
+
   it("stays the customer while their session is live, and is told to refresh an expired token", async () => {
     const { customer, agent } = await sharedBrowser();
     const { trip } = await bookedTrip(agent, world);
