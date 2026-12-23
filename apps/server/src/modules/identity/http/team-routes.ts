@@ -107,7 +107,7 @@ const permissions = createRoute({
   tags,
   summary: "Set a staff member's permissions",
   description:
-    "Replaces them. Any permission can be granted. Not your own, and someone active must keep the team permission. Takes effect on their next request.",
+    "Replaces them. Any permission can be granted. Not your own, and someone active must keep the team permission. Takes effect on their next request; gaining team or pricing signs them out, and they sign in again with two-factor.",
   middleware: team("staff:team:permissions", 60, 15 * MINUTE),
   security,
   request: { params: IdParam, ...body(SetStaffPermissions) },

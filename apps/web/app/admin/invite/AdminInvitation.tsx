@@ -7,14 +7,13 @@ import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconAlertTriangle, IconMail, IconShieldLock } from "@tabler/icons-react";
 import { AcceptAdminInvitation } from "@terhal/contracts";
-import { CodeStep } from "@/components/admin/CodeStep";
+import { Authenticator } from "@/components/auth/Authenticator";
+import { CodeStep } from "@/components/auth/CodeStep";
 import { AuthCard, AuthIcon } from "@/components/staff/AuthCard";
 import { Button } from "@/components/ui/Button";
 import { Form, FormField } from "@/components/ui/Form";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { QrCode } from "@/components/ui/QrCode";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { adminApi, call, isApiError, useErrorMessage } from "@/lib/api";
 import { withConfirmation } from "@/lib/forms/confirm-password";
@@ -97,7 +96,10 @@ function Steps({ token, email }: { token: string; email: string }) {
           </AuthIcon>
         }
       >
-        <Authenticator token={token} />
+        <Authenticator
+          queryKey={["admin", "invitation", token, "totp"]}
+          load={() => call(adminApi.invitations.totp.$post({ json: { token } }))}
+        />
         <CodeStep
           submitLabel={t("finish")}
           onSubmit={async (code) => {
@@ -153,31 +155,5 @@ function Steps({ token, email }: { token: string; email: string }) {
         </Button>
       </Form>
     </AuthCard>
-  );
-}
-
-// The QR code to scan, and the secret for typing in by hand. Asked for once per invitation visit.
-function Authenticator({ token }: { token: string }) {
-  const t = useTranslations("admin.auth.invite");
-  const errorMessage = useErrorMessage();
-  const setup = useQuery({
-    queryKey: ["admin", "invitation", token, "totp"],
-    queryFn: () => call(adminApi.invitations.totp.$post({ json: { token } })),
-    staleTime: Infinity,
-    retry: false,
-  });
-  if (setup.isPending) return <Skeleton className="mx-auto size-48" />;
-  if (setup.isError) return <p className="text-sm text-danger">{errorMessage(setup.error)}</p>;
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <QrCode value={setup.data.uri} label={t("qrLabel")} />
-      <p className="text-center text-xs text-muted">{t("manual")}</p>
-      <code
-        dir="ltr"
-        className="rounded-md bg-surface-muted px-3 py-1.5 font-mono text-sm tracking-wider break-all"
-      >
-        {setup.data.secret}
-      </code>
-    </div>
   );
 }

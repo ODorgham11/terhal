@@ -688,7 +688,9 @@ phone or email (re-verified), change password, list and end sessions.
 | PATCH | `/v1/staff/account` (own name, phone) | staff | — |
 | POST | `/v1/staff/auth/password` (change own, ends other sessions) | staff | — |
 | GET / DELETE | `/v1/staff/auth/sessions…` | staff | — |
+| POST | `/v1/staff/auth/two-factor/verify`, `/setup`, `/setup/confirm` (after the password, with `team` or `pricing`) | staff | — |
 | (same as team) | `/v1/admin/staff…` | admin | — |
+| POST | `/v1/admin/staff/{id}/reset/two-factor` (with the admin's own code) | admin | — |
 
 **M1. Guard rails.**
 - a) Nobody changes their own permissions, suspends or deletes themselves; there must always be one active staff member

@@ -69,6 +69,12 @@
       "forbiddenTitle": "You don't have access to this page",
       "forbiddenDescription": "Ask a colleague who manages the team to give you access.",
       "signOut": "Sign out"
+    },
+    "authenticator": {
+      "code": "Authentication code",
+      "codeHint": "The 6-digit code from your authenticator app.",
+      "qrLabel": "QR code for your authenticator app",
+      "manual": "Can't scan? Enter this key in the app instead:"
     }
   },
   "errors": {
@@ -1056,6 +1062,18 @@
         "description": "Use your staff email and password.",
         "forgotPassword": "Forgot password?",
         "submit": "Sign in"
+      },
+      "twoFactor": {
+        "codeTitle": "Enter your code",
+        "codeDescription": "Open your authenticator app and enter the code it shows for Terhal.",
+        "verify": "Sign in",
+        "lostPhone": "Lost your phone? Ask a Terhal admin to reset your two-factor.",
+        "setupTitle": "Set up your authenticator",
+        "setupDescription": "With your access, every sign-in asks for a code from an authenticator app, such as Google Authenticator. Scan this code with the app, then enter the 6 digits it shows.",
+        "oldEntry": "Added Terhal to the app before? Delete the old entry first. It no longer works.",
+        "finish": "Finish and sign in",
+        "back": "Use a different account",
+        "toSignIn": "Go to sign in"
       },
       "forgotPassword": {
         "title": "Reset your password",
@@ -2557,8 +2575,6 @@
     "title": "Admin panel",
     "signOut": "Sign out",
     "auth": {
-      "code": "Authentication code",
-      "codeHint": "The 6-digit code from your authenticator app.",
       "signIn": {
         "title": "Sign in to the admin panel",
         "description": "Admins set up the company's staff accounts.",
@@ -2575,8 +2591,6 @@
         "next": "Continue",
         "authenticatorTitle": "Set up your authenticator",
         "authenticatorDescription": "Every sign-in asks for a code from an authenticator app, such as Google Authenticator or 1Password. Scan this code with it, then enter the 6 digits it shows.",
-        "qrLabel": "QR code for your authenticator app",
-        "manual": "Can't scan? Enter this key in the app instead:",
         "finish": "Create account",
         "back": "Back",
         "expiredTitle": "This invitation can't be used",
@@ -2588,7 +2602,21 @@
       "title": "Staff",
       "description": "Who can use the staff dashboard, and what each can do.",
       "firstTitle": "No staff yet",
-      "firstBody": "Invite the first staff member with team access. They can then invite everyone else from the dashboard's Team page."
+      "firstBody": "Invite the first staff member with team access. They can then invite everyone else from the dashboard's Team page.",
+      "twoFactor": {
+        "column": "Two-factor",
+        "on": "On",
+        "notSetUp": "Not set up",
+        "notNeeded": "Not needed",
+        "reset": {
+          "action": "Reset two-factor",
+          "title": "Reset two-factor for {name}?",
+          "description": "They're signed out everywhere, and set up a new authenticator the next time they sign in. Use this when they lose their phone, once you're sure it's them asking.",
+          "submit": "Reset two-factor",
+          "done": "Two-factor was reset for {name}.",
+          "emailFailed": "Two-factor was reset, but the email to {name} couldn't be sent. Tell them yourself."
+        }
+      }
     },
     "admins": {
       "title": "Admins",

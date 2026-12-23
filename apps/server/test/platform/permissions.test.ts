@@ -8,9 +8,8 @@ import {
   requireStaff,
 } from "../../src/platform/http/authenticate";
 import { resetDatabase } from "../support/database";
-import { STAFF_PASSWORD, createStaff } from "../support/factories";
-import { DASHBOARD_ORIGIN, createAgent } from "../support/http";
 import { resetRedis } from "../support/redis";
+import { signedInStaff } from "../support/staff-agents";
 
 beforeEach(async () => {
   await Promise.all([resetDatabase(), resetRedis()]);
@@ -24,13 +23,7 @@ probe.onError(onError);
 
 // The access cookie of a staff member holding these permissions.
 const cookieFor = async (permissions: StaffPermission[]) => {
-  await createStaff("staff@terhal.co", permissions);
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  const response = await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email: "staff@terhal.co", password: STAFF_PASSWORD },
-  });
-  expect(response.status).toBe(200);
+  const { agent } = await signedInStaff(permissions, "staff@terhal.co");
   return [...agent.jar].map(([name, value]) => `${name}=${value}`).join("; ");
 };
 

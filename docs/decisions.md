@@ -103,6 +103,30 @@ A staff member holds a list of coarse permissions (`trips`, `fleet`, `pricing`, 
 defined in `packages/contracts/src/permissions.ts`), checked by the API on every request. The first staff member is
 invited from the admin panel with every permission; after that, staff with `team` invite the rest.
 
+### Two-factor for staff who can do the most damage (2026-12-23)
+
+Staff with `team` or `pricing` sign in with a password and a code from an authenticator app, like admins. Until now a
+password alone was enough for everyone on the dashboard, the client's full-access owner included. `pricing` can change
+what every trip costs, and `team` can grant any permission, so it equals full access. The rule is one function,
+`needsTwoFactor` in `packages/contracts/src/permissions.ts`; everyone else signs in as before.
+
+- **No session before the code.** The password earns a 5-minute challenge, signed with the staff secret. Entering a code
+  and setting up an authenticator have an audience each, so one can't stand in for the other, and an admin's works for
+  neither. A challenge also stops working once the password, the authenticator or the setup it was issued for changes.
+- **Every other way in leads there too:** accepting an invitation creates the account and starts the setup. A session
+  from before this can't be refreshed. Gaining either permission ends the person's sessions, also when they still have an
+  authenticator from an earlier time, since a password had been enough since.
+- **Each sign in that needs a setup starts it over** with a new secret. Asking again within one sign in returns the same.
+  Before the first setup the password is all there is: someone else who knows it could otherwise read the secret, wait
+  for the owner to confirm that same one, and hold both factors. The cost is that a half-finished setup leaves a dead
+  entry in the app, which the page says to delete.
+- **A lost phone is an admin's job.** Resetting takes the admin's own current code, ends the person's sessions, is audited
+  and emails them. A colleague with `team` can't: they could otherwise get into any account whose password they learned.
+- **No recovery codes.** An admin is the way back in, as it is for another admin.
+
+What we gave up: on release, everyone with either permission has to set up an authenticator at their next sign in, at
+most 15 minutes after it (when their access token runs out).
+
 ### Barebones reset (2026-11-20)
 
 The repo was stripped to an empty skeleton (no modules, models, migrations or pages) to rebuild the features cleanly.
@@ -547,8 +571,9 @@ managers acting on each other at once can't leave nobody. Changes take effect on
   working (only its hash is stored, so it can't be sent again). The invitation list therefore includes expired ones.
 - **Every invitation is audited now**, from the dashboard too, under the staff member who sent it.
 - **Admins manage staff without a fresh authenticator code**, unlike managing other admins: it's support work on another
-  audience's accounts, and the guard rails still apply.
-- **Staff session changes aren't audited**, matching staff sign in, which isn't either; a staff password change is.
+  audience's accounts, and the guard rails still apply. Resetting someone's two-factor is the exception (2026-12-23).
+- **Staff session changes aren't audited**, matching staff sign in, which isn't either; a staff password change is. So
+  are setting up an authenticator, a wrong or reused code after a correct password, and a reset (2026-12-23).
 
 ### Customer self-service (2026-11-21)
 
@@ -832,7 +857,15 @@ What we gave up: an email goes out up to 5 seconds after the change, and the swe
 
 ## Process
 
+### Every schema change is a new migration (2026-12-22)
+
+Production holds the client's price list, so the environments can't be wiped any more, and `prisma migrate deploy` never
+re-runs a migration it has applied. From now on a change is always a new migration, expand and contract, and the
+existing ones are never edited. Details in [architecture.md](architecture.md#migrations).
+
 ### One migration per domain (2026-11-21)
+
+**Replaced** by [Every schema change is a new migration](#every-schema-change-is-a-new-migration-2026-12-22).
 
 Each domain has exactly one migration, and its constraints and triggers live in it. While there's no client data in
 production, schema changes are folded into those migrations and the environments are wiped. Details in

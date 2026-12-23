@@ -1,14 +1,21 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { IconMail } from "@tabler/icons-react";
-import { AcceptStaffInvitation, StaffInvitationPreview } from "@terhal/contracts";
+import {
+  AcceptStaffInvitation,
+  StaffInvitationPreview,
+  type StaffTwoFactorChallenge,
+} from "@terhal/contracts";
 import type { z } from "zod";
 import { AuthCard } from "@/components/staff/AuthCard";
 import { LinkExpired } from "@/components/staff/LinkExpired";
+import { TwoFactorStep } from "@/components/staff/TwoFactorStep";
 import { Button } from "@/components/ui/Button";
 import { Form, FormError, FormField } from "@/components/ui/Form";
 import { Input } from "@/components/ui/Input";
@@ -19,6 +26,7 @@ import { call, isApiError, staffApi, useErrorMessage } from "@/lib/api";
 import { withConfirmation } from "@/lib/forms/confirm-password";
 import { useZodForm } from "@/lib/forms/useZodForm";
 import { useLinkToken } from "@/lib/session/link-token";
+import { staffRoutes } from "@/lib/session/routes";
 import { sessionKey } from "@/lib/session/sessions";
 
 const InvitationSchema = withConfirmation(AcceptStaffInvitation.omit({ token: true }));
@@ -60,9 +68,11 @@ function InvitationForm({
   invitation: z.infer<typeof StaffInvitationPreview>;
 }) {
   const t = useTranslations("staff.auth.invite");
+  const twoFactor = useTranslations("staff.auth.twoFactor");
   const fields = useTranslations("common.fields");
   const router = useRouter();
   const client = useQueryClient();
+  const [step, setStep] = useState<StaffTwoFactorChallenge["twoFactor"] | null>(null);
   const form = useZodForm(InvitationSchema, {
     defaultValues: {
       firstName: "",
@@ -72,6 +82,21 @@ function InvitationForm({
       confirmPassword: "",
     },
   });
+
+  // The account exists by now, so the way back is signing in, not this form.
+  if (step) {
+    return (
+      <TwoFactorStep
+        step={step}
+        onSignedIn={() => router.replace("/")}
+        back={
+          <Button asChild variant="link">
+            <Link href={staffRoutes.signIn}>{twoFactor("toSignIn")}</Link>
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <AuthCard title={t("title")} description={t("description")}>
@@ -84,12 +109,16 @@ function InvitationForm({
       <Form
         form={form}
         onSubmit={async ({ firstName, lastName, phone, password }) => {
-          const staff = await call(
+          const result = await call(
             staffApi.invitations.accept.$post({
               json: { token, firstName, lastName, phone, password },
             }),
           );
-          client.setQueryData(sessionKey("staff"), { status: "signed-in", user: staff });
+          if ("twoFactor" in result) {
+            setStep(result.twoFactor);
+            return;
+          }
+          client.setQueryData(sessionKey("staff"), { status: "signed-in", user: result });
           router.replace("/");
         }}
         className="gap-5"

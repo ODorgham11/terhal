@@ -193,7 +193,7 @@ breaking the other. Sends admin invitations and other account emails.
 Rules:
 - Production gets its **own** value of every secret, never staging's.
 - Never change `TOTP_ENCRYPTION_KEY` once admins exist; it breaks every
-  authenticator setup. `REPORT_LINK_SECRET` can be changed at any time: it
+  authenticator setup, admins' and staff's. `REPORT_LINK_SECRET` can be changed at any time: it
   only breaks the drivers' live report links, and staff make new ones.
   `VERIFICATION_CODE_SECRET` can too: it only voids codes sent in the last
   10 minutes.
@@ -338,12 +338,13 @@ readiness plan (Section 9) is meant to land.
   paste `deploy/r2-cors.json`, keeping only that environment's dashboard
   origin). Vehicle photos upload from the browser straight to the bucket on a
   presigned link, so without them every upload fails in the browser.
-- **Wipe the staging and production databases before their next deploy,
-  then seed them again** (first admin, governorates, the client's places and
-  prices). Every add-on migration was folded back into its domain's on
-  2026-12-14 (see `docs/architecture.md`, Migrations), and `prisma migrate
-  deploy` doesn't re-run an applied migration. Decided on 2026-12-14, to do
-  with the release that brings the folded migrations.
+- **Never wipe production.** It holds the client's price list. The wipe
+  planned on 2026-12-14 was for the release that brought the folded
+  migrations; since 2026-12-22 every schema change is a new migration (see
+  `docs/architecture.md`, Migrations), so no later release needs one.
+- **Tell the client before two-factor for staff is released.** Everyone with
+  `team` or `pricing`, the owner included, has to set up an authenticator app
+  at their next sign-in (`docs/decisions.md`).
 - Hostinger renewal on 2026-12-15: being renewed (2026-12-14).
 - The repo stays public (decided 2026-12-02): no secret, password or key
   goes in it.

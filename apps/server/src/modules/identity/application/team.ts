@@ -1,5 +1,6 @@
 import {
   auditActions,
+  needsTwoFactor,
   type ListTeam,
   type StaffPermission,
   type TeamMember,
@@ -34,7 +35,7 @@ export const staffNotFound = () =>
 const cannotTargetSelf = (detail: string) =>
   new AppError({ code: "CANNOT_TARGET_SELF", status: 400, detail });
 
-const deleted = () =>
+export const staffDeleted = () =>
   new AppError({
     code: "ACCOUNT_DELETED",
     status: 409,
@@ -46,6 +47,7 @@ const forbidden = () =>
 
 export const toTeamMember = (staff: Staff): TeamMember => ({
   ...toStaffResponse(staff),
+  twoFactorEnabled: staff.totpSecret !== null,
   lastLoginAt: staff.lastLoginAt?.toISOString() ?? null,
   createdAt: staff.createdAt.toISOString(),
 });
@@ -112,7 +114,7 @@ const changeTeamMember = async (targetId: string, { actor }: TeamContext, change
       SELECT "id" FROM "Staff" WHERE "id" = ${targetId} FOR UPDATE`;
     if (!locked) throw staffNotFound();
     const target = await tx.staff.findUniqueOrThrow({ where: { id: targetId } });
-    if (target.status === "DELETED") throw deleted();
+    if (target.status === "DELETED") throw staffDeleted();
 
     const refusal = teamChangeRefusal(actorId, targetId, managerIds, change.stillManages(target));
     if (refusal === "self") throw cannotTargetSelf(change.selfRefusal);
@@ -129,7 +131,8 @@ const changeTeamMember = async (targetId: string, { actor }: TeamContext, change
   });
 };
 
-// Replaces a staff member's permissions. Anyone with `team` can grant any permission.
+// Replaces a staff member's permissions. Anyone with `team` can grant any permission. Gaining one that needs two-factor
+// ends their sessions: those were started with a password alone.
 export const setStaffPermissions = (
   targetId: string,
   permissions: StaffPermission[],
@@ -145,6 +148,10 @@ export const setStaffPermissions = (
       }
 
       await tx.staff.update({ where: { id: target.id }, data: { permissions } });
+      // Also with an authenticator from an earlier time they needed one: a password was enough for them until now.
+      if (needsTwoFactor(permissions) && !(needsTwoFactor(before) && target.totpSecret)) {
+        await revokeAllStaffSessions(target.id, tx);
+      }
       await recordAudit(
         {
           ...auditActor(context.actor),

@@ -37,6 +37,13 @@ export const Password = z
   .regex(/[A-Z]/, "Password must contain at least one uppercase letter.")
   .regex(/\d/, "Password must contain at least one number.");
 
+// The 6 digits an authenticator app shows.
+export const TotpCode = z
+  .string({ error: "Authentication code is required." })
+  .trim()
+  .regex(/^\d{6}$/, "Please enter the 6-digit code from your authenticator app.")
+  .meta({ example: "482913" });
+
 // The single-use token in an emailed link (an invitation or a password reset).
 export const LinkToken = (label: string) =>
   z

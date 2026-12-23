@@ -752,6 +752,10 @@
           "locale": {
             "$ref": "#/components/schemas/Locale"
           },
+          "twoFactorEnabled": {
+            "type": "boolean",
+            "description": "They've set up an authenticator. Staff with `team` or `pricing` must, the next time they sign in."
+          },
           "lastLoginAt": {
             "type": [
               "string",
@@ -773,6 +777,7 @@
           "status",
           "permissions",
           "locale",
+          "twoFactorEnabled",
           "lastLoginAt",
           "createdAt"
         ]
@@ -1182,6 +1187,9 @@
               "staff.suspended",
               "staff.reactivated",
               "staff.deleted",
+              "staff.totp.enabled",
+              "staff.totp.failed",
+              "staff.totp.reset",
               "staff.password.changed",
               "customer.suspended",
               "customer.reactivated",
@@ -1287,6 +1295,16 @@
           "staff"
         ]
       },
+      "StaffSignInResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Staff"
+          },
+          {
+            "$ref": "#/components/schemas/StaffTwoFactorChallenge"
+          }
+        ]
+      },
       "Staff": {
         "type": "object",
         "properties": {
@@ -1332,6 +1350,22 @@
           "locale"
         ]
       },
+      "StaffTwoFactorChallenge": {
+        "type": "object",
+        "properties": {
+          "twoFactor": {
+            "type": "string",
+            "enum": [
+              "code",
+              "setup"
+            ]
+          }
+        },
+        "required": [
+          "twoFactor"
+        ],
+        "description": "`code`: send one to /staff/auth/two-factor/verify. `setup`: start at /staff/auth/two-factor/setup."
+      },
       "StaffSignIn": {
         "type": "object",
         "properties": {
@@ -1348,6 +1382,19 @@
         "required": [
           "email",
           "password"
+        ]
+      },
+      "StaffTwoFactorCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "482913"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "RequestStaffPasswordReset": {
@@ -11377,7 +11424,7 @@
           "Admin staff"
         ],
         "summary": "Set a staff member's permissions",
-        "description": "Replaces them. Someone active must keep the team permission. Takes effect on their next request.",
+        "description": "Replaces them. Someone active must keep the team permission. Takes effect on their next request; gaining team or pricing signs them out, and they sign in again with two-factor.",
         "security": [
           {
             "adminCookie": []
@@ -11640,6 +11687,116 @@
           },
           "429": {
             "description": "RATE_LIMITED: see the Retry-After header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/staff/{id}/reset/two-factor": {
+      "post": {
+        "tags": [
+          "Admin staff"
+        ],
+        "summary": "Reset a staff member's two-factor authentication",
+        "description": "For a lost phone. Takes a current code from your authenticator. Theirs stops working, every session of theirs ends and they're emailed. Their next sign in sets up a new one, if their permissions need it.",
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStepUp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Reset, and the email sent"
+          },
+          "400": {
+            "description": "TOTP_CODE_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED or ACCESS_TOKEN_EXPIRED: refresh, or sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE or TOTP_SETUP_REQUIRED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no staff member with this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_DELETED: deleting is final.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: see the Retry-After header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE: reset, but the email couldn't be sent.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12318,6 +12475,9 @@
                     "staff.suspended",
                     "staff.reactivated",
                     "staff.deleted",
+                    "staff.totp.enabled",
+                    "staff.totp.failed",
+                    "staff.totp.reset",
                     "staff.password.changed",
                     "customer.suspended",
                     "customer.reactivated",
@@ -12389,6 +12549,9 @@
                       "staff.suspended",
                       "staff.reactivated",
                       "staff.deleted",
+                      "staff.totp.enabled",
+                      "staff.totp.failed",
+                      "staff.totp.reset",
                       "staff.password.changed",
                       "customer.suspended",
                       "customer.reactivated",
@@ -12575,13 +12738,92 @@
           "Staff auth"
         ],
         "summary": "Sign in with email and password",
-        "description": "Sets the session cookies. A session lasts 7 days from its last refresh and 30 days at most.",
+        "description": "Sets the session cookies. A session lasts 7 days from its last refresh and 30 days at most. Staff with the team or pricing permission get a 5-minute challenge cookie instead, and finish at /v1/staff/auth/two-factor.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/StaffSignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in, or the second step that's left",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSignInResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS: the same for an unknown email and a wrong password. TOTP_CHALLENGE_INVALID: the account changed meanwhile; sign in again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: see the Retry-After header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/auth/two-factor/verify": {
+      "post": {
+        "tags": [
+          "Staff auth"
+        ],
+        "summary": "Finish signing in with an authenticator code",
+        "description": "After a sign in that answered `twoFactor: \"code\"`. Sets the session cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffTwoFactorCode"
               }
             }
           }
@@ -12606,7 +12848,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "TOTP_CODE_INVALID or VALIDATION_FAILED",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12616,7 +12858,137 @@
             }
           },
           "401": {
-            "description": "INVALID_CREDENTIALS: the same for an unknown email and a wrong password.",
+            "description": "TOTP_CHALLENGE_INVALID: sign in again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: see the Retry-After header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/auth/two-factor/setup": {
+      "post": {
+        "tags": [
+          "Staff auth"
+        ],
+        "summary": "Get the secret for a new authenticator",
+        "description": "After a sign in that answered `twoFactor: \"setup\"`. Asking again returns the same secret; signing in again starts over with a new one.",
+        "responses": {
+          "200": {
+            "description": "Show the URI as a QR code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "TOTP_CHALLENGE_INVALID: sign in again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ACCOUNT_NOT_ACTIVE",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: see the Retry-After header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/staff/auth/two-factor/setup/confirm": {
+      "post": {
+        "tags": [
+          "Staff auth"
+        ],
+        "summary": "Confirm the new authenticator and sign in",
+        "description": "Takes a code from the authenticator just set up. Ends any earlier session and sets the session cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffTwoFactorCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Set up and signed in",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Staff"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TOTP_CODE_INVALID or VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "TOTP_CHALLENGE_INVALID: sign in again.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12683,7 +13055,7 @@
             }
           },
           "403": {
-            "description": "ACCOUNT_NOT_ACTIVE",
+            "description": "ACCOUNT_NOT_ACTIVE. TOTP_SETUP_REQUIRED: sign in again to set up two-factor.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12918,7 +13290,7 @@
           "Staff invitations"
         ],
         "summary": "Create a staff account from an invitation",
-        "description": "The account gets the email and the permissions the invitation was sent with.",
+        "description": "The account gets the email and the permissions the invitation was sent with. With the team or pricing permission it isn't signed in yet: set up an authenticator at /v1/staff/auth/two-factor/setup.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12931,7 +13303,7 @@
         },
         "responses": {
           "201": {
-            "description": "Account created and signed in",
+            "description": "Account created, and signed in or waiting for an authenticator",
             "headers": {
               "Set-Cookie": {
                 "description": "The access and refresh cookies (httpOnly, on the frontend's host: page scripts never see them).",
@@ -12943,7 +13315,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Staff"
+                  "$ref": "#/components/schemas/StaffSignInResult"
                 }
               }
             }
@@ -13431,7 +13803,7 @@
           "Team"
         ],
         "summary": "Set a staff member's permissions",
-        "description": "Replaces them. Any permission can be granted. Not your own, and someone active must keep the team permission. Takes effect on their next request.",
+        "description": "Replaces them. Any permission can be granted. Not your own, and someone active must keep the team permission. Takes effect on their next request; gaining team or pricing signs them out, and they sign in again with two-factor.",
         "security": [
           {
             "staffCookie": []

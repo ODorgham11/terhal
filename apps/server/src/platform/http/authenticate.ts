@@ -5,9 +5,13 @@ import { createMiddleware } from "hono/factory";
 import {
   CHALLENGE_LIFETIME,
   signChallenge,
+  signStaffChallenge,
   verifyAccessToken,
   verifyChallenge,
+  verifyStaffChallenge,
   type Audience,
+  type StaffChallenge,
+  type StaffChallengeStep,
 } from "../crypto/jwt";
 import { cached } from "../cache/cache";
 import { SESSION_TAG, SESSION_TTL } from "../cache/tags";
@@ -35,6 +39,8 @@ export const adminCookies = {
   ...sessionCookieNames.admin,
   challengeCookie: "admin_challenge",
 } as const;
+
+export const staffChallengeCookie = "staff_challenge";
 
 export const guestCookie = { name: "guest_session" } as const;
 
@@ -93,6 +99,27 @@ export const adminChallenge = async (c: Context) => {
 
 export const clearAdminChallenge = (c: Context) => {
   deleteCookie(c, adminCookies.challengeCookie, baseCookieOptions);
+};
+
+// The same for staff, with what's left to do: enter a code, or set up an authenticator.
+export const setStaffChallenge = async (
+  c: Context,
+  step: StaffChallengeStep,
+  challenge: StaffChallenge,
+) => {
+  setCookie(c, staffChallengeCookie, await signStaffChallenge(step, challenge), {
+    ...baseCookieOptions,
+    maxAge: CHALLENGE_LIFETIME,
+  });
+};
+
+export const staffChallenge = async (c: Context, step: StaffChallengeStep) => {
+  const token = getCookie(c, staffChallengeCookie);
+  return token ? verifyStaffChallenge(step, token) : null;
+};
+
+export const clearStaffChallenge = (c: Context) => {
+  deleteCookie(c, staffChallengeCookie, baseCookieOptions);
 };
 
 // A guest's session is an opaque token, checked against GuestSession on every request. The cookie lives as long as the
