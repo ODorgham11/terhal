@@ -612,7 +612,16 @@ describe("resetting a staff member's two-factor", () => {
     const karim = await createStaff("karim@terhal.co", ["pricing"]);
     const code = totpCode(await staffTotpSecret("mona@terhal.co"), 1);
 
-    expect((await reset(agent, karim.id, code)).status).toBe(401);
+    // From the dashboard the admin's route is another origin's; from the admin panel's, a staff session isn't an admin's.
+    const fromDashboard = await reset(agent, karim.id, code);
+    expect(fromDashboard.status).toBe(403);
+    expect(await fromDashboard.json()).toMatchObject({ code: "UNTRUSTED_ORIGIN" });
+    const fromPanel = createAgent();
+    for (const [name, value] of agent.jar) {
+      fromPanel.jar.set(name, value);
+      fromPanel.jar.set(name.replace("staff_", "admin_"), value);
+    }
+    expect((await reset(fromPanel, karim.id, code)).status).toBe(401);
     const own = await agent.request(`/v1/staff/team/${karim.id}/reset/two-factor`, {
       method: "POST",
       json: { code },
