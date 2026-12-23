@@ -1,6 +1,7 @@
 "use client";
 
 import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { DirectionalIcon } from "@/components/DirectionalIcon";
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -317,6 +318,11 @@ export function LuggageStep({ draft, update, next, back }: StepProps) {
   );
 }
 
+// One way, along the reading direction.
+const OneWayIcon = (props: { className?: string; stroke?: number }) => (
+  <DirectionalIcon icon={IconArrowRight} {...props} />
+);
+
 export function TripStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.trip");
   const when = useTranslations("site.book.when");
@@ -331,7 +337,7 @@ export function TripStep({ draft, update, next, back }: StepProps) {
       <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
       <div className="flex max-w-140 flex-col gap-3" role="radiogroup" aria-label={t("eyebrow")}>
         <OptionCard
-          icon={IconArrowRight}
+          icon={OneWayIcon}
           title={t("oneWay")}
           description={t("oneWayHint")}
           selected={draft.withReturn === false}

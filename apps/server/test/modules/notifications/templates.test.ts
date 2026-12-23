@@ -58,7 +58,16 @@ describe("notification templates (N5)", () => {
     expect(body).toMatch(/10:30/);
     expect(body).toContain("Car: Toyota Corolla, White, plate ABC 123");
     expect(html).toContain('<html lang="en" dir="ltr">');
-    expect(formatPickup(data.pickupAt, "ar")).toMatch(/[٠-٩]/);
+  });
+
+  it("write times and prices in Arabic with the digits the site shows", () => {
+    expect(formatPickup(data.pickupAt, "ar")).toMatch(/10:30/);
+    const received = renderNotification("BOOKING_RECEIVED", "ar", { ...data, price: "1850.00" });
+    expect(received.body).toContain("السعر: 1,850 جنيه.");
+    expect(received.body).not.toMatch(/[٠-٩]/);
+    expect(renderNotification("BOOKING_RECEIVED", "ar", { ...data, price: null }).body).toContain(
+      "سنرسل لك السعر قريبًا",
+    );
   });
 
   it("give a cancellation's reason, and a partner instead of a driver when none is recorded", () => {

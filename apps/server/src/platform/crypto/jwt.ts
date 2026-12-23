@@ -57,6 +57,23 @@ export const verifyAccessToken = async (audience: Audience, token: string) => {
   }
 };
 
+// The session a genuine access token was issued for, even once the token has expired, or null when it isn't genuine. Only
+// to ask whether that session is over: it signs nobody in.
+export const accessTokenSession = async (audience: Audience, token: string) => {
+  try {
+    const { sub, sid } = await verify(token, secrets[audience](), {
+      alg: "HS256",
+      aud: audience,
+      exp: false,
+    });
+    return typeof sub === "string" && typeof sid === "string"
+      ? { subject: sub, sessionId: sid }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 export const signChallenge = (adminId: string) =>
   sign(
     { sub: adminId, aud: challengeAudience, iat: now(), exp: now() + CHALLENGE_LIFETIME },

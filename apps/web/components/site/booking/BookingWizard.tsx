@@ -119,14 +119,14 @@ export function BookingWizard() {
   // A change of passengers or luggage can leave the chosen class or car too small: drop the choice.
   useEffect(() => {
     if (!quote.data) return;
-    const choice = classChoices(quote.data.options).find(
+    const choice = classChoices(quote.data.options, draft.withReturn === true).find(
       (candidate) => candidate.id === draft.classId,
     );
     if (draft.classId && (!choice || !choice.fits)) update({ classId: null, car: null });
     else if (draft.car && !choice?.options.find((option) => option.car === draft.car)?.fits) {
       update({ car: null });
     }
-  }, [quote.data, draft.classId, draft.car, update]);
+  }, [quote.data, draft.classId, draft.car, draft.withReturn, update]);
 
   // On to the next question, past a drop-off the home page's booking box already answered: picking the pickup then
   // goes straight on to when, instead of asking for the drop-off again. Back still reaches it.

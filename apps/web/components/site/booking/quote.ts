@@ -61,13 +61,13 @@ export type ClassChoice = {
   descriptionEn: string | null;
   descriptionAr: string | null;
   options: QuoteOption[];
-  // The cheapest body the load fits in, for "from EGP …"; null when every body that fits is priced on request.
+  // The cheapest body the load fits in, for "from EGP …", there and back when there's a way back; null when every body that fits is priced on request.
   from: string | null;
   // Some body fits the passengers and luggage.
   fits: boolean;
 };
 
-export function classChoices(options: QuoteOption[]): ClassChoice[] {
+export function classChoices(options: QuoteOption[], withReturn: boolean): ClassChoice[] {
   const byClass = new Map<string, ClassChoice>();
   for (const option of options) {
     const choice = byClass.get(option.class.id) ?? {
@@ -79,7 +79,7 @@ export function classChoices(options: QuoteOption[]): ClassChoice[] {
     choice.options.push(option);
     if (option.fits) {
       choice.fits = true;
-      const total = optionTotal(option, false);
+      const total = optionTotal(option, withReturn);
       if (total !== null && (choice.from === null || total < Number(choice.from))) {
         choice.from = String(total);
       }
