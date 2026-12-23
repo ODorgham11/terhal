@@ -1249,6 +1249,7 @@
         "copied": "Code copied",
         "cancel": "Cancel",
         "loading": "Loading…",
+        "leftBehind": "Its outbound trip was cancelled. This trip costs {oneWay} on its own; it's charged {current}.",
         "returnTripUnlink": "Unlink",
         "actions": {
           "proposePrice": "Propose a price",
@@ -1417,6 +1418,8 @@
             "keeps": "The return {code} keeps its price of {current}. On its own it costs {oneWay}.",
             "reprice": "Change the return to {oneWay}",
             "asksCustomer": "The customer will be asked to accept the new price.",
+            "atOnce": "Applies at once. Untick it if you agreed another price with the customer.",
+            "paid": "The return is marked as paid. If its price changes, collect the difference: {difference}.",
             "confirmed": "The return is confirmed, so its price stays. Call the customer if it needs to change.",
             "unknown": "We couldn't check the return trip's price. If you cancel now, it stays as it is."
           },

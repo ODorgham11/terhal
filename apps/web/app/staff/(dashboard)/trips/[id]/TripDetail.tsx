@@ -164,10 +164,16 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
   const runs = useTranslations("staff.trips.detail.run");
   const nav = useTranslations("staff.nav");
   const route = useRoute();
-  const { dateTime } = useTripDates();
+  const { dateTime, price } = useTripDates();
   const changed = useTripChanged();
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const open = (name: DialogName) => () => setDialog(name);
+  // The price dialog, with the trip's own price in it or the one to suggest.
+  const [suggestedPrice, setSuggestedPrice] = useState<string>();
+  const openPrice = (suggested?: string) => () => {
+    setSuggestedPrice(suggested);
+    setDialog("price");
+  };
   // Details change while pending or confirmed; the price, payment and brand until the trip is completed.
   const editable = trip.status !== "COMPLETED" && trip.status !== "CANCELLED";
   const dialogProps = (name: DialogName) => ({
@@ -231,7 +237,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         ? {
             label: priceState === "PROPOSED" ? t("actions.changePrice") : t("actions.proposePrice"),
             icon: IconTag,
-            onClick: open("price"),
+            onClick: openPrice(),
           }
         : { label: t("actions.confirm"), icon: IconCircleCheck, onClick: open("confirm") }
       : status === "CONFIRMED"
@@ -306,7 +312,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
                 </DropdownMenuItem>
               )}
               {reprice && (
-                <DropdownMenuItem onSelect={open("price")}>
+                <DropdownMenuItem onSelect={openPrice()}>
                   <IconTag aria-hidden className="size-4" stroke={1.75} />
                   {t("actions.changePrice")}
                 </DropdownMenuItem>
@@ -385,6 +391,26 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {trip.leftBehind && (
+        <Alert
+          tone="warning"
+          title={t("leftBehind", {
+            oneWay: price(trip.leftBehind.oneWayPrice),
+            current: price(trip.leftBehind.currentPrice),
+          })}
+        >
+          {status === "PENDING" && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2"
+              onClick={openPrice(trip.leftBehind.oneWayPrice)}
+            >
+              {t("actions.changePrice")}
+            </Button>
+          )}
+        </Alert>
+      )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -408,8 +434,10 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
       </div>
 
       <ProposePriceDialog
+        key={suggestedPrice}
         trip={trip}
         canSaveToPricing={staff.permissions.includes("pricing")}
+        suggestedPrice={suggestedPrice}
         {...dialogProps("price")}
       />
       <AssignDialog trip={trip} {...dialogProps("assign")} />

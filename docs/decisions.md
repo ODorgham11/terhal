@@ -521,6 +521,15 @@ one-way the other way too.
   server works the price out again, and it's a proposal like any other: the return's booker has to accept it, unless a
   staff member booked the return (once linked, the two legs can have different bookers). A confirmed return keeps its
   price. Both changes happen or neither. Unlinking a round trip leaves the same discount, and nothing asks about it yet.
+  The box is ticked to begin with, for staff bookings too, whose dialog says the price applies at once and to untick it
+  if another was agreed.
+- **A return already paid (2026-12-23):** its price can still change. The dialog says it's marked paid and what's left to
+  collect (`paidDifference`); the payment stays as recorded.
+- **A return left behind in other ways (2026-12-23):** its outbound can also expire unconfirmed, have its price
+  declined, or be cancelled with the box unticked. The return's page then says what it costs on its own and what it's
+  charged (`leftBehind`), while it's pending or confirmed and that's more. On a pending one a button opens the price
+  dialog with the one-way price filled in. It goes away once staff set the return's price, whatever they set, and the
+  price never changes by itself.
 - **Kept in range:** left out of an update, it's kept while still in range. When a price changes without anyone
   choosing a round trip (a linked partner following, a price saved from a trip, an update leaving it out), a round
   trip the new price puts out of range is dropped, audited. "Both ways" gives the way back the same round trip when

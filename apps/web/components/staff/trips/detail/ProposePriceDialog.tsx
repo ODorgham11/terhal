@@ -17,19 +17,31 @@ type Props = {
   trip: Trip;
   // Saving to the price list needs `pricing`.
   canSaveToPricing: boolean;
+  // Filled in instead of the trip's own price. Read once: give the dialog another key to change it.
+  suggestedPrice?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
 
 // A price for a trip booked on request. The booker accepts or declines it, unless staff booked the trip.
-export function ProposePriceDialog({ trip, canSaveToPricing, open, onOpenChange }: Props) {
+export function ProposePriceDialog({
+  trip,
+  canSaveToPricing,
+  suggestedPrice,
+  open,
+  onOpenChange,
+}: Props) {
   const t = useTranslations("staff.trips.detail.proposePrice");
   const actions = useTranslations("staff.trips.detail");
   const fields = useTranslations("common.fields");
   const route = useRoute();
   const changed = useTripChanged();
   const form = useZodForm(ProposePrice, {
-    defaultValues: { totalPrice: trip.totalPrice ?? "", note: undefined, saveToPricing: false },
+    defaultValues: {
+      totalPrice: suggestedPrice ?? trip.totalPrice ?? "",
+      note: undefined,
+      saveToPricing: false,
+    },
   });
 
   return (

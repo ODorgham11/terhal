@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { expirePendingTrips } from "../../../src/modules/trips/application/jobs";
 import { prisma } from "../../../src/platform/db/prisma";
 import { resetDatabase } from "../../support/database";
 import { resetRedis } from "../../support/redis";
@@ -312,6 +313,7 @@ describe("cancelling the outbound of a round trip", () => {
       currentPrice: "1350.00",
       oneWayPrice: "1700.00",
       asksBooker: true,
+      paidDifference: null,
     };
     expect(await preview(trip.id)).toEqual({ returnTrip: left });
     // Nothing is left behind by cancelling the return.
@@ -321,6 +323,125 @@ describe("cancelling the outbound of a round trip", () => {
     expect(await preview(trip.id)).toEqual({ returnTrip: { ...left, status: "CONFIRMED" } });
     await prisma.trip.update({ where: { id: returnTrip.id }, data: { status: "CANCELLED" } });
     expect(await preview(trip.id)).toEqual({ returnTrip: null });
+  });
+
+  it("says what's left to collect when the return is already paid", async () => {
+    const { trip, returnTrip } = await byStaff();
+    const paid = await staff.request(`/v1/staff/trips/${returnTrip.id}`, {
+      method: "PATCH",
+      json: { paymentMethod: "CASH_AT_OFFICE", paidAt: new Date().toISOString() },
+    });
+    expect(paid.status).toBe(200);
+    expect(await preview(trip.id)).toMatchObject({
+      returnTrip: { asksBooker: false, paidDifference: "350.00" },
+    });
+
+    // The price can still change, and the payment stays as recorded.
+    expect((await cancel(trip.id, true)).status).toBe(200);
+    expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "ACCEPTED", "1700.00"]);
+    const after = await prisma.trip.findUniqueOrThrow({ where: { id: returnTrip.id } });
+    expect(after.paidAt).not.toBeNull();
+  });
+
+  describe("on the return's own page", () => {
+    const leftBehind = async (id: string) => {
+      const response = await staff.request(`/v1/staff/trips/${id}`);
+      expect(response.status).toBe(200);
+      return (await json<{ leftBehind: unknown }>(response)).leftBehind;
+    };
+    const discounted = { oneWayPrice: "1700.00", currentPrice: "1350.00" };
+
+    it("shows it once the outbound is cancelled with the return's price left alone", async () => {
+      const { trip, returnTrip } = await byCustomer();
+      expect(await leftBehind(returnTrip.id)).toBeNull();
+      expect((await cancel(trip.id)).status).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toEqual(discounted);
+      expect(await leftBehind(trip.id)).toBeNull();
+      // Only told: the price is what the customer agreed to.
+      expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "QUOTED", "1350.00"]);
+
+      expect((await act(staff, returnTrip.id, "confirm")).status).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toEqual(discounted);
+      expect((await cancel(returnTrip.id)).status).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toBeNull();
+    });
+
+    it("shows it when the outbound expired unconfirmed", async () => {
+      const { trip, returnTrip } = await byCustomer();
+      expect(await expirePendingTrips(pickupIn(30))).toBe(1);
+      expect(await statusOf(trip.id)).toBe("CANCELLED");
+      expect(await leftBehind(returnTrip.id)).toEqual(discounted);
+    });
+
+    it("shows it when the customer declined the outbound's new price", async () => {
+      const { trip, returnTrip, agent } = await byCustomer();
+      // Confirmed, so declining doesn't cancel it along with the outbound.
+      expect((await act(staff, returnTrip.id, "confirm")).status).toBe(200);
+      expect((await act(staff, trip.id, "price", { totalPrice: "1900" })).status).toBe(200);
+      const declined = await agent.request(`/v1/site/trips/${trip.id}/price/decline`, {
+        method: "POST",
+        json: {},
+      });
+      expect(declined.status).toBe(200);
+      expect([await statusOf(trip.id), await statusOf(returnTrip.id)]).toEqual([
+        "CANCELLED",
+        "CONFIRMED",
+      ]);
+      expect(await leftBehind(returnTrip.id)).toEqual(discounted);
+    });
+
+    it("doesn't show it without a price of its own, or when that isn't higher", async () => {
+      const { trip, returnTrip } = await byStaff();
+      expect((await cancel(trip.id)).status).toBe(200);
+      const reverse = { fromId: world.cairo.id, toId: world.alexandria.id };
+      await prisma.pricing.updateMany({
+        where: reverse,
+        data: { price: "1350", roundTripPrice: null },
+      });
+      expect(await leftBehind(returnTrip.id)).toBeNull();
+      await prisma.pricing.deleteMany({ where: reverse });
+      expect(await leftBehind(returnTrip.id)).toBeNull();
+    });
+
+    it("doesn't show it once staff have set the return's price since", async () => {
+      // With the cancellation itself.
+      const atOnce = await byStaff();
+      expect((await cancel(atOnce.trip.id, true)).status).toBe(200);
+      // Raised beyond that price since, which is no reason to ask about it again.
+      await prisma.pricing.updateMany({
+        where: { fromId: world.cairo.id, toId: world.alexandria.id },
+        data: { price: "1800" },
+      });
+      expect(await leftBehind(atOnce.returnTrip.id)).toBeNull();
+
+      // Proposed afterwards, below the one-way price.
+      const proposed = await byCustomer();
+      expect((await cancel(proposed.trip.id)).status).toBe(200);
+      expect(
+        (await act(staff, proposed.returnTrip.id, "price", { totalPrice: "1500" })).status,
+      ).toBe(200);
+      expect(await leftBehind(proposed.returnTrip.id)).toBeNull();
+
+      // Edited on a confirmed return.
+      const edited = await byStaff();
+      expect((await act(staff, edited.returnTrip.id, "confirm")).status).toBe(200);
+      expect((await cancel(edited.trip.id)).status).toBe(200);
+      expect(await leftBehind(edited.returnTrip.id)).not.toBeNull();
+      const patch = (body: unknown) =>
+        staff.request(`/v1/staff/trips/${edited.returnTrip.id}`, { method: "PATCH", json: body });
+      // Any other edit leaves the question open.
+      expect((await patch({ notes: "Gate 3" })).status).toBe(200);
+      expect(await leftBehind(edited.returnTrip.id)).not.toBeNull();
+      expect((await patch({ totalPrice: "1600" })).status).toBe(200);
+      expect(await leftBehind(edited.returnTrip.id)).toBeNull();
+    });
+
+    it("still shows it for a price staff set before the outbound was cancelled", async () => {
+      const { trip, returnTrip } = await byStaff();
+      expect((await act(staff, returnTrip.id, "price", { totalPrice: "1400" })).status).toBe(200);
+      expect((await cancel(trip.id)).status).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toEqual({ ...discounted, currentPrice: "1400.00" });
+    });
   });
 
   it("has nothing to show without a return, a reverse price or a higher one", async () => {

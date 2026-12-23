@@ -1,6 +1,6 @@
 import { Phone } from "@terhal/contracts";
 import type { Booker } from "@/components/session/RequireSession";
-import { wholeGovernorates, type BookingDraft } from "./draft";
+import { addressedEnds, type BookingDraft } from "./draft";
 import { pickupInstant, pickupProblem } from "./quote";
 
 // The booking wizard's steps in order: one question each (the Figma's flow). The first ten are numbered "Step n of 10";
@@ -85,8 +85,14 @@ export function answered(
     case "passengers":
     case "luggage":
       return true;
-    case "notes":
-      return wholeGovernorates(draft).length === 0 || draft.notes.trim() !== "";
+    case "notes": {
+      // Asked again when an end has become a whole governorate since: "child seat please" isn't its address.
+      const ends = addressedEnds(draft);
+      return (
+        ends.length === 0 ||
+        (draft.notes.trim() !== "" && ends.every((end) => draft.notesFor.includes(end)))
+      );
+    }
     case "trip":
       return (
         draft.withReturn === false ||

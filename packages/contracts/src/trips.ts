@@ -452,6 +452,19 @@ export const TripDetail = Trip.extend({
     description:
       "A guest booked it and confirmed their email, not their phone: it may be mistyped or someone else's, so call before confirming.",
   }),
+  leftBehind: z
+    .object({
+      oneWayPrice: z.string().meta({
+        example: "1700.00",
+        description: "EGP. What the price list charges for it on its own now.",
+      }),
+      currentPrice: z.string().meta({ example: "1350.00", description: "EGP, as charged." }),
+    })
+    .nullable()
+    .meta({
+      description:
+        "Set on a pending or confirmed return whose outbound was cancelled, while it costs more on its own and staff haven't set its price since. Its price never changes by itself.",
+    }),
 }).meta({ id: "TripDetail" });
 export type TripDetail = z.infer<typeof TripDetail>;
 
@@ -633,6 +646,11 @@ export const CancelPreview = z
         asksBooker: z.boolean().meta({
           description:
             "Whether the return's booker would have to accept the one-way price. False when a staff member booked the return: it applies at once.",
+        }),
+        paidDifference: z.string().nullable().meta({
+          example: "350.00",
+          description:
+            "EGP. Set when the return is marked paid: what's left to collect if it takes its one-way price.",
         }),
       })
       .nullable(),

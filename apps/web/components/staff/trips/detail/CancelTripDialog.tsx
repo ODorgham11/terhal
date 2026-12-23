@@ -139,11 +139,16 @@ function ReturnPrice({
       {returnTrip.status === "PENDING" ? (
         <Checkbox
           label={t("reprice", { oneWay })}
-          description={returnTrip.asksBooker && t("asksCustomer")}
+          description={t(returnTrip.asksBooker ? "asksCustomer" : "atOnce")}
           {...checkbox}
         />
       ) : (
         <p className="text-sm text-muted">{t("confirmed")}</p>
+      )}
+      {returnTrip.paidDifference && (
+        <p className="text-sm font-medium text-foreground">
+          {t("paid", { difference: price(returnTrip.paidDifference) })}
+        </p>
       )}
     </div>
   );

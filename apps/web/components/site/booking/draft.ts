@@ -40,6 +40,9 @@ export type BookingDraft = {
   clientName: string;
   clientPhone: string;
   notes: string;
+  // The ends the notes were last given for (addressedEnds): text from before one of them became a whole governorate, or
+  // another one, may say nothing about the address there.
+  notesFor: string[];
   // Booking without an account: the guest's own details, sent to start a guest session.
   bookAs: "guest" | null;
   guestFirstName: string;
@@ -56,6 +59,12 @@ export type BookingDraft = {
 // hold the exact address (the API refuses the booking without it).
 export const wholeGovernorates = ({ pickup, dropoff }: Pick<BookingDraft, "pickup" | "dropoff">) =>
   [pickup, dropoff].filter((place): place is PlaceChoice => place?.pin.locationId !== undefined);
+
+// Which end each of those is, and which governorate: "pickup:<id>".
+export const addressedEnds = ({ pickup, dropoff }: Pick<BookingDraft, "pickup" | "dropoff">) =>
+  Object.entries({ pickup, dropoff }).flatMap(([end, place]) =>
+    place?.pin.locationId === undefined ? [] : [`${end}:${place.pin.locationId}`],
+  );
 
 const fresh = (): BookingDraft => ({
   pickup: null,
@@ -75,6 +84,7 @@ const fresh = (): BookingDraft => ({
   clientName: "",
   clientPhone: "",
   notes: "",
+  notesFor: [],
   bookAs: null,
   guestFirstName: "",
   guestLastName: "",

@@ -9,12 +9,12 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import type { Booker } from "../../../platform/http/authenticate";
 import { hasMonthReport } from "../../analytics/index";
-import { pricesFor } from "../../pricing/index";
 import { cairoMonth, isAssigned } from "../domain/rules";
 import { changeTrip, type TripActor } from "./events";
 import { onTripCompleted, onTripReopened } from "./hooks";
 import { asksBooker, proposeOn } from "./proposals";
 import { visibleTo } from "./queries";
+import { higherOneWayPrice } from "./round-trips";
 import { lockTrip, statusConflict, toSiteTrip, toTrip, tripNotFound, tripSelect } from "./shared";
 
 // The status lifecycle (docs/domains.md, T): one action per route (X9), each a conditional move on the current
@@ -137,19 +137,6 @@ export const completeTrip = (id: string, staffId: string) =>
 
 // --- Cancelling, and the return left on its own (docs/decisions.md, Round-trip prices) ---
 
-// What a return costs on its own when that's more than it's charged now (it was booked with a round trip's discount),
-// or null: it has no price of its own, or already costs as much.
-const higherOneWayPrice = async (back: Trip) => {
-  if (back.totalPrice === null) return null;
-  const { outbound } = await pricesFor({
-    outbound: { pickupId: back.pickupId, dropoffId: back.dropoffId },
-    back: null,
-    classId: back.classId,
-    car: back.car,
-  });
-  return outbound !== null && new Prisma.Decimal(outbound).gt(back.totalPrice) ? outbound : null;
-};
-
 // What cancelling this trip leaves behind: its return, while that's still to come and costs more on its own. Staff then
 // choose whether it takes that price.
 export const cancelPreview = async (id: string): Promise<CancelPreview> => {
@@ -169,6 +156,9 @@ export const cancelPreview = async (id: string): Promise<CancelPreview> => {
           currentPrice: back.totalPrice.toFixed(2),
           oneWayPrice,
           asksBooker: asksBooker(back),
+          paidDifference: back.paidAt
+            ? new Prisma.Decimal(oneWayPrice).minus(back.totalPrice).toFixed(2)
+            : null,
         }
       : null,
   };

@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useErrorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useSiteFormat } from "../../format";
+import { addressedEnds } from "../draft";
 import { OptionCard, StepActions, StepHeading } from "../parts";
 import { useGovernorateNames, usePlaceLabel } from "../places";
 import { classChoices, optionTotal, useQuote } from "../quote";
@@ -296,8 +297,13 @@ export function NotesStep({ draft, update, next, back }: StepProps) {
       className="rounded-xl"
     />
   );
+  const go = () => {
+    if (governorate && !given) return setTried(true);
+    update({ notesFor: addressedEnds(draft) });
+    next();
+  };
   return (
-    <StepForm onSubmit={() => (governorate && !given ? setTried(true) : next())}>
+    <StepForm onSubmit={go}>
       {governorate ? (
         <StepHeading
           eyebrow={t("address.eyebrow")}
