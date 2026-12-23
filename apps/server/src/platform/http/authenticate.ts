@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import {
   CHALLENGE_LIFETIME,
+  accessTokenSession,
   signChallenge,
   signStaffChallenge,
   verifyAccessToken,
@@ -307,10 +308,8 @@ export interface CustomerActor {
 
 export const currentCustomerId = (c: Context) => (c.get("customer") as CustomerActor).customerId;
 
-// The signed in customer behind the access cookie, or a 401 (403 when the account isn't active).
-const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
-  const { subject, sessionId } = await accessToken(c, "customer");
-  const session = await sessionCheck("customer", sessionId, async () => {
+const customerSessionCheck = (sessionId: string) =>
+  sessionCheck("customer", sessionId, async () => {
     const row = await prisma.customerSession.findUnique({
       where: { id: sessionId },
       select: {
@@ -330,9 +329,22 @@ const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
     );
   });
 
+// The signed in customer behind the access cookie, or a 401 (403 when the account isn't active).
+const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
+  const { subject, sessionId } = await accessToken(c, "customer");
+  const session = await customerSessionCheck(sessionId);
+
   if (!isLive(session, subject)) throw unauthenticated();
   if (session.status !== "ACTIVE") throw notActive("customer");
   return { customerId: subject, sessionId };
+};
+
+// Whether a customer cookie still belongs to a live session. An expired token does until its session ends: the client
+// refreshes it. One signed out elsewhere, or by a password reset, leaves its cookies in this browser until they expire.
+const hasLiveCustomer = async (c: Context) => {
+  const token = getCookie(c, sessionCookieNames.customer.accessCookie);
+  const issued = token ? await accessTokenSession("customer", token) : null;
+  return issued !== null && isLive(await customerSessionCheck(issued.sessionId), issued.subject);
 };
 
 export const requireCustomer = createMiddleware<{ Variables: { customer: CustomerActor } }>(
@@ -403,12 +415,14 @@ export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } 
 // Who is booking on the customer site: a signed in customer or a verified guest.
 export type Booker = { customerId: string } | GuestActor;
 
-// For routes open to a customer or a verified guest. A customer's access cookie wins when both are there (someone who
-// booked as a guest and then signed in); without one, the guest session is checked.
+// For routes open to a customer or a verified guest. A signed in customer wins when both are there (someone who booked as
+// a guest and then signed in). Cookies left by a customer session that has ended don't: whoever confirmed their contact as
+// a guest since then books as that guest. Without a guest session, the customer's own error says what to do.
 export const requireBooker = createMiddleware<{
   Variables: { customer?: CustomerActor; guest?: GuestActor };
 }>(async (c, next) => {
-  if (getCookie(c, sessionCookieNames.customer.accessCookie)) {
+  const customerCookie = getCookie(c, sessionCookieNames.customer.accessCookie) !== undefined;
+  if (customerCookie && (!guestToken(c) || (await hasLiveCustomer(c)))) {
     c.set("customer", await authenticateCustomer(c));
   } else {
     c.set("guest", await authenticateGuest(c));

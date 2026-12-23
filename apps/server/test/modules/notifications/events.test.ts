@@ -212,7 +212,7 @@ describe("notifications from trip events", () => {
     expect((await act(staff, trip.id, "price", { totalPrice: "2000.00" })).status).toBe(200);
     const proposed = (await notificationsOf(trip.id)).find((row) => row.kind === "PRICE_PROPOSED");
     expect(proposed).toMatchObject({ customerId: customer.id });
-    expect(proposed?.body).toContain("٢٬٠٠٠ جنيه");
+    expect(proposed?.body).toContain("2,000 جنيه");
     expect((await remindersOf(trip.id)).PRICE).toBe(
       new Date(new Date(trip.pickupDate).getTime() - 24 * HOUR).toISOString(),
     );
