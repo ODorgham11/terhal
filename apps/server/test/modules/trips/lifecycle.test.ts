@@ -436,6 +436,55 @@ describe("cancelling the outbound of a round trip", () => {
       expect(await leftBehind(edited.returnTrip.id)).toBeNull();
     });
 
+    it("shows it when staff cancelled an outbound that was confirmed, or already on its way", async () => {
+      const { driver, vehicle } = await fleet();
+      for (const status of ["CONFIRMED", "IN_PROGRESS"] as const) {
+        const { trip, returnTrip } = await byStaff();
+        await prisma.trip.update({
+          where: { id: trip.id },
+          data: { status, driverId: driver.id, vehicleId: vehicle.id },
+        });
+        expect((await cancel(trip.id)).status).toBe(200);
+        expect(await leftBehind(returnTrip.id)).toEqual(discounted);
+      }
+    });
+
+    it("has nothing to show when the customer cancels online: both legs go, or neither", async () => {
+      const cancelOnSite = (agent: Agent, id: string) =>
+        agent.request(`/v1/site/trips/${id}/cancel`, { method: "POST", json: {} });
+
+      const both = await byCustomer();
+      expect((await cancelOnSite(both.agent, both.trip.id)).status).toBe(200);
+      expect(await statusOf(both.returnTrip.id)).toBe("CANCELLED");
+      expect(await leftBehind(both.returnTrip.id)).toBeNull();
+
+      const neither = await byCustomer();
+      expect((await act(staff, neither.returnTrip.id, "confirm")).status).toBe(200);
+      expect((await cancelOnSite(neither.agent, neither.trip.id)).status).toBe(409);
+      expect(await statusOf(neither.trip.id)).toBe("PENDING");
+      expect(await leftBehind(neither.returnTrip.id)).toBeNull();
+    });
+
+    // What the button on the page does: it proposes the one-way price.
+    it("goes once the one-way price is proposed, over a proposal still open from before", async () => {
+      const { trip, returnTrip, agent } = await byCustomer();
+      expect((await act(staff, returnTrip.id, "price", { totalPrice: "1500" })).status).toBe(200);
+      expect((await cancel(trip.id)).status).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toEqual({ ...discounted, currentPrice: "1500.00" });
+
+      expect(
+        (await act(staff, returnTrip.id, "price", { totalPrice: discounted.oneWayPrice })).status,
+      ).toBe(200);
+      expect(await leftBehind(returnTrip.id)).toBeNull();
+      expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "PROPOSED", "1700.00"]);
+      const accepted = await agent.request(`/v1/site/trips/${returnTrip.id}/price/accept`, {
+        method: "POST",
+        json: { expectedPrice: "1700.00" },
+      });
+      expect(accepted.status).toBe(200);
+      expect(await priceOf(returnTrip.id)).toEqual(["PENDING", "ACCEPTED", "1700.00"]);
+    });
+
     it("still shows it for a price staff set before the outbound was cancelled", async () => {
       const { trip, returnTrip } = await byStaff();
       expect((await act(staff, returnTrip.id, "price", { totalPrice: "1400" })).status).toBe(200);

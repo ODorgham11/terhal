@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deliver } from "../../../src/modules/notifications/application/delivery";
+import { fireReminder } from "../../../src/modules/notifications/application/reminders";
 import { whatsappNotice } from "../../../src/modules/notifications/application/whatsapp";
 import type { NoticeData } from "../../../src/modules/notifications/domain/templates";
 import { prisma } from "../../../src/platform/db/prisma";
@@ -212,6 +213,70 @@ describe("sending", () => {
       }),
     ).toBe(2);
   });
+
+  // Every notice a booker can get on the way, reminders included, with a rider who isn't the booker.
+  it.each(["EMAIL", "WHATSAPP"] as const)(
+    "over a whole trip, puts a guest confirmed by %s on WhatsApp only if that's what they confirmed",
+    async (channel) => {
+      const rider = "+201000000077";
+      const { session, agent } = channel === "EMAIL" ? await emailGuest() : await verifiedGuest();
+      const { trip } = await bookedTrip(agent, world, {
+        classId: world.vip.id,
+        expectedPrice: undefined,
+        pickupDate: pickupIn(48).toISOString(),
+        clientName: "Nada Samir",
+        clientPhone: rider,
+      });
+      const { agent: staff } = await tripsStaff();
+      const remind = async (kind: "PRICE" | "PICKUP") => {
+        const row = await prisma.notificationReminder.findUniqueOrThrow({
+          where: { tripId_kind: { tripId: trip.id, kind } },
+        });
+        if (!row.dueAt) throw new Error(`No ${kind} reminder is due.`);
+        await fireReminder(trip.id, kind, row.dueAt, row.dueAt);
+      };
+
+      expect((await act(staff, trip.id, "price", { totalPrice: "1800" })).status).toBe(200);
+      await remind("PRICE");
+      const accepted = await agent.request(`/v1/site/trips/${trip.id}/price/accept`, {
+        method: "POST",
+        json: { expectedPrice: "1800.00" },
+      });
+      expect(accepted.status).toBe(200);
+      expect((await act(staff, trip.id, "confirm")).status).toBe(200);
+      const { driver, vehicle } = await fleet();
+      const assigned = await staff.request(`/v1/staff/trips/${trip.id}/assignment`, {
+        method: "PUT",
+        json: { driverId: driver.id, vehicleId: vehicle.id },
+      });
+      expect(assigned.status).toBe(200);
+      await remind("PICKUP");
+      expect((await act(staff, trip.id, "cancel", { reason: "NO_VEHICLE" })).status).toBe(200);
+
+      const notices = [
+        "BOOKING_RECEIVED",
+        "PRICE_PROPOSED",
+        "PRICE_REMINDER",
+        "TRIP_CONFIRMED",
+        "DRIVER_ASSIGNED",
+        "TRIP_REMINDER",
+        "TRIP_CANCELLED",
+      ];
+      const toGuest = await prisma.notificationDelivery.findMany({
+        where: { notification: { guestSessionId: session.id } },
+        include: { notification: true },
+      });
+      const kindsOn = (on: "EMAIL" | "WHATSAPP") =>
+        toGuest.filter((row) => row.channel === on).map((row) => row.notification.kind);
+      expect(kindsOn("EMAIL").sort()).toEqual([...notices].sort());
+      expect(kindsOn("WHATSAPP").sort()).toEqual(channel === "WHATSAPP" ? [...notices].sort() : []);
+      // Nobody confirmed the rider's number, and an email guest didn't confirm theirs.
+      expect(await whatsappDeliveries(rider)).toHaveLength(0);
+      expect(await whatsappDeliveries(session.phone)).toHaveLength(
+        channel === "WHATSAPP" ? notices.length : 0,
+      );
+    },
+  );
 
   it("sends a branded trip's messages from the brand's own number", async () => {
     const { agent: staff } = await tripsStaff(["trips", "team"]);

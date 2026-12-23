@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "../../../src/platform/config/env";
+import { generateToken, hashToken } from "../../../src/platform/crypto/tokens";
 import { prisma } from "../../../src/platform/db/prisma";
 import { sendWhatsAppCode, sendWhatsAppTemplate } from "../../../src/platform/whatsapp/whatsapp";
 import { resetDatabase } from "../../support/database";
@@ -192,6 +194,75 @@ describe("a guest confirmed by email", () => {
     );
     expect(responses.filter((response) => response.status === 201)).toHaveLength(3);
     expect(await prisma.trip.count({ where: { status: "PENDING" } })).toBe(3);
+  });
+});
+
+describe("what a guest can't choose or borrow", () => {
+  it("is confirmed by the environment's channel and their code, whatever the request claims", async () => {
+    const agent = createAgent(SITE_ORIGIN);
+    const response = await agent.request("/v1/site/guest", {
+      method: "POST",
+      json: {
+        firstName: "Karim",
+        lastName: "Fathy",
+        phone: PHONE,
+        email: "karim@example.com",
+        verifyBy: "WHATSAPP",
+        verified: true,
+        verifiedAt: new Date().toISOString(),
+      },
+    });
+    expect(response.status).toBe(201);
+    expect(await json(response)).toMatchObject({ verifyBy: "EMAIL", verified: false });
+    expect(vi.mocked(sendWhatsAppCode)).not.toHaveBeenCalled();
+    expect((await agent.request("/v1/site/trips")).status).toBe(403);
+  });
+
+  // The column's default: what every session from before it, and any the old version adds during a deploy, gets.
+  it("leaves a session stored without a channel as its phone's guest", async () => {
+    const token = generateToken();
+    await prisma.guestSession.create({
+      data: {
+        firstName: "Karim",
+        lastName: "Fathy",
+        phone: PHONE,
+        email: "karim@example.com",
+        tokenHash: hashToken(token),
+        verifiedAt: new Date(),
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      },
+    });
+    const old = createAgent(SITE_ORIGIN);
+    old.jar.set("guest_session", token);
+    const { trip } = await bookedTrip(old, world);
+
+    expect(await tripIds((await verifiedGuest(PHONE)).agent)).toEqual([trip.id]);
+    expect(await tripIds((await emailGuest("karim@example.com", PHONE)).agent)).toEqual([]);
+  });
+
+  it("gets no trip for being the passenger on it", async () => {
+    const owner = await guestByEmail("owner@example.com", PHONE);
+    const { trip } = await bookedTrip(owner, world, {
+      clientName: "Nada Samir",
+      clientPhone: OTHER_PHONE,
+    });
+    const { agent: passenger } = await verifiedGuest(OTHER_PHONE);
+    expect(await tripIds(passenger)).toEqual([]);
+    expect(await tryEverything(passenger, trip.id)).toEqual([404, 404, 404, 404]);
+  });
+
+  it("doesn't get someone's booking back by repeating its Idempotency-Key", async () => {
+    const key = randomUUID();
+    const owner = await guestByEmail("owner@example.com", PHONE);
+    const first = await book(owner, booking(world), key);
+    expect(first.status).toBe(201);
+
+    const other = await guestByEmail("other@example.com", PHONE);
+    const second = await book(other, booking(world), key);
+    expect(second.status).toBe(201);
+    const { trip } = await json<{ trip: TripBody }>(second);
+    expect(trip.id).not.toBe((await json<{ trip: TripBody }>(first)).trip.id);
+    expect(await tripIds(other)).toEqual([trip.id]);
   });
 });
 

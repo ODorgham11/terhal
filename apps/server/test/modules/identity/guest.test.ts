@@ -142,6 +142,32 @@ describe("guests confirmed on WhatsApp (GUEST_CODES=WHATSAPP)", () => {
     expect(await limited.json()).toMatchObject({ code: "RATE_LIMITED" });
   });
 
+  it("are limited in starting and resending by their phone, however it's typed, never by the email they typed", async () => {
+    const startAs = (agent: Agent, contact: { phone: string; email: string }) =>
+      agent.request("/v1/site/guest", {
+        method: "POST",
+        json: { firstName: "Karim", lastName: "Fathy", ...contact },
+      });
+    for (let i = 0; i < 5; i++) expect((await start(createAgent(SITE_ORIGIN))).status).toBe(201);
+    const sixth = await startAs(createAgent(SITE_ORIGIN), {
+      phone: PHONE,
+      email: "other@example.com",
+    });
+    expect(sixth.status).toBe(429);
+
+    // Someone else's email, already used 5 times, with a phone of their own.
+    const phone = "+201112345699";
+    const [one, two] = [createAgent(SITE_ORIGIN), createAgent(SITE_ORIGIN)];
+    expect((await startAs(one, { phone, email: EMAIL })).status).toBe(201);
+    expect((await startAs(two, { phone, email: "other@example.com" })).status).toBe(201);
+    const resend = (agent: Agent) =>
+      agent.request("/v1/site/guest/verify/resend", { method: "POST" });
+    expect((await resend(one)).status).toBe(202);
+    expect((await resend(one)).status).toBe(202);
+    expect((await resend(two)).status).toBe(202);
+    expect((await resend(two)).status).toBe(429);
+  });
+
   it("need a guest session to verify", async () => {
     const response = await verify(createAgent(SITE_ORIGIN), "123456");
     expect(response.status).toBe(401);
@@ -286,6 +312,31 @@ describe("guests confirmed by email (GUEST_CODES=EMAIL)", () => {
     expect(whatsAppCodesTo(PHONE)).toHaveLength(2);
     expect(emailsTo(EMAIL)).toHaveLength(2);
     expect((await verify(onWhatsApp, lastWhatsAppCodeTo(PHONE))).status).toBe(200);
+  });
+
+  it("are let in once they verify, and shut out once they sign out or start again, though each check is cached", async () => {
+    const trips = (agent: Agent) => agent.request("/v1/site/trips");
+    const holding = (token: string) => {
+      const agent = createAgent(SITE_ORIGIN);
+      agent.jar.set("guest_session", token);
+      return agent;
+    };
+    const agent = createAgent(SITE_ORIGIN);
+    await start(agent);
+    expect((await trips(agent)).status).toBe(403);
+    await verify(agent, lastCodeTo(EMAIL));
+    expect((await trips(agent)).status).toBe(200);
+
+    const signedOut = agent.jar.get("guest_session") ?? "";
+    expect((await agent.request("/v1/site/guest/sign-out", { method: "POST" })).status).toBe(204);
+    expect((await trips(holding(signedOut))).status).toBe(401);
+
+    await start(agent);
+    await verify(agent, lastCodeTo(EMAIL));
+    expect((await trips(agent)).status).toBe(200);
+    const replaced = agent.jar.get("guest_session") ?? "";
+    await start(agent);
+    expect((await trips(holding(replaced))).status).toBe(401);
   });
 
   it("don't read a session check the version before cached, which held only a phone", async () => {
