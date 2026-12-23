@@ -43,7 +43,9 @@ export function AcceptInvitation() {
 
   if (token === undefined) return null;
   if (token === null) return <LinkExpired />;
-  if (preview.isError) {
+  // Only when it never loaded. Coming back to the tab looks it up again, and once it's been accepted that fails: the
+  // form below is on the authenticator step by then, and must stay there.
+  if (preview.isError && !preview.data) {
     // A used, revoked or expired invitation; anything else (offline) says so in its own words.
     return (
       <LinkExpired message={isApiError(preview.error) ? errorMessage(preview.error) : undefined} />
