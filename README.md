@@ -120,12 +120,14 @@ Set `ADMIN_EMAIL` in `apps/server/.env` and run `pnpm --filter @terhal/server db
 invitation email, link included, is printed to the console. The seed only works while no admin exists; every admin after
 the first is invited by an admin.
 
-### Governorates
+### Locations
 
 Governorates and their outlines only come from a seed: the API can rename them but never creates, moves or reshapes
-them. Download geoBoundaries' ADM1 file for Egypt (the command is at the top of `apps/server/prisma/seed-governorates.ts`)
-and run `pnpm --filter @terhal/server db:seed:governorates <path to the file>`. Running it again changes nothing unless
-the file did.
+them. The same seed adds the client's places under them (`apps/server/src/modules/location/domain/places.ts`, from its
+price sheets) and makes Cairo, Giza and Alexandria bookable as a whole. Download geoBoundaries' ADM1 file for Egypt (the
+command is at the top of `apps/server/prisma/seed-locations.ts`) and run
+`pnpm --filter @terhal/server db:seed:locations <path to the file>`. Running it again changes nothing unless the file
+did; places already there, edited or not, are left alone.
 
 ## Checks
 
