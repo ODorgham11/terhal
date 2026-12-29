@@ -1,4 +1,8 @@
-import { LICENSE_EXPIRY_WARNING_DAYS, normalizeSearch } from "@terhal/contracts";
+import {
+  LICENSE_EXPIRY_ALERT_DAYS,
+  LICENSE_EXPIRY_WARNING_DAYS,
+  normalizeSearch,
+} from "@terhal/contracts";
 
 // Trips that still need their driver, vehicle or office: archiving any of them is blocked while it's on one. Past the
 // pickup time a trip can still be pending or confirmed until the background jobs move it on, and that still counts.
@@ -21,6 +25,15 @@ export const licenseWarningDate = (now: Date) => {
   const today = new Date(`${cairoDate(now)}T00:00:00Z`);
   return new Date(today.getTime() + LICENSE_EXPIRY_WARNING_DAYS * DAY);
 };
+
+// The last expiry date staff are notified about: today in Cairo plus the alert period.
+export const licenseAlertDate = (now: Date) =>
+  new Date(Date.parse(cairoDate(now)) + LICENSE_EXPIRY_ALERT_DAYS * DAY);
+
+// When a licence that isn't in the alert period yet enters it. Midnight UTC, 2 or 3 in the morning in Cairo, when the
+// day has begun there too.
+export const licenseAlertDue = (expiresAt: Date) =>
+  new Date(expiresAt.getTime() - LICENSE_EXPIRY_ALERT_DAYS * DAY);
 
 export const licenseExpiresSoon = (expiresAt: Date | null, now: Date) =>
   expiresAt !== null && expiresAt.getTime() <= licenseWarningDate(now).getTime();

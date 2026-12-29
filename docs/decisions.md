@@ -576,6 +576,13 @@ The owner wants each company car's figures every 10,000 km it drives, and to hea
 - **The alert:** an inbox entry (`CAR_MILESTONE`) for every active staff member with `fleet`, linking to the car, sent
   once per car and mark. No email or WhatsApp. Staff with `fleet` or `analytics` can list and download the reports.
 
+### Licence expiry alerts (2026-12-29)
+
+The client asked to be told 10 days before a driver's licence expires. The job `license-alerts` on the fleet queue (every
+15 minutes, gated on driver changes and on the day the next licence enters the period) writes an inbox entry
+(`LICENSE_EXPIRING`) for every active staff member with `fleet`, linking to the driver: once per licence, expired ones
+included, archived drivers left out. No email or WhatsApp. The drivers list still marks a licence 30 days ahead.
+
 ### Accounts carry a locale (2026-11-21)
 
 `Customer`, `GuestSession` and `Staff` have a `locale` (`ar` by default, or `en`), taken from the site's locale cookie

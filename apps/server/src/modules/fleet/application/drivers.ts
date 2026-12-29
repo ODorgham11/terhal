@@ -6,9 +6,11 @@ import {
   type UpdateDriver,
 } from "@terhal/contracts";
 import { prisma } from "../../../platform/db/prisma";
+import { markChanged } from "../../../platform/jobs/gate";
 import { recordAudit } from "../../audit/index";
 import { driverTrips } from "../../trips/index";
 import { licenseWarningDate, searchWords } from "../domain/rules";
+import { LICENSES_SIGNAL } from "./license-alerts";
 import {
   assertNoLiveTrips,
   assertOfficeAvailable,
@@ -87,6 +89,7 @@ export const createDriver = async (input: CreateDriver, actor: StaffActor) => {
         },
         tx,
       );
+      await markChanged(LICENSES_SIGNAL);
       return driver.id;
     })
     .catch(fleetWriteError);
@@ -113,6 +116,7 @@ export const updateDriver = async (id: string, input: UpdateDriver, actor: Staff
         },
         tx,
       );
+      await markChanged(LICENSES_SIGNAL);
     })
     .catch(fleetWriteError);
   return getDriver(id);
@@ -161,6 +165,7 @@ export const restoreDriver = async (id: string, actor: StaffActor) => {
       },
       tx,
     );
+    await markChanged(LICENSES_SIGNAL);
   });
   return getDriver(id);
 };

@@ -10,10 +10,11 @@ import {
 // Who is told what (N1): pure functions from a trip event and the trip as it is afterwards to the notifications it
 // causes, and when a trip's reminders are due.
 
-// The kinds a trip event gives staff; a car's milestone (CAR_MILESTONE) comes from the mileage reports instead.
+// The kinds a trip event gives staff; a car's milestone (CAR_MILESTONE) comes from the mileage reports
+// and a licence's expiry (LICENSE_EXPIRING) from the fleet's jobs instead.
 export type StaffNotificationKind = Exclude<
   NotificationKind,
-  BookerNotificationKind | "CAR_MILESTONE"
+  BookerNotificationKind | "CAR_MILESTONE" | "LICENSE_EXPIRING"
 >;
 
 // Who recorded the event. A driver acts through the trip's report link (start, end, the report).

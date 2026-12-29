@@ -13,6 +13,7 @@ const toStaffNotification = (row: Notification): StaffNotification => {
     tripId?: string;
     code?: string;
     vehicleId?: string;
+    driverId?: string;
     plate?: string;
   } | null;
   return {
@@ -22,6 +23,7 @@ const toStaffNotification = (row: Notification): StaffNotification => {
     body: row.body,
     trip: data?.tripId && data.code ? { id: data.tripId, code: data.code } : null,
     vehicle: data?.vehicleId && data.plate ? { id: data.vehicleId, plate: data.plate } : null,
+    driver: data?.driverId ? { id: data.driverId } : null,
     readAt: row.readAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
