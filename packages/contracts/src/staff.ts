@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Email, LinkToken, Name, Password, Phone } from "./fields";
+import { Email, LinkToken, Name, Password, Phone, TotpCode } from "./fields";
 import { Locale } from "./locale";
 import { StaffPermission, StaffPermissions, staffPermissions } from "./permissions";
 
@@ -40,6 +40,10 @@ export type UpdateStaffAccount = z.output<typeof UpdateStaffAccount>;
 
 // A deleted staff member's email is replaced by a placeholder, so the address can be invited again.
 export const TeamMember = Staff.extend({
+  twoFactorEnabled: z.boolean().meta({
+    description:
+      "They've set up an authenticator. Staff with `team` or `pricing` must, the next time they sign in.",
+  }),
   lastLoginAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 }).meta({ id: "TeamMember" });
@@ -91,6 +95,23 @@ export const StaffSignIn = z
     password: z.string({ error: "Password is required." }).min(1, "Password is required."),
   })
   .meta({ id: "StaffSignIn" });
+
+// The password was right, but these permissions need an authenticator too: enter its code, or set one up first. No
+// session yet, only a 5-minute challenge cookie.
+export const StaffTwoFactorChallenge = z.object({ twoFactor: z.enum(["code", "setup"]) }).meta({
+  id: "StaffTwoFactorChallenge",
+  description:
+    "`code`: send one to /staff/auth/two-factor/verify. `setup`: start at /staff/auth/two-factor/setup.",
+});
+export type StaffTwoFactorChallenge = z.infer<typeof StaffTwoFactorChallenge>;
+
+// Signed in, or one step short of it.
+export const StaffSignInResult = z
+  .union([Staff, StaffTwoFactorChallenge])
+  .meta({ id: "StaffSignInResult" });
+export type StaffSignInResult = z.infer<typeof StaffSignInResult>;
+
+export const StaffTwoFactorCode = z.object({ code: TotpCode }).meta({ id: "StaffTwoFactorCode" });
 
 export const StaffInvitationToken = z
   .object({ token: InvitationToken })

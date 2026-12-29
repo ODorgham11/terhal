@@ -15,12 +15,38 @@ export const codeInvalid = () =>
     detail: "That code didn't work. Check your authenticator app and try again.",
   });
 
+// The step between the password and the code timed out, or what it was issued against has changed since.
+export const challengeExpired = () =>
+  new AppError({
+    code: "TOTP_CHALLENGE_INVALID",
+    status: 401,
+    detail: "Your sign in has expired. Please enter your email and password again.",
+  });
+
 export const totpSetupRequired = () =>
   new AppError({
     code: "TOTP_SETUP_REQUIRED",
     status: 403,
     detail: "Two-factor authentication isn't set up for this account.",
   });
+
+// Checks a code against an encrypted secret: the 30-second step it belongs to, or why it failed. Saving the step, so the
+// code can't be used again, is the caller's job.
+export const checkTotpCode = (
+  encryptedSecret: string,
+  code: string,
+  lastUsedStep: number | null,
+): { step: number; failure: null } | { step: null; failure: CodeFailure } => {
+  const secret = decrypt(encryptedSecret);
+  const step = verifyTotp(secret, code, lastUsedStep);
+  if (step !== null) return { step, failure: null };
+
+  // Checked again without the last used step, to tell a wrong code apart from a correct one being reused.
+  return {
+    step: null,
+    failure: verifyTotp(secret, code, null) === null ? "wrong_code" : "code_reused",
+  };
+};
 
 // Checks a code from the admin's authenticator and uses it up. The step is recorded in the same statement that checks
 // it's newer than the last one used, so two requests can't both use one code; matching the secret too means a code for
@@ -31,11 +57,8 @@ export const consumeTotpCode = async (
   code: string,
   data: Prisma.AdminUpdateManyMutationInput = {},
 ): Promise<CodeFailure | null> => {
-  const secret = decrypt(admin.totpSecret);
-  const step = verifyTotp(secret, code, admin.totpLastUsedStep);
-
-  // Checked again without the last used step, to tell a wrong code apart from a correct one being reused.
-  if (step === null) return verifyTotp(secret, code, null) === null ? "wrong_code" : "code_reused";
+  const { step, failure } = checkTotpCode(admin.totpSecret, code, admin.totpLastUsedStep);
+  if (failure !== null) return failure;
 
   const { count } = await prisma.admin.updateMany({
     where: {
@@ -56,7 +79,8 @@ export type StepUpPurpose =
   | "password_reset"
   | "deactivate_admin"
   | "reactivate_admin"
-  | "reset_two_factor";
+  | "reset_two_factor"
+  | "reset_staff_two_factor";
 
 // A failed step up is worth recording: it can mean someone has a session (or a reset link) but not the phone.
 export const recordStepUpFailure = (

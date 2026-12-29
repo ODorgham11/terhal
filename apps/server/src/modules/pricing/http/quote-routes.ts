@@ -9,12 +9,12 @@ import { MINUTE, perStaff, security, signedIn } from "./shared";
 const tags = ["Quotes"];
 
 const description =
-  "Resolves each pin to the most specific place covering it, then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request.";
+  "Resolves each pin to the most specific place covering it, or to the flexible governorate it names (`locationId`), then prices every active class with every car body by walking up the location tree. An option without a price has `price: null`: it can be booked on request.";
 
 const failures = {
   400: problemResponse("VALIDATION_FAILED"),
   422: problemResponse(
-    "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
+    "OUT_OF_COVERAGE (`end`: pickup or dropoff, `leg`), LOCATION_NOT_FLEXIBLE (`end`, `leg`) or QUOTE_SAME_PLACE (both ends resolve to one place).",
   ),
   429: problemResponse("RATE_LIMITED"),
 };

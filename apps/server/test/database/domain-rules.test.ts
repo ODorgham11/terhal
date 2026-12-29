@@ -626,5 +626,18 @@ describe("whole numbers", () => {
         },
       }),
     ).rejects.toThrow(/Customer_verificationAttempts_nonnegative/);
+
+    await expect(
+      prisma.staff.create({
+        data: {
+          firstName: "Sara",
+          lastName: "Staff",
+          email: "sara@terhal.co",
+          passwordHash: "x",
+          permissions: [],
+          totpLastUsedStep: -1,
+        },
+      }),
+    ).rejects.toThrow(/Staff_totpLastUsedStep_nonnegative/);
   });
 });

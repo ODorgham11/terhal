@@ -15,6 +15,10 @@ type ConfirmDialogProps = {
   children?: ReactNode;
   confirmLabel: ReactNode;
   tone?: "primary" | "danger";
+  // While what the dialog says is still being worked out.
+  disabled?: boolean;
+  // Another way out, between cancelling and confirming.
+  secondary?: ReactNode;
   // Rejects with the API's error, which shows in the dialog; resolves to close it.
   onConfirm: () => Promise<unknown>;
 };
@@ -28,6 +32,8 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   tone = "primary",
+  disabled,
+  secondary,
   onConfirm,
 }: ConfirmDialogProps) {
   const t = useTranslations("staff.common");
@@ -51,8 +57,10 @@ export function ConfirmDialog({
           <DialogClose asChild>
             <Button variant="secondary">{t("cancel")}</Button>
           </DialogClose>
+          {secondary}
           <Button
             variant={tone}
+            disabled={disabled}
             loading={busy}
             onClick={async () => {
               setBusy(true);

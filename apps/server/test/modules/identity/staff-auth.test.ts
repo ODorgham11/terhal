@@ -1,6 +1,10 @@
 import { auditActions, staffPermissions } from "@terhal/contracts";
+import { pino } from "pino";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../../src/platform/db/prisma";
+import { logger } from "../../../src/platform/logger/logger";
+import { createRateLimitKey } from "../../../src/platform/rate-limit/rate-limit";
+import { cache } from "../../../src/platform/redis/connections";
 import { resetDatabase } from "../../support/database";
 import {
   ADMIN_PASSWORD,
@@ -11,6 +15,7 @@ import {
 } from "../../support/factories";
 import { DASHBOARD_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { signInStaff, staffTotpSecret } from "../../support/staff-agents";
 
 // Emails are caught here instead of sent, so tests can follow the links in them.
 const { sendEmail } = vi.hoisted(() => ({
@@ -48,14 +53,8 @@ const signedInAdmin = async () => {
   return agent;
 };
 
-const signIn = async (email = "staff@terhal.co", password = STAFF_PASSWORD) => {
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  const response = await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email, password },
-  });
-  return { agent, response };
-};
+const signIn = (email = "staff@terhal.co", password = STAFF_PASSWORD) =>
+  signInStaff(email, password);
 
 const accept = (agent: ReturnType<typeof createAgent>, token: string) =>
   agent.request("/v1/staff/invitations/accept", {
@@ -69,8 +68,41 @@ const accept = (agent: ReturnType<typeof createAgent>, token: string) =>
     },
   });
 
+type Agent = ReturnType<typeof createAgent>;
+
+const post = (agent: Agent, path: string, json?: unknown) =>
+  agent.request(path, { method: "POST", json });
+const setUp = (agent: Agent) => post(agent, "/v1/staff/auth/two-factor/setup");
+const confirmSetup = (agent: Agent, code: string) =>
+  post(agent, "/v1/staff/auth/two-factor/setup/confirm", { code });
+const verify = (agent: Agent, code: string) =>
+  post(agent, "/v1/staff/auth/two-factor/verify", { code });
+
+// The password alone, on a new agent.
+const enterPassword = async (email = "staff@terhal.co", password = STAFF_PASSWORD) => {
+  const agent = createAgent(DASHBOARD_ORIGIN);
+  const response = await post(agent, "/v1/staff/auth/sign-in", { email, password });
+  return { agent, response };
+};
+
+const secretFrom = async (response: Response) =>
+  ((await response.json()) as { secret: string }).secret;
+
+// Nothing in this browser is a session, and none was started.
+const expectNoSession = async (agent: Agent) => {
+  expect(agent.jar.has("staff_access")).toBe(false);
+  expect(agent.jar.has("staff_refresh")).toBe(false);
+  expect((await agent.request("/v1/staff/auth/session")).status).toBe(401);
+  expect(await prisma.staffSession.count()).toBe(0);
+};
+
+const expectRefused = async (response: Response, code: string, status: number) => {
+  expect(await response.json()).toMatchObject({ code });
+  expect(response.status).toBe(status);
+};
+
 describe("inviting staff from the admin panel", () => {
-  it("emails a link that creates the staff member and signs them in", async () => {
+  it("emails a link that creates the staff member, who sets up two-factor and is signed in", async () => {
     const admin = await signedInAdmin();
 
     const invited = await admin.request("/v1/admin/staff/invitations", {
@@ -96,7 +128,13 @@ describe("inviting staff from the admin panel", () => {
 
     const accepted = await accept(staff, token);
     expect(accepted.status).toBe(201);
-    expect(await accepted.json()).toMatchObject({
+    // Full access needs an authenticator, so the account is there but they aren't signed in yet.
+    expect(await accepted.json()).toEqual({ twoFactor: "setup" });
+    await expectNoSession(staff);
+
+    const confirmed = await confirmSetup(staff, totpCode(await secretFrom(await setUp(staff))));
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
       email: "mona@terhal.co",
       phone: "+201001234567",
       status: "ACTIVE",
@@ -209,6 +247,9 @@ describe("signing in", () => {
       (await prisma.staff.findUniqueOrThrow({ where: { id: created.id } })).lastLoginAt,
     ).not.toBeNull();
     expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+
+    // Their permissions don't need two-factor: nothing was asked for.
+    expect(agent.jar.has("staff_challenge")).toBe(false);
 
     // Refreshing rotates the refresh token: the old one stops working.
     const oldRefresh = agent.jar.get("staff_refresh");
@@ -334,5 +375,408 @@ describe("resetting a password", () => {
     expect(await (await completeReset(token)).json()).toMatchObject({
       code: "PASSWORD_RESET_EXPIRED",
     });
+  });
+});
+
+describe("two-factor", () => {
+  const EMAIL = "staff@terhal.co";
+
+  // Someone from before two-factor was asked for: the permission, and no authenticator.
+  const createWithoutTwoFactor = () => createStaff(EMAIL, ["pricing"], { twoFactor: false });
+
+  // At a time of our choosing. Only the date is faked, so the database and Redis keep working.
+  const at = async (time: number, run: () => Promise<void>) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: time });
+    try {
+      await run();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  const actions = () =>
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { action: true, after: true },
+    });
+
+  it.each([[["team"]], [["pricing"]], [["trips", "pricing"]], [[...staffPermissions]]] as const)(
+    "gives no session after the password alone to staff with %j",
+    async (permissions) => {
+      await createStaff(EMAIL, [...permissions]);
+      const { agent, response } = await enterPassword();
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ twoFactor: "code" });
+      expect([...agent.jar.keys()]).toEqual(["staff_challenge"]);
+      await expectNoSession(agent);
+      expect(
+        (await prisma.staff.findUniqueOrThrow({ where: { email: EMAIL } })).lastLoginAt,
+      ).toBeNull();
+
+      const verified = await verify(agent, totpCode(await staffTotpSecret(EMAIL)));
+      expect(verified.status).toBe(200);
+      expect(await verified.json()).toMatchObject({ email: EMAIL, permissions });
+      expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+      expect(agent.jar.has("staff_challenge")).toBe(false);
+    },
+  );
+
+  it.each([[["trips"]], [["fleet", "customers", "analytics"]], [[]]] as const)(
+    "signs staff with %j in with their password, even with an authenticator from before",
+    async (permissions) => {
+      await createStaff(EMAIL, [...permissions], { twoFactor: true });
+      const { agent, response } = await enterPassword();
+      expect(await response.json()).toMatchObject({ email: EMAIL });
+      expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+    },
+  );
+
+  it("refuses a wrong code, and records it", async () => {
+    const staff = await createStaff(EMAIL, ["team"]);
+    const { agent } = await enterPassword();
+    // Two hours from now: right for this secret, wrong for this moment.
+    const wrong = totpCode(await staffTotpSecret(EMAIL), 240);
+
+    await expectRefused(await verify(agent, wrong), "TOTP_CODE_INVALID", 400);
+    await expectNoSession(agent);
+    await expectRefused(await verify(agent, "12345"), "VALIDATION_FAILED", 400);
+
+    expect(
+      await prisma.auditLog.findMany({ where: { action: auditActions.STAFF_TOTP_FAILED } }),
+    ).toMatchObject([
+      {
+        adminId: null,
+        staffId: staff.id,
+        entityId: staff.id,
+        after: { reason: "wrong_code", during: "sign_in" },
+      },
+    ]);
+  });
+
+  it("accepts a code once, also when it's sent twice at the same moment", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const code = totpCode(await staffTotpSecret(EMAIL));
+    const [{ agent: laptop }, { agent: phone }] = [await enterPassword(), await enterPassword()];
+
+    const statuses = (await Promise.all([verify(laptop, code), verify(phone, code)])).map(
+      ({ status }) => status,
+    );
+    expect(statuses.sort()).toEqual([200, 400]);
+
+    const { agent } = await enterPassword();
+    await expectRefused(await verify(agent, code), "TOTP_CODE_INVALID", 400);
+    expect(await prisma.staffSession.count()).toBe(1);
+  });
+
+  it("refuses an expired challenge", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const { agent } = await enterPassword();
+    const secret = await staffTotpSecret(EMAIL);
+
+    await at(Date.now() + 6 * 60 * 1000, async () => {
+      await expectRefused(await verify(agent, totpCode(secret)), "TOTP_CHALLENGE_INVALID", 401);
+    });
+    await expectNoSession(agent);
+
+    // And no challenge at all.
+    await expectRefused(
+      await verify(createAgent(DASHBOARD_ORIGIN), totpCode(secret)),
+      "TOTP_CHALLENGE_INVALID",
+      401,
+    );
+  });
+
+  it("keeps an admin's challenge and a staff member's apart, even for the same id", async () => {
+    const { admin, secret: adminSecret } = await createAdmin();
+    const staff = await createStaff(EMAIL, ["team"]);
+    await prisma.staff.update({ where: { id: staff.id }, data: { id: admin.id } });
+
+    const adminAgent = createAgent();
+    await post(adminAgent, "/v1/admin/auth/sign-in", {
+      email: "admin@terhal.co",
+      password: ADMIN_PASSWORD,
+    });
+    const { agent: staffAgent } = await enterPassword();
+    const adminChallenge = adminAgent.jar.get("admin_challenge") ?? "";
+    const staffChallenge = staffAgent.jar.get("staff_challenge") ?? "";
+    expect(adminChallenge).not.toBe("");
+    expect(staffChallenge).not.toBe("");
+
+    const crossed = createAgent(DASHBOARD_ORIGIN);
+    crossed.jar.set("staff_challenge", adminChallenge);
+    await expectRefused(
+      await verify(crossed, totpCode(await staffTotpSecret(EMAIL))),
+      "TOTP_CHALLENGE_INVALID",
+      401,
+    );
+    await expectRefused(await setUp(crossed), "TOTP_CHALLENGE_INVALID", 401);
+
+    const reversed = createAgent();
+    reversed.jar.set("admin_challenge", staffChallenge);
+    await expectRefused(
+      await post(reversed, "/v1/admin/auth/verify", { code: totpCode(adminSecret) }),
+      "TOTP_CHALLENGE_INVALID",
+      401,
+    );
+  });
+
+  it("isn't a session: neither challenge works as an access or a refresh token", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const { agent } = await enterPassword();
+    const challenge = agent.jar.get("staff_challenge") ?? "";
+
+    const forged = createAgent(DASHBOARD_ORIGIN);
+    forged.jar.set("staff_access", challenge);
+    forged.jar.set("staff_refresh", challenge);
+    expect((await forged.request("/v1/staff/auth/session")).status).toBe(401);
+    expect((await post(forged, "/v1/staff/auth/refresh")).status).toBe(401);
+  });
+
+  it("sets up an authenticator, which every later sign in asks for", async () => {
+    const staff = await createWithoutTwoFactor();
+    const { agent, response } = await enterPassword();
+    expect(await response.json()).toEqual({ twoFactor: "setup" });
+    await expectNoSession(agent);
+
+    const setup = await setUp(agent);
+    expect(setup.status).toBe(200);
+    const { uri, secret } = (await setup.json()) as { uri: string; secret: string };
+    expect(uri).toContain("otpauth://totp/Terhal:");
+    expect(uri).toContain(secret);
+    // Asking again gives the same one, so an app that already scanned it keeps working.
+    expect(await secretFrom(await setUp(agent))).toBe(secret);
+
+    // Not theirs until a code proves it works, and a setup challenge can't be used to enter a code.
+    await expectRefused(await verify(agent, totpCode(secret)), "TOTP_CHALLENGE_INVALID", 401);
+    await expectRefused(await confirmSetup(agent, totpCode(secret, 240)), "TOTP_CODE_INVALID", 400);
+    await expectNoSession(agent);
+    expect(await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } })).toMatchObject({
+      totpSecret: null,
+      totpEnabledAt: null,
+    });
+
+    const code = totpCode(secret);
+    const confirmed = await confirmSetup(agent, code);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({ id: staff.id });
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+    expect(await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } })).toMatchObject({
+      pendingTotpSecret: null,
+      totpEnabledAt: expect.any(Date) as Date,
+    });
+
+    await post(agent, "/v1/staff/auth/sign-out");
+    const again = await enterPassword();
+    expect(await again.response.json()).toEqual({ twoFactor: "code" });
+    // The code that confirmed the setup is used up, and a code challenge can't start another setup.
+    await expectRefused(await verify(again.agent, code), "TOTP_CODE_INVALID", 400);
+    await expectRefused(await setUp(again.agent), "TOTP_CHALLENGE_INVALID", 401);
+    await expectRefused(
+      await confirmSetup(again.agent, totpCode(secret, 1)),
+      "TOTP_CHALLENGE_INVALID",
+      401,
+    );
+    expect((await verify(again.agent, totpCode(secret, 1))).status).toBe(200);
+
+    expect(await actions()).toEqual([
+      {
+        action: auditActions.STAFF_TOTP_FAILED,
+        after: { reason: "wrong_code", during: "setup" },
+      },
+      { action: auditActions.STAFF_TOTP_ENABLED, after: null },
+      {
+        action: auditActions.STAFF_TOTP_FAILED,
+        after: { reason: "code_reused", during: "sign_in" },
+      },
+    ]);
+  });
+
+  // Until the first setup a password is all there is. Whoever else knows it must not end up holding the secret the
+  // account's owner later confirms.
+  it("starts over with a new secret at the next sign in, and ends the setup before", async () => {
+    await createWithoutTwoFactor();
+    const { agent: first } = await enterPassword();
+    const seen = await secretFrom(await setUp(first));
+
+    const { agent: second } = await enterPassword();
+    const secret = await secretFrom(await setUp(second));
+    expect(secret).not.toBe(seen);
+
+    await expectRefused(await setUp(first), "TOTP_CHALLENGE_INVALID", 401);
+    await expectRefused(await confirmSetup(first, totpCode(seen)), "TOTP_CHALLENGE_INVALID", 401);
+    await expectRefused(await confirmSetup(second, totpCode(seen)), "TOTP_CODE_INVALID", 400);
+    expect((await confirmSetup(second, totpCode(secret))).status).toBe(200);
+    // Confirmed once: the same challenge does nothing more.
+    expect(await prisma.staffSession.count()).toBe(1);
+  });
+
+  it("asks someone invited with pricing to set it up before their first session", async () => {
+    await createStaff("lead@terhal.co", ["team"]);
+    const { agent: lead } = await signIn("lead@terhal.co");
+    await post(lead, "/v1/staff/invitations", { email: "new@terhal.co", permissions: ["pricing"] });
+    await prisma.staffSession.deleteMany();
+
+    const invitee = createAgent(DASHBOARD_ORIGIN);
+    const accepted = await accept(invitee, linkToken("new@terhal.co", "invite"));
+    expect(accepted.status).toBe(201);
+    expect(await accepted.json()).toEqual({ twoFactor: "setup" });
+    await expectNoSession(invitee);
+
+    // They leave and come back later: their password leads to the same step.
+    const { agent, response } = await enterPassword("new@terhal.co");
+    expect(await response.json()).toEqual({ twoFactor: "setup" });
+    expect((await confirmSetup(agent, totpCode(await secretFrom(await setUp(agent))))).status).toBe(
+      200,
+    );
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+  });
+
+  it("refuses to refresh a session from before it was asked for", async () => {
+    // Signed in with a password alone, as everyone was: the permission arrives without going through the API.
+    const staff = await createStaff(EMAIL, ["trips"]);
+    const { agent } = await signIn();
+    await prisma.staff.update({ where: { id: staff.id }, data: { permissions: ["pricing"] } });
+
+    const refreshed = await post(agent, "/v1/staff/auth/refresh");
+    await expectRefused(refreshed, "TOTP_SETUP_REQUIRED", 403);
+    // The cookies go too, so the dashboard sends them to sign in.
+    expect(agent.jar.size).toBe(0);
+    expect(await prisma.staffSession.count({ where: { revokedAt: null } })).toBe(0);
+  });
+
+  it("ends the sessions from before once it's set up", async () => {
+    const staff = await createStaff(EMAIL, ["trips"]);
+    const { agent: old } = await signIn();
+    await prisma.staff.update({ where: { id: staff.id }, data: { permissions: ["pricing"] } });
+
+    const { agent } = await enterPassword();
+    await confirmSetup(agent, totpCode(await secretFrom(await setUp(agent))));
+
+    expect((await old.request("/v1/staff/auth/session")).status).toBe(401);
+    expect((await post(old, "/v1/staff/auth/refresh")).status).toBe(401);
+    expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
+  });
+
+  it("still asks for a code after a password reset, which ends challenges for the old password", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const secret = await staffTotpSecret(EMAIL);
+    const { agent: before } = await enterPassword();
+
+    await post(createAgent(DASHBOARD_ORIGIN), "/v1/staff/auth/password/reset/request", {
+      email: EMAIL,
+    });
+    const reset = createAgent(DASHBOARD_ORIGIN);
+    const done = await post(reset, "/v1/staff/auth/password/reset/complete", {
+      token: linkToken(EMAIL, "reset-password"),
+      password: NEW_PASSWORD,
+    });
+    expect(done.status).toBe(204);
+    await expectNoSession(reset);
+
+    await expectRefused(await verify(before, totpCode(secret)), "TOTP_CHALLENGE_INVALID", 401);
+
+    const { agent, response } = await enterPassword(EMAIL, NEW_PASSWORD);
+    expect(await response.json()).toEqual({ twoFactor: "code" });
+    expect(await staffTotpSecret(EMAIL)).toBe(secret);
+    expect((await verify(agent, totpCode(secret))).status).toBe(200);
+  });
+
+  it("refuses the code of someone suspended since their password", async () => {
+    const staff = await createStaff(EMAIL, ["team"]);
+    const { agent } = await enterPassword();
+    await prisma.staff.update({ where: { id: staff.id }, data: { status: "SUSPENDED" } });
+
+    await expectRefused(
+      await verify(agent, totpCode(await staffTotpSecret(EMAIL))),
+      "ACCOUNT_NOT_ACTIVE",
+      403,
+    );
+    await expectNoSession(agent);
+  });
+
+  it("limits guesses to 5 every 5 minutes for an account, whichever device they come from", async () => {
+    await createStaff(EMAIL, ["team"]);
+    const secret = await staffTotpSecret(EMAIL);
+    const [{ agent: laptop }, { agent: phone }] = [await enterPassword(), await enterPassword()];
+
+    for (const agent of [laptop, phone, laptop, phone, laptop]) {
+      expect((await verify(agent, totpCode(secret, 240))).status).toBe(400);
+    }
+    // Even the right code now.
+    await expectRefused(await verify(phone, totpCode(secret)), "RATE_LIMITED", 429);
+  });
+
+  it.each([
+    ["verify", true],
+    ["confirm", false],
+  ] as const)("caps an account's guesses at 30 a day (%s)", async (step, twoFactor) => {
+    const staff = await createStaff(EMAIL, ["team"], { twoFactor });
+    const { agent } = await enterPassword();
+    // As if 30 guesses had been spread over the day.
+    const key = createRateLimitKey(`staff:two-factor:${step}:day`, "user", staff.id);
+    await cache.set(`ratelimit:${key}`, 30, "PX", 60 * 60 * 1000);
+
+    const send = step === "verify" ? verify : confirmSetup;
+    await expectRefused(await send(agent, "123456"), "RATE_LIMITED", 429);
+  });
+
+  it("never returns or logs a secret once it's set up, and stores it encrypted", async () => {
+    // Everything the logger writes, at its most talkative.
+    const lines: string[] = [];
+    const inner = logger as unknown as Record<symbol, unknown>;
+    const stream = inner[pino.symbols.streamSym];
+    const level = logger.level;
+    inner[pino.symbols.streamSym] = { write: (line: string) => lines.push(line) };
+    logger.level = "trace";
+
+    try {
+      const staff = await createWithoutTwoFactor();
+      await createStaff("lead@terhal.co", ["team"]);
+      const { agent } = await enterPassword();
+      const secret = await secretFrom(await setUp(agent));
+      const pending = await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } });
+      expect(pending.pendingTotpSecret).not.toContain(secret);
+
+      const bodies: string[] = [];
+      const keep = async (response: Response) => {
+        bodies.push(await response.text());
+      };
+      await keep(await confirmSetup(agent, totpCode(secret, 240)));
+      await keep(await confirmSetup(agent, totpCode(secret)));
+      const stored = await prisma.staff.findUniqueOrThrow({ where: { id: staff.id } });
+      expect(stored.totpSecret).toBeTruthy();
+      expect(stored.totpSecret).not.toContain(secret);
+
+      const { agent: lead } = await signIn("lead@terhal.co");
+      const admin = await signedInAdmin();
+      for (const [who, path] of [
+        [agent, "/v1/staff/auth/session"],
+        [agent, "/v1/staff/auth/sessions"],
+        [lead, "/v1/staff/team"],
+        [lead, `/v1/staff/team/${staff.id}`],
+        [admin, "/v1/admin/staff"],
+        [admin, `/v1/admin/staff/${staff.id}`],
+        [admin, "/v1/admin/logs"],
+      ] as const) {
+        const response = await who.request(path);
+        expect(response.status, path).toBe(200);
+        await keep(response);
+      }
+      await keep(await setUp(agent));
+
+      // A database error with the row in it, and the row itself, as code that logs too much would.
+      logger.error({ err: new Error("failed"), staff: stored, pending }, "failed");
+      expect(lines.join("")).toContain('"msg":"failed"');
+
+      for (const text of [...bodies, ...lines, JSON.stringify(await prisma.auditLog.findMany())]) {
+        expect(text).not.toContain(secret);
+        expect(text).not.toContain(stored.totpSecret);
+        expect(text).not.toContain("otpauth://");
+      }
+    } finally {
+      inner[pino.symbols.streamSym] = stream;
+      logger.level = level;
+    }
   });
 });

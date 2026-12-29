@@ -6,6 +6,7 @@ import { emailsTo } from "../../support/emails";
 import { STAFF_PASSWORD, createStaff } from "../../support/factories";
 import { DASHBOARD_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { signInStaff } from "../../support/staff-agents";
 
 vi.mock("../../../src/platform/email/email", () => ({ sendEmail: vi.fn() }));
 
@@ -17,14 +18,7 @@ beforeEach(async () => {
 const EMAIL = "mona@terhal.co";
 const NEW_PASSWORD = "New-password-2";
 
-const signIn = async (email = EMAIL, password = STAFF_PASSWORD) => {
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  const response = await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email, password },
-  });
-  return { agent, response };
-};
+const signIn = (email = EMAIL, password = STAFF_PASSWORD) => signInStaff(email, password);
 
 const signedIn = async () => (await signIn()).agent;
 

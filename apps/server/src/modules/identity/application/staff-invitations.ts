@@ -241,7 +241,8 @@ export const previewStaffInvitation = async (token: string) => {
 };
 
 // Creates the staff account with the invitation's permissions. The invitation is claimed in the same transaction that
-// creates the account, so a link can't be used twice even by two requests at once.
+// creates the account, so a link can't be used twice even by two requests at once. The caller signs them in, like after
+// their password.
 export const acceptStaffInvitation = async ({
   token,
   password,
@@ -271,7 +272,6 @@ export const acceptStaffInvitation = async ({
           email: invitation.email,
           passwordHash,
           permissions: permissionsOf(invitation.permissions),
-          lastLoginAt: now,
         },
       });
     });

@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useLocale } from "next-intl";
+import { useFormatter, useLocale } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { normalizeSearch, type Pin } from "@terhal/contracts";
+import { normalizeSearch, type Locality, type Pin } from "@terhal/contracts";
 import { call, siteApi } from "@/lib/api";
-import type { PlaceChoice } from "./draft";
+import { wholeGovernorates, type BookingDraft, type PlaceChoice } from "./draft";
 
 type Named = { nameEn: string; nameAr: string };
 
@@ -28,10 +28,20 @@ export function usePlaceLabel() {
   );
 }
 
-type Searchable = PlaceChoice & { locality: "DISTRICT" | "AREA"; haystack: string };
+// "Alexandria", or "Alexandria and Cairo": the whole governorates the trip starts or ends in, whose exact address the
+// notes have to give. Null when neither end is one.
+export function useGovernorateNames(draft: BookingDraft) {
+  const name = useLocalName();
+  const format = useFormatter();
+  const names = wholeGovernorates(draft).map(name);
+  return names.length > 0 ? format.list(names) : null;
+}
 
-// The live location tree, searched in the browser: the API serves it whole (and cached) for exactly this. Only districts
-// and areas with a centre can be booked from the site; governorates are too big to send a driver to.
+type Searchable = PlaceChoice & { locality: Locality; haystack: string };
+
+// The live location tree, searched in the browser: the API serves it whole (and cached) for exactly this. Districts
+// and areas are booked by their centre. Of the governorates, only the flexible ones can be booked, as a whole: the pin
+// names them, and the exact address goes in the notes.
 export function usePlaceSearch(text: string) {
   const tree = useQuery({
     queryKey: ["site", "locations"],
@@ -43,7 +53,8 @@ export function usePlaceSearch(text: string) {
     const data = tree.data?.data ?? [];
     const byId = new Map(data.map((location) => [location.id, location]));
     return data.flatMap((location) => {
-      if (location.locality === "GOVERNORATE" || !location.center) return [];
+      const point = location.locality === "GOVERNORATE" ? location.pin : location.center;
+      if (!point || (location.locality === "GOVERNORATE" && !location.flexible)) return [];
       const parent = location.parentId ? byId.get(location.parentId) : undefined;
       return [
         {
@@ -52,7 +63,11 @@ export function usePlaceSearch(text: string) {
           nameAr: location.nameAr,
           parentEn: parent?.nameEn ?? null,
           parentAr: parent?.nameAr ?? null,
-          pin: { latitude: location.center.latitude, longitude: location.center.longitude },
+          pin: {
+            latitude: point.latitude,
+            longitude: point.longitude,
+            ...(location.locality === "GOVERNORATE" && { locationId: location.id }),
+          },
           locality: location.locality,
           haystack: normalizeSearch(
             [location.nameEn, location.nameAr, parent?.nameEn, parent?.nameAr].join(" "),
@@ -68,7 +83,9 @@ export function usePlaceSearch(text: string) {
     return places
       .filter((place) => words.every((word) => place.haystack.includes(word)))
       .sort((a, b) => {
-        // Names that start with what was typed first, then areas (more precise) before districts.
+        // A governorate first (it's only here when its own name matches, and mustn't be cut off below its districts),
+        // then names that start with what was typed, then areas (more precise) before districts.
+        const within = (place: Searchable) => (place.locality === "GOVERNORATE" ? 0 : 1);
         const starts = (place: Searchable) =>
           normalizeSearch(`${place.nameEn} ${place.nameAr}`)
             .split(" ")
@@ -76,7 +93,9 @@ export function usePlaceSearch(text: string) {
             ? 0
             : 1;
         return (
-          starts(a) - starts(b) || (a.locality === b.locality ? 0 : a.locality === "AREA" ? -1 : 1)
+          within(a) - within(b) ||
+          starts(a) - starts(b) ||
+          (a.locality === b.locality ? 0 : a.locality === "AREA" ? -1 : 1)
         );
       })
       .slice(0, 8);

@@ -173,7 +173,7 @@ export const tripSelect = {
   vehicleId: true,
   officeId: true,
   customer: person,
-  guestSession: person,
+  guestSession: { select: { ...person.select, verifyBy: true } },
   staff: person,
   driver: { select: { id: true, firstName: true, lastName: true, phone: true } },
   vehicle: {

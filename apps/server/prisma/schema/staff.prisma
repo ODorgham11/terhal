@@ -28,6 +28,15 @@ model Staff {
   passwordResetHash      String?   @unique
   passwordResetExpiresAt DateTime?
 
+  // Their authenticator, for staff whose permissions need one (needsTwoFactor in the contracts). Encrypted.
+  totpSecret        String?
+  // The one being set up, encrypted. A new one with every sign in that needs it, and never accepted for signing in: it
+  // moves to totpSecret once a code confirms it.
+  pendingTotpSecret String?
+  totpEnabledAt     DateTime?
+  // The 30-second step of the last code used, so no code works twice.
+  totpLastUsedStep  Int?
+
   lastLoginAt DateTime?
   locale      Locale    @default(ar)
 

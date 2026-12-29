@@ -56,6 +56,11 @@ export const auditActions = {
   STAFF_SUSPENDED: "staff.suspended",
   STAFF_REACTIVATED: "staff.reactivated",
   STAFF_DELETED: "staff.deleted",
+  // A staff member's authenticator, for those whose permissions need one: set up, a wrong or reused code after a
+  // correct password (`after` says which), and an admin clearing it when they lost their phone.
+  STAFF_TOTP_ENABLED: "staff.totp.enabled",
+  STAFF_TOTP_FAILED: "staff.totp.failed",
+  STAFF_TOTP_RESET: "staff.totp.reset",
   // A staff member changing their own password while signed in.
   STAFF_PASSWORD_CHANGED: "staff.password.changed",
 

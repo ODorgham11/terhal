@@ -46,6 +46,8 @@ export default async function setup() {
     TLS_KEY: "",
     RESEND_KEY: "",
     RESEND_EMAIL: "",
+    // The default (guests' codes by email); a test for the other channel sets env.GUEST_CODES.
+    GUEST_CODES: "",
     // Fresh secrets every run.
     ADMIN_SECRET: randomBytes(32).toString("base64"),
     STAFF_SECRET: randomBytes(32).toString("base64"),

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { IconShieldLock } from "@tabler/icons-react";
 import { AdminSignIn } from "@terhal/contracts";
-import { CodeStep } from "@/components/admin/CodeStep";
+import { CodeStep } from "@/components/auth/CodeStep";
 import { AuthCard, AuthIcon } from "@/components/staff/AuthCard";
 import { Button } from "@/components/ui/Button";
 import { Form, FormError, FormField } from "@/components/ui/Form";

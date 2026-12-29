@@ -21,6 +21,7 @@ import { useLocalName } from "@/components/site/booking/places";
 import { useSiteFormat } from "@/components/site/format";
 import { Reveal } from "@/components/site/motion";
 import { RequireBooker } from "@/components/session/RequireSession";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -47,6 +48,9 @@ const useTrip = (id: string | null) =>
   });
 
 const card = "rounded-2xl border border-border bg-surface";
+
+// Done, whether or not its driver has reported yet: nothing left to pay or change.
+const isDone = (trip: SiteTrip) => trip.status === "AWAITING_REPORT" || trip.status === "COMPLETED";
 
 // --- The status, step by step ---
 
@@ -241,13 +245,16 @@ function Details({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined 
 
 function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined }) {
   const t = useTranslations("site.trip");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const format = useSiteFormat();
   const errorMessage = useErrorMessage();
   const client = useQueryClient();
   const [declining, setDeclining] = useState(false);
-  // Every proposed leg of the booking is answered together.
-  const proposed = [trip, other].filter((leg): leg is SiteTrip => leg?.priceState === "PROPOSED");
+  // Every proposed leg of the booking is answered together. Only a pending one has an answer to give: a leg cancelled
+  // with its price unanswered, or because it was declined, stays PROPOSED.
+  const proposed = [trip, other].filter(
+    (leg): leg is SiteTrip => leg?.status === "PENDING" && leg.priceState === "PROPOSED",
+  );
   const proposedTotal = proposed.reduce((sum, leg) => sum + Number(leg.totalPrice ?? 0), 0);
   const refresh = () => client.invalidateQueries({ queryKey: ["site", "trips"] });
 
@@ -279,7 +286,7 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
     onError: (failure) => toast.error(errorMessage(failure)),
   });
 
-  const returnPrice = trip.returnTripId && other?.totalPrice;
+  const returnPrice = trip.returnTripId && other?.status !== "CANCELLED" && other?.totalPrice;
 
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
@@ -328,13 +335,15 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
               )}
             </dl>
           )}
-          <p className="text-sm text-muted">
-            {trip.status === "CANCELLED"
-              ? t("priceCancelled")
-              : returnPrice
-                ? t("priceBodyReturn", { price: format.price(returnPrice) })
-                : t("priceBody")}
-          </p>
+          {!isDone(trip) && (
+            <p className="text-sm text-muted">
+              {trip.status === "CANCELLED"
+                ? t("priceCancelled")
+                : returnPrice
+                  ? t("priceBodyReturn", { price: format.price(returnPrice) })
+                  : t("priceBody")}
+            </p>
+          )}
         </div>
       )}
       {proposed.length > 0 && trip.status === "PENDING" && (
@@ -376,7 +385,7 @@ function PriceCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefine
 
 // --- Changing or cancelling ---
 
-function HelpCard({ trip }: { trip: SiteTrip }) {
+function HelpCard({ trip, other }: { trip: SiteTrip; other: SiteTrip | undefined }) {
   const t = useTranslations("site.trip");
   const whatsapp = useWhatsApp();
   const errorMessage = useErrorMessage();
@@ -391,21 +400,30 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
           json: reason.trim() ? { reason: reason.trim() } : {},
         }),
       ),
-    onSuccess: () => {
+    onSuccess: ({ data }) => {
       setOpen(false);
-      toast.success(t("cancelled"));
+      // One leg of the two: the outbound had started, so only the return went.
+      toast.success(t(trip.previousTripId && data.length === 1 ? "cancelledReturn" : "cancelled"));
       void client.invalidateQueries({ queryKey: ["site", "trips"] });
     },
     onError: (failure) => toast.error(errorMessage(failure)),
   });
-  const finished =
-    trip.status === "CANCELLED" || trip.status === "COMPLETED" || trip.status === "AWAITING_REPORT";
-  const linked = trip.returnTripId ?? trip.previousTripId;
+  const finished = trip.status === "CANCELLED" || isDone(trip);
+  // Cancelling takes the other leg along, unless it's cancelled already.
+  const linked = (trip.returnTripId ?? trip.previousTripId) && other?.status !== "CANCELLED";
+  // The return on its own: cancelling leaves an outbound that has started, or was cancelled already, as it is.
+  const returnOnly =
+    trip.previousTripId !== null &&
+    other !== undefined &&
+    other.status !== "PENDING" &&
+    other.status !== "CONFIRMED";
 
   return (
     <section className={cn(card, "flex flex-col gap-4 p-7")}>
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">{t("helpTitle")}</h2>
+        <h2 className="text-base font-semibold">
+          {t(isDone(trip) ? "helpTitleDone" : "helpTitle")}
+        </h2>
         <p className="text-sm text-muted">{t(whatsapp ? "helpBody" : "helpBodyPlain")}</p>
       </div>
       <Button asChild variant="secondary">
@@ -440,8 +458,10 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          title={t("cancelTitle")}
-          description={linked ? t("cancelBodyReturn") : t("cancelBody")}
+          title={t(returnOnly ? "cancelTitleReturnOnly" : "cancelTitle")}
+          description={t(
+            returnOnly ? "cancelBodyReturnOnly" : linked ? "cancelBodyReturn" : "cancelBody",
+          )}
         >
           <Field label={t("cancelReason")} optional>
             <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
@@ -451,7 +471,7 @@ function HelpCard({ trip }: { trip: SiteTrip }) {
               <Button variant="secondary">{t("keep")}</Button>
             </DialogClose>
             <Button variant="danger" loading={cancel.isPending} onClick={() => cancel.mutate()}>
-              {t("cancelConfirm")}
+              {t(returnOnly ? "cancelConfirmReturnOnly" : "cancelConfirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -520,7 +540,7 @@ function Trip({ id }: { id: string }) {
             <PriceCard trip={shown} other={other.data} />
           </Reveal>
           <Reveal delay={0.2}>
-            <HelpCard trip={shown} />
+            <HelpCard trip={shown} other={other.data} />
           </Reveal>
         </div>
       </div>

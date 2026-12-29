@@ -36,6 +36,8 @@ describe("the site's location tree", () => {
           nameEn: "Cairo",
           nameAr: "القاهرة",
           center: null,
+          flexible: false,
+          pin: null,
         },
         {
           id: maadi.id,
@@ -44,6 +46,8 @@ describe("the site's location tree", () => {
           nameEn: "Maadi",
           nameAr: "Maadi ع",
           center: { latitude: 30, longitude: 31, radius: 4000 },
+          flexible: false,
+          pin: null,
         },
       ],
       outlinesVersion: expect.any(String) as unknown,
@@ -74,6 +78,44 @@ describe("the site's location tree", () => {
       json: { nameEn: "Greater Cairo" },
     });
     expect((await getTree(second)).status).toBe(200);
+  });
+
+  it("pins the governorates that can be booked as a whole, and changes when that's switched", async () => {
+    const { agent } = await signedInAdmin();
+    const alexandria = await createGovernorate("Alexandria", undefined, squareAround(29.9, 31.2));
+    await createGovernorate("Cairo", undefined, squareAround(31.25, 30));
+    const read = async (etag?: string) => {
+      const response = await getTree(etag);
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { nameEn: string; flexible: boolean; pin: unknown }[];
+      };
+      return {
+        etag: response.headers.get("ETag") ?? "",
+        places: data.map(({ nameEn, flexible, pin }) => ({ nameEn, flexible, pin })),
+      };
+    };
+    const set = (flexible: boolean) =>
+      agent.request(`/v1/admin/locations/${alexandria.id}`, {
+        method: "PATCH",
+        json: { flexible },
+      });
+    const cairo = { nameEn: "Cairo", flexible: false, pin: null };
+    const off = [{ nameEn: "Alexandria", flexible: false, pin: null }, cairo];
+
+    const before = await read();
+    expect(before.places).toEqual(off);
+
+    expect((await set(true)).status).toBe(200);
+    const on = await read(before.etag);
+    expect(on.etag).not.toBe(before.etag);
+    expect(on.places).toEqual([
+      { nameEn: "Alexandria", flexible: true, pin: { latitude: 31.2, longitude: 29.9 } },
+      cairo,
+    ]);
+
+    expect((await set(false)).status).toBe(200);
+    expect((await read(on.etag)).places).toEqual(off);
   });
 
   it("serves outlines for good under their version, briefly under any other", async () => {

@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetDatabase } from "../support/database";
-import {
-  ADMIN_PASSWORD,
-  STAFF_PASSWORD,
-  createAdmin,
-  createStaff,
-  totpCode,
-} from "../support/factories";
+import { ADMIN_PASSWORD, createAdmin, createStaff, totpCode } from "../support/factories";
 import { DASHBOARD_ORIGIN, createAgent } from "../support/http";
 import { resetRedis } from "../support/redis";
 import { signedInStaff } from "../support/fleet";
+import { signInStaff } from "../support/staff-agents";
 import { verifiedGuest } from "../support/trips";
 import { prisma } from "../../src/platform/db/prisma";
 
@@ -46,11 +41,7 @@ describe("ending a session", () => {
 
   it("cuts off a staff member's access token at once", async () => {
     await createStaff("staff@terhal.co");
-    const agent = createAgent(DASHBOARD_ORIGIN);
-    await agent.request("/v1/staff/auth/sign-in", {
-      method: "POST",
-      json: { email: "staff@terhal.co", password: STAFF_PASSWORD },
-    });
+    const { agent } = await signInStaff("staff@terhal.co");
     const access = agent.jar.get("staff_access");
     expect((await agent.request("/v1/staff/auth/session")).status).toBe(200);
 

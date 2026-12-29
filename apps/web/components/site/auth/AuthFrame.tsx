@@ -12,8 +12,8 @@ import { Alert } from "@/components/ui/Alert";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { Button } from "@/components/ui/Button";
 
-// The customer's sign-in pages: the form on the ivory half, one question at a time, and a photo with a line from a
-// customer on the other half (hidden on a phone). `corner` sits across from the logo: a link, or the step. With `step`
+// The customer's sign-in pages: the form on the ivory half, one question at a time, and a photo with a brand
+// line on the other half (hidden on a phone). `corner` sits across from the logo: a link, or the step. With `step`
 // (and its `position` in the flow), changing steps slides like the booking wizard's questions.
 export function AuthFrame({
   corner,
@@ -30,7 +30,7 @@ export function AuthFrame({
   position?: number;
   children: ReactNode;
 }) {
-  const t = useTranslations("site.auth");
+  const site = useTranslations("site.footer");
   return (
     <div className="flex min-h-dvh bg-background">
       <div className="flex min-w-0 flex-1 flex-col px-5 py-6 md:px-14 md:py-8 xl:px-26">
@@ -70,12 +70,9 @@ export function AuthFrame({
           className="absolute inset-0 bg-linear-to-b from-transparent via-transparent via-50% to-[#17080d]/85"
         />
         <Reveal delay={0.3} className="absolute inset-x-12 bottom-12">
-          <figure className="flex flex-col gap-2 text-white">
-            <blockquote className="font-display text-[28px] leading-9 font-light">
-              {t("quote")}
-            </blockquote>
-            <figcaption className="text-sm text-white/80">{t("quoteBy")}</figcaption>
-          </figure>
+          <p className="font-display text-[28px] leading-9 font-light text-white">
+            {site("tagline")}
+          </p>
         </Reveal>
       </div>
     </div>

@@ -4,9 +4,9 @@ import { hash } from "../../../src/platform/crypto/passwords";
 import { prisma } from "../../../src/platform/db/prisma";
 import { signedInAdmin } from "../../support/admins";
 import { resetDatabase } from "../../support/database";
-import { STAFF_PASSWORD, createStaff } from "../../support/factories";
-import { DASHBOARD_ORIGIN, SITE_ORIGIN, createAgent } from "../../support/http";
+import { SITE_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { signedInStaff } from "../../support/staff-agents";
 
 vi.mock("../../../src/platform/email/email", () => ({ sendEmail: vi.fn() }));
 
@@ -47,13 +47,7 @@ const createCustomer = async (
 
 const staffAgent = async (permissions: StaffPermission[]) => {
   const email = `staff-${permissions.join("-") || "none"}@terhal.co`;
-  await createStaff(email, permissions);
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email, password: STAFF_PASSWORD },
-  });
-  return agent;
+  return (await signedInStaff(permissions, email)).agent;
 };
 
 const tripFactory = async () => {

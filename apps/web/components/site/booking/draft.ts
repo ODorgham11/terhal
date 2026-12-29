@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { CarBody, Pin } from "@terhal/contracts";
+import type { CarBody, ContactChannel, TripPin } from "@terhal/contracts";
 
 // A trip end as the customer picked it: a district or an area from the location list (its centre is the pin), or where
-// they are now (their own pin, named after the place that covers it).
+// they are now (their own pin, named after the place that covers it), or anywhere in a flexible governorate (its pin
+// names it, `locationId`).
 export type PlaceChoice = {
   id: string;
   nameEn: string;
@@ -12,7 +13,7 @@ export type PlaceChoice = {
   // The governorate or district it sits in, to tell two places of the same name apart.
   parentEn: string | null;
   parentAr: string | null;
-  pin: Pin;
+  pin: TripPin;
 };
 
 // Everything the booking wizard has asked so far. Held in memory only, never in storage or the address bar: the home
@@ -39,15 +40,31 @@ export type BookingDraft = {
   clientName: string;
   clientPhone: string;
   notes: string;
+  // The ends the notes were last given for (addressedEnds): text from before one of them became a whole governorate, or
+  // another one, may say nothing about the address there.
+  notesFor: string[];
   // Booking without an account: the guest's own details, sent to start a guest session.
   bookAs: "guest" | null;
   guestFirstName: string;
   guestLastName: string;
   guestPhone: string;
   guestEmail: string;
+  // Where the guest's code went, once sent: the contact it confirms.
+  guestCodeSentTo: { via: ContactChannel; to: string } | null;
   // Made once per booking attempt and sent with every retry of it, so a retry never books twice.
   idempotencyKey: string;
 };
+
+// The ends that are a whole governorate, each once. The driver can't be sent to those by name alone, so the notes have to
+// hold the exact address (the API refuses the booking without it).
+export const wholeGovernorates = ({ pickup, dropoff }: Pick<BookingDraft, "pickup" | "dropoff">) =>
+  [pickup, dropoff].filter((place): place is PlaceChoice => place?.pin.locationId !== undefined);
+
+// Which end each of those is, and which governorate: "pickup:<id>".
+export const addressedEnds = ({ pickup, dropoff }: Pick<BookingDraft, "pickup" | "dropoff">) =>
+  Object.entries({ pickup, dropoff }).flatMap(([end, place]) =>
+    place?.pin.locationId === undefined ? [] : [`${end}:${place.pin.locationId}`],
+  );
 
 const fresh = (): BookingDraft => ({
   pickup: null,
@@ -67,11 +84,13 @@ const fresh = (): BookingDraft => ({
   clientName: "",
   clientPhone: "",
   notes: "",
+  notesFor: [],
   bookAs: null,
   guestFirstName: "",
   guestLastName: "",
   guestPhone: "",
   guestEmail: "",
+  guestCodeSentTo: null,
   idempotencyKey: crypto.randomUUID(),
 });
 

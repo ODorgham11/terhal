@@ -50,7 +50,15 @@ const select = {
     },
   },
   guestSession: {
-    select: { id: true, email: true, phone: true, verifiedAt: true, firstName: true, locale: true },
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      verifyBy: true,
+      verifiedAt: true,
+      firstName: true,
+      locale: true,
+    },
   },
   driver: { select: { firstName: true, phone: true } },
   vehicle: { select: { make: true, model: true, color: true, plateNumber: true } },
@@ -99,8 +107,16 @@ const bookerOf = (trip: Row): Recipient | null => {
     };
   }
   if (trip.guestSession) {
-    const { id, email, phone, verifiedAt, firstName, locale } = trip.guestSession;
-    return { guestSessionId: id, email, phone: verifiedAt ? phone : null, locale, name: firstName };
+    const { id, email, phone, verifyBy, verifiedAt, firstName, locale } = trip.guestSession;
+    // A guest who confirmed their email only typed their phone: it could be anyone's.
+    const phoneVerified = verifiedAt !== null && verifyBy === "WHATSAPP";
+    return {
+      guestSessionId: id,
+      email,
+      phone: phoneVerified ? phone : null,
+      locale,
+      name: firstName,
+    };
   }
   return null;
 };

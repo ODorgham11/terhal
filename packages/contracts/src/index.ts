@@ -8,6 +8,7 @@ export * from "./audit";
 export * from "./brands";
 export * from "./cars";
 export * from "./customer";
+export * from "./drive";
 export * from "./errors";
 export * from "./extras";
 export * from "./fields";

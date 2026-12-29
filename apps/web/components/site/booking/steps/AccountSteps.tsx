@@ -1,7 +1,7 @@
 "use client";
 
 import { holdBookingDraft } from "../draft";
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useGuestCodes } from "@/components/providers/GuestCodes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -25,12 +25,13 @@ const backToReview = "/book#review";
 
 type HowTo = "signIn" | "signUp" | "guest";
 
-// Signed out at the end of the questions: sign in, make an account, or go on as a guest (not before launch). Signing in and signing up are
+// Signed out at the end of the questions: sign in, make an account, or go on as a guest (when that's offered). Signing in and signing up are
 // pages of their own, which come back here; the draft waits in memory (holdBookingDraft).
 export function HowToBookStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.account");
   const router = useRouter();
-  const guests = useWhatsApp();
+  const guestCodes = useGuestCodes();
+  const guests = guestCodes !== null;
   const [choice, setChoice] = useState<HowTo | null>(
     guests && draft.bookAs === "guest" ? "guest" : null,
   );
@@ -54,7 +55,7 @@ export function HowToBookStep({ draft, update, next, back }: StepProps) {
       <StepHeading
         eyebrow={t("eyebrow")}
         title={t("title")}
-        body={t(guests ? "body" : "bodyPlain")}
+        body={t(!guests ? "bodyPlain" : guestCodes === "EMAIL" ? "bodyEmail" : "body")}
       />
       <div className="flex max-w-140 flex-col gap-3" role="radiogroup" aria-label={t("title")}>
         <OptionCard
@@ -71,12 +72,11 @@ export function HowToBookStep({ draft, update, next, back }: StepProps) {
           selected={choice === "signUp"}
           onSelect={() => setChoice("signUp")}
         />
-        {/* Booking as a guest is confirmed with a code on WhatsApp, so not before launch. */}
         {guests && (
           <OptionCard
-            icon={IconBrandWhatsapp}
+            icon={guestCodes === "EMAIL" ? IconMail : IconBrandWhatsapp}
             title={t("guest")}
-            description={t("guestHint")}
+            description={t(guestCodes === "EMAIL" ? "guestHintEmail" : "guestHint")}
             selected={choice === "guest"}
             onSelect={() => setChoice("guest")}
           />
@@ -129,9 +129,11 @@ export function GuestNameStep({ draft, update, next, back }: StepProps) {
   );
 }
 
-// Starts the guest session, which sends a code to the phone on WhatsApp.
+// Starts the guest session, which sends a code to the email, or to the phone on WhatsApp. The phone is asked for either
+// way: the driver calls it.
 export function GuestContactStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.guest");
+  const byEmail = useGuestCodes() === "EMAIL";
   const locale = useLocale();
   const client = useQueryClient();
   const errorMessage = useErrorMessage();
@@ -158,6 +160,8 @@ export function GuestContactStep({ draft, update, next, back }: StepProps) {
         sessionKey("guest"),
         guest.verified ? { status: "signed-in", user: guest } : { status: "unverified" },
       );
+      const to = guest.verifyBy === "EMAIL" ? guest.email : guest.phone;
+      update({ guestCodeSentTo: { via: guest.verifyBy, to } });
       next();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -168,10 +172,17 @@ export function GuestContactStep({ draft, update, next, back }: StepProps) {
 
   return (
     <StepForm onSubmit={() => void send()}>
-      <StepHeading eyebrow={t("eyebrow")} title={t("contactTitle")} body={t("contactBody")} />
+      <StepHeading
+        eyebrow={t("eyebrow")}
+        title={t("contactTitle")}
+        body={t(byEmail ? "contactBodyEmail" : "contactBody")}
+      />
       <div className="flex max-w-140 flex-col gap-4">
         {error && <Alert tone="danger" title={error} />}
-        <Field label={t("whatsapp")} error={tried && !phoneOk ? t("phoneRequired") : undefined}>
+        <Field
+          label={t(byEmail ? "phone" : "whatsapp")}
+          error={tried && !phoneOk ? t("phoneRequired") : undefined}
+        >
           <PhoneInput
             value={draft.guestPhone}
             onChange={(guestPhone) => update({ guestPhone })}
@@ -201,6 +212,9 @@ export function GuestCodeStep({ draft, next, back }: StepProps) {
   const client = useQueryClient();
   const errorMessage = useErrorMessage();
   const [code, setCode] = useState("");
+  // Where this code really went, not where the setting sends new ones.
+  const sentTo = draft.guestCodeSentTo?.to;
+  const byEmail = draft.guestCodeSentTo?.via === "EMAIL";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -234,8 +248,8 @@ export function GuestCodeStep({ draft, next, back }: StepProps) {
       <StepHeading
         eyebrow={t("eyebrow")}
         title={t("codeTitle")}
-        body={t.rich("codeBody", {
-          phone: () => <span dir="ltr">{draft.guestPhone}</span>,
+        body={t.rich(byEmail ? "codeBodyEmail" : "codeBody", {
+          to: () => <span dir="ltr">{sentTo}</span>,
         })}
       />
       <div className="flex max-w-140 flex-col gap-3">
@@ -261,7 +275,7 @@ export function GuestCodeStep({ draft, next, back }: StepProps) {
               onClick={back}
               className="font-medium text-primary hover:underline"
             >
-              {t("changeNumber")}
+              {t(byEmail ? "changeEmail" : "changeNumber")}
             </button>
           )}
         </div>

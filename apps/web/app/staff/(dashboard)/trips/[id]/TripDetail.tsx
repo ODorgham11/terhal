@@ -45,6 +45,7 @@ import {
   RouteCard,
 } from "@/components/staff/trips/detail/TripCards";
 import { tripKey, useTripChanged } from "@/components/staff/trips/detail/cache";
+import { useMissingFee } from "@/components/staff/trips/detail/fee";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -163,10 +164,16 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
   const runs = useTranslations("staff.trips.detail.run");
   const nav = useTranslations("staff.nav");
   const route = useRoute();
-  const { dateTime } = useTripDates();
+  const { dateTime, price } = useTripDates();
   const changed = useTripChanged();
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const open = (name: DialogName) => () => setDialog(name);
+  // The price dialog, with the trip's own price in it or the one to suggest.
+  const [suggestedPrice, setSuggestedPrice] = useState<string>();
+  const openPrice = (suggested?: string) => () => {
+    setSuggestedPrice(suggested);
+    setDialog("price");
+  };
   // Details change while pending or confirmed; the price, payment and brand until the trip is completed.
   const editable = trip.status !== "COMPLETED" && trip.status !== "CANCELLED";
   const dialogProps = (name: DialogName) => ({
@@ -213,6 +220,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         label: trip.report ? t("actions.editReport") : t("actions.fillReport"),
         onClick: open("report"),
       };
+  const fee = useMissingFee(trip);
   const reportSent = trip.run ? trip.run.submitted : trip.report !== null;
   // Out of its run, until the run's report is sent; a run left with one trip ends.
   const leaveRun = async () => {
@@ -229,7 +237,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         ? {
             label: priceState === "PROPOSED" ? t("actions.changePrice") : t("actions.proposePrice"),
             icon: IconTag,
-            onClick: open("price"),
+            onClick: openPrice(),
           }
         : { label: t("actions.confirm"), icon: IconCircleCheck, onClick: open("confirm") }
       : status === "CONFIRMED"
@@ -304,7 +312,7 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
                 </DropdownMenuItem>
               )}
               {reprice && (
-                <DropdownMenuItem onSelect={open("price")}>
+                <DropdownMenuItem onSelect={openPrice()}>
                   <IconTag aria-hidden className="size-4" stroke={1.75} />
                   {t("actions.changePrice")}
                 </DropdownMenuItem>
@@ -383,6 +391,26 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {trip.leftBehind && (
+        <Alert
+          tone="warning"
+          title={t("leftBehind", {
+            oneWay: price(trip.leftBehind.oneWayPrice),
+            current: price(trip.leftBehind.currentPrice),
+          })}
+        >
+          {status === "PENDING" && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2"
+              onClick={openPrice(trip.leftBehind.oneWayPrice)}
+            >
+              {t("actions.changePrice")}
+            </Button>
+          )}
+        </Alert>
+      )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -406,8 +434,10 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
       </div>
 
       <ProposePriceDialog
+        key={suggestedPrice}
         trip={trip}
         canSaveToPricing={staff.permissions.includes("pricing")}
+        suggestedPrice={suggestedPrice}
         {...dialogProps("price")}
       />
       <AssignDialog trip={trip} {...dialogProps("assign")} />
@@ -451,9 +481,34 @@ function Loaded({ trip, staff }: { trip: TripDetail; staff: Staff }) {
         description={
           trip.driver ? t("completeTrip.description") : t("completeTrip.officeDescription")
         }
-        confirmLabel={t("actions.complete")}
+        confirmLabel={fee.missing ? t("completeTrip.withoutFee") : t("actions.complete")}
+        disabled={fee.checking}
+        // Absent when a run's report can't be changed any more: another of its trips is completed.
+        secondary={
+          fee.unknown ? (
+            <Button variant="secondary" loading={fee.retrying} onClick={fee.retry}>
+              {t("completeTrip.checkAgain")}
+            </Button>
+          ) : (
+            fee.missing &&
+            report && (
+              <Button variant="secondary" onClick={report.onClick}>
+                {t("completeTrip.addFee")}
+              </Button>
+            )
+          )
+        }
         onConfirm={step("complete")}
-      />
+      >
+        {(fee.missing || fee.unknown) && trip.driver && (
+          <Alert
+            tone="warning"
+            title={t(fee.unknown ? "completeTrip.feeUnknown" : "completeTrip.noFee", {
+              driver: `${trip.driver.firstName} ${trip.driver.lastName}`,
+            })}
+          />
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         {...dialogProps("reopen")}
         title={t("reopenTrip.title")}

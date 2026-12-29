@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../../src/platform/db/prisma";
 import { signedInAdmin } from "../../support/admins";
 import { resetDatabase } from "../../support/database";
-import { lastLinkTokenTo } from "../../support/emails";
-import { STAFF_PASSWORD, createStaff } from "../../support/factories";
+import { emailsTo, lastLinkTokenTo } from "../../support/emails";
+import { STAFF_PASSWORD, createStaff, totpCode } from "../../support/factories";
 import { DASHBOARD_ORIGIN, createAgent } from "../../support/http";
 import { resetRedis } from "../../support/redis";
+import { signInStaff, staffTotpSecret } from "../../support/staff-agents";
 
 const { sendEmail } = vi.hoisted(() => ({
   sendEmail: vi.fn<(to: string, subject: string, text: string) => Promise<void>>(),
@@ -22,11 +23,7 @@ beforeEach(async () => {
 type Agent = ReturnType<typeof createAgent>;
 
 const signIn = async (email: string) => {
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  const response = await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email, password: STAFF_PASSWORD },
-  });
+  const { agent, response } = await signInStaff(email);
   if (response.status !== 200) throw new Error(`Couldn't sign in as ${email}.`);
   return agent;
 };
@@ -70,8 +67,10 @@ describe("listing the team", () => {
       status: "ACTIVE",
       permissions: ["trips"],
       locale: "ar",
+      twoFactorEnabled: false,
       lastLoginAt: null,
     });
+    expect(body.data[0]).toMatchObject({ twoFactorEnabled: true });
 
     const searched = await agent.request("/v1/staff/team?q=KARIM");
     expect(await searched.json()).toMatchObject({ data: [{ id: karim.id }] });
@@ -103,19 +102,63 @@ describe("listing the team", () => {
 });
 
 describe("changing permissions", () => {
-  it("grants any permission, takes effect on the next request, and is audited", async () => {
-    const { staff: me, agent } = await signedInStaff("mona@terhal.co", ["team"]);
+  it("takes effect on the next request, in the same session", async () => {
+    const { agent } = await signedInStaff("mona@terhal.co", ["team"]);
     const { staff: karim, agent: karimAgent } = await signedInStaff("karim@terhal.co", ["trips"]);
+    expect((await karimAgent.request("/v1/staff/customers")).status).toBe(200);
+    expect((await karimAgent.request("/v1/staff/vehicles")).status).toBe(200);
 
-    expect((await karimAgent.request("/v1/staff/team")).status).toBe(403);
+    expect((await setPermissions(agent, karim.id, ["fleet"])).status).toBe(204);
+    expect((await karimAgent.request("/v1/staff/customers")).status).toBe(403);
+    expect((await karimAgent.request("/v1/staff/vehicles")).status).toBe(200);
+  });
+
+  it.each([["team"], ["pricing"]] as const)(
+    "ends their sessions when they gain %s, and their next sign in sets up two-factor",
+    async (gained) => {
+      const { agent } = await signedInStaff("mona@terhal.co", ["team"]);
+      const { staff: karim, agent: karimAgent } = await signedInStaff("karim@terhal.co", ["trips"]);
+
+      expect((await setPermissions(agent, karim.id, ["trips", gained])).status).toBe(204);
+
+      expect((await karimAgent.request("/v1/staff/auth/session")).status).toBe(401);
+      const refreshed = await karimAgent.request("/v1/staff/auth/refresh", { method: "POST" });
+      expect(refreshed.status).toBe(401);
+      expect(
+        await prisma.staffSession.count({ where: { staffId: karim.id, revokedAt: null } }),
+      ).toBe(0);
+
+      const { agent: next, response } = await signInStaff("karim@terhal.co");
+      expect(await response.json()).toEqual({ twoFactor: "setup" });
+      expect(next.jar.has("staff_access")).toBe(false);
+    },
+  );
+
+  it("keeps the sessions of someone who already signs in with two-factor", async () => {
+    const { agent } = await signedInStaff("mona@terhal.co", ["team"]);
+    const { staff: karim, agent: karimAgent } = await signedInStaff("karim@terhal.co", ["pricing"]);
+
+    await setPermissions(agent, karim.id, ["pricing", "team"]);
+    expect((await karimAgent.request("/v1/staff/team")).status).toBe(200);
+    await setPermissions(agent, karim.id, ["trips"]);
+    expect((await karimAgent.request("/v1/staff/auth/session")).status).toBe(200);
+
+    // Their password has been enough since, so gaining it again starts over, with the authenticator they still have.
+    await setPermissions(agent, karim.id, ["pricing"]);
+    expect((await karimAgent.request("/v1/staff/auth/session")).status).toBe(401);
+    const { agent: next, response } = await signInStaff("karim@terhal.co");
+    expect(response.status).toBe(200);
+    expect(next.jar.has("staff_access")).toBe(true);
+  });
+
+  it("grants any permission, and is audited", async () => {
+    const { staff: me, agent } = await signedInStaff("mona@terhal.co", ["team"]);
+    const karim = await createStaff("karim@terhal.co", ["trips"]);
 
     // The manager holds only `team`, and can still grant `pricing`.
     const granted = await setPermissions(agent, karim.id, ["team", "pricing", "team"]);
     expect(granted.status).toBe(204);
     expect((await staffRow(karim.id)).permissions).toEqual(["team", "pricing"]);
-
-    // The same session, no new sign in.
-    expect((await karimAgent.request("/v1/staff/team")).status).toBe(200);
 
     const logs = await prisma.auditLog.findMany({
       where: { action: auditActions.STAFF_PERMISSIONS_CHANGED },
@@ -488,5 +531,124 @@ describe("managing staff from the admin panel", () => {
   it("can't be used from the dashboard", async () => {
     const { agent } = await signedInStaff("mona@terhal.co", ["team"]);
     expect((await agent.request("/v1/admin/staff")).status).toBe(401);
+  });
+});
+
+describe("resetting a staff member's two-factor", () => {
+  const reset = (agent: Agent, id: string, code: string) =>
+    agent.request(`/v1/admin/staff/${id}/reset/two-factor`, { method: "POST", json: { code } });
+
+  it("clears it, signs them out, emails them and is audited", async () => {
+    const { admin, secret, agent } = await signedInAdmin();
+    const { staff: karim, agent: karimAgent } = await signedInStaff("karim@terhal.co", ["pricing"]);
+    // Halfway through signing in elsewhere, with the authenticator that's about to go.
+    const midway = createAgent(DASHBOARD_ORIGIN);
+    await midway.request("/v1/staff/auth/sign-in", {
+      method: "POST",
+      json: { email: "karim@terhal.co", password: STAFF_PASSWORD },
+    });
+    const lost = await staffTotpSecret("karim@terhal.co");
+
+    expect((await reset(agent, karim.id, totpCode(secret))).status).toBe(204);
+
+    expect(await staffRow(karim.id)).toMatchObject({
+      status: "ACTIVE",
+      totpSecret: null,
+      pendingTotpSecret: null,
+      totpEnabledAt: null,
+      totpLastUsedStep: null,
+    });
+    expect((await karimAgent.request("/v1/staff/auth/session")).status).toBe(401);
+    expect(await (await agent.request(`/v1/admin/staff/${karim.id}`)).json()).toMatchObject({
+      twoFactorEnabled: false,
+    });
+
+    const late = await midway.request("/v1/staff/auth/two-factor/verify", {
+      method: "POST",
+      json: { code: totpCode(lost, 1) },
+    });
+    expect(await late.json()).toMatchObject({ code: "TOTP_CHALLENGE_INVALID" });
+
+    // In their language, with no link and nothing secret.
+    const [email] = emailsTo("karim@terhal.co");
+    expect(email?.subject).toBe("إعادة تعيين المصادقة الثنائية لحسابك في ترحال");
+    expect(email?.text).not.toMatch(/https?:/);
+
+    const logs = await prisma.auditLog.findMany({ where: { entityId: karim.id } });
+    expect(logs).toMatchObject([
+      { action: auditActions.STAFF_TOTP_RESET, adminId: admin.id, staffId: null },
+    ]);
+
+    const { response } = await signInStaff("karim@terhal.co");
+    expect(await response.json()).toEqual({ twoFactor: "setup" });
+  });
+
+  it("takes the admin's own current code, once", async () => {
+    const { secret, agent } = await signedInAdmin();
+    const { staff: karim, agent: karimAgent } = await signedInStaff("karim@terhal.co", ["pricing"]);
+    const mona = await createStaff("mona@terhal.co", ["team"]);
+
+    // A wrong code, and the staff member's own.
+    for (const code of [
+      totpCode(secret, 240),
+      totpCode(await staffTotpSecret("karim@terhal.co")),
+    ]) {
+      const refused = await reset(agent, karim.id, code);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: "TOTP_CODE_INVALID" });
+    }
+    expect((await staffRow(karim.id)).totpSecret).not.toBeNull();
+    expect((await karimAgent.request("/v1/staff/auth/session")).status).toBe(200);
+    expect(emailsTo("karim@terhal.co")).toEqual([]);
+
+    const code = totpCode(secret);
+    expect((await reset(agent, mona.id, code)).status).toBe(204);
+    expect((await reset(agent, karim.id, code)).status).toBe(400);
+    expect((await staffRow(karim.id)).totpSecret).not.toBeNull();
+  });
+
+  it("can't be done by a colleague with team", async () => {
+    const { agent } = await signedInStaff("mona@terhal.co", ["team"]);
+    const karim = await createStaff("karim@terhal.co", ["pricing"]);
+    const code = totpCode(await staffTotpSecret("mona@terhal.co"), 1);
+
+    // From the dashboard the admin's route is another origin's; from the admin panel's, a staff session isn't an admin's.
+    const fromDashboard = await reset(agent, karim.id, code);
+    expect(fromDashboard.status).toBe(403);
+    expect(await fromDashboard.json()).toMatchObject({ code: "UNTRUSTED_ORIGIN" });
+    const fromPanel = createAgent();
+    for (const [name, value] of agent.jar) {
+      fromPanel.jar.set(name, value);
+      fromPanel.jar.set(name.replace("staff_", "admin_"), value);
+    }
+    expect((await reset(fromPanel, karim.id, code)).status).toBe(401);
+    const own = await agent.request(`/v1/staff/team/${karim.id}/reset/two-factor`, {
+      method: "POST",
+      json: { code },
+    });
+    expect(own.status).toBe(404);
+    expect((await staffRow(karim.id)).totpSecret).not.toBeNull();
+  });
+
+  it("refuses someone deleted or unknown", async () => {
+    const { secret, agent } = await signedInAdmin();
+    const gone = await createStaff("gone@terhal.co", ["pricing"]);
+    await prisma.staff.update({ where: { id: gone.id }, data: { status: "DELETED" } });
+
+    expect((await reset(agent, "nope", totpCode(secret))).status).toBe(404);
+    const deleted = await reset(agent, gone.id, totpCode(secret));
+    expect(deleted.status).toBe(409);
+    expect(await deleted.json()).toMatchObject({ code: "ACCOUNT_DELETED" });
+  });
+
+  it("stands even when the email couldn't be sent, and says so", async () => {
+    const { secret, agent } = await signedInAdmin();
+    const karim = await createStaff("karim@terhal.co", ["pricing"]);
+    sendEmail.mockRejectedValueOnce(new Error("Resend is down"));
+
+    const response = await reset(agent, karim.id, totpCode(secret));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+    expect((await staffRow(karim.id)).totpSecret).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { needsTwoFactor } from "@terhal/contracts";
 import type { Prisma, Staff } from "../../../../generated/prisma/client";
 import { signAccessToken } from "../../../platform/crypto/jwt";
 import { generateToken, hashToken } from "../../../platform/crypto/tokens";
@@ -9,7 +10,8 @@ import {
   staffSessionsToRevoke,
 } from "../domain/policy";
 import type { RequestInfo } from "./sessions";
-import { staffInactive, toStaffResponse } from "./staff";
+import { permissionsOf, staffInactive, toStaffResponse } from "./staff";
+import { challengeExpired, totpSetupRequired } from "./step-up";
 
 const sessionEnded = () =>
   new AppError({
@@ -30,14 +32,29 @@ const issueTokens = async (staffId: string, sessionId: string) => {
 };
 
 // Starts a session for a staff member who has signed in (or just accepted an invitation), keeping at most a few active
-// at once: the oldest are revoked to make way.
-export const createStaffSession = async (staff: Staff, { ipAddress, userAgent }: RequestInfo) => {
+// at once: the oldest are revoked to make way. `via` is what they proved: "two_factor" only after a code from the
+// authenticator in `staff.totpSecret`.
+export const createStaffSession = async (
+  staff: Staff,
+  via: "password" | "two_factor",
+  { ipAddress, userAgent }: RequestInfo,
+) => {
   const refreshToken = generateToken();
   const refreshTokenHash = hashToken(refreshToken);
   const now = new Date();
   const expiresAt = staffSessionExpiry(now, now);
 
-  const sessionId = await prisma.$transaction(async (tx) => {
+  const { sessionId, current } = await prisma.$transaction(async (tx) => {
+    // Locks their row and reads it again: a suspension, a new password, new permissions or a two-factor reset since the
+    // password (or the code) was checked has already ended their sessions, and must not be followed by a new one.
+    const current = await tx.staff.update({ where: { id: staff.id }, data: { lastLoginAt: now } });
+    if (current.status !== "ACTIVE") throw staffInactive();
+    const proven =
+      via === "two_factor"
+        ? current.totpSecret === staff.totpSecret
+        : !needsTwoFactor(permissionsOf(current.permissions));
+    if (!proven || current.passwordHash !== staff.passwordHash) throw challengeExpired();
+
     const activeSessions = await tx.staffSession.findMany({
       where: { staffId: staff.id, revokedAt: null, expiresAt: { gt: now } },
       orderBy: { createdAt: "asc" },
@@ -57,11 +74,11 @@ export const createStaffSession = async (staff: Staff, { ipAddress, userAgent }:
       data: { staffId: staff.id, refreshToken: refreshTokenHash, expiresAt, ipAddress, userAgent },
     });
 
-    return session.id;
+    return { sessionId: session.id, current };
   });
 
   const accessToken = await signAccessToken("staff", staff.id, sessionId);
-  return { staff: toStaffResponse(staff), session: { accessToken, refreshToken, expiresAt } };
+  return { staff: toStaffResponse(current), session: { accessToken, refreshToken, expiresAt } };
 };
 
 export const refreshStaffSession = async (
@@ -74,7 +91,9 @@ export const refreshStaffSession = async (
   const currentHash = hashToken(refreshToken);
   const session = await prisma.staffSession.findUnique({
     where: { refreshToken: currentHash },
-    include: { staff: { select: { id: true, status: true } } },
+    include: {
+      staff: { select: { id: true, status: true, permissions: true, totpSecret: true } },
+    },
   });
 
   if (!session) throw sessionEnded();
@@ -91,6 +110,13 @@ export const refreshStaffSession = async (
   if (session.staff.status !== "ACTIVE") {
     await prisma.staffSession.update({ where: { id: session.id }, data: { revokedAt: now } });
     throw staffInactive();
+  }
+
+  // Their permissions need two-factor and they haven't set it up: signed in from before it was asked for. Signing in
+  // again takes them to setting it up.
+  if (needsTwoFactor(permissionsOf(session.staff.permissions)) && !session.staff.totpSecret) {
+    await prisma.staffSession.update({ where: { id: session.id }, data: { revokedAt: now } });
+    throw totpSetupRequired();
   }
 
   const tokens = await issueTokens(session.staff.id, session.id);

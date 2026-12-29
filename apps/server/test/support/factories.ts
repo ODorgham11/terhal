@@ -1,4 +1,4 @@
-import { staffPermissions, type StaffPermission } from "@terhal/contracts";
+import { needsTwoFactor, staffPermissions, type StaffPermission } from "@terhal/contracts";
 import { Secret, TOTP } from "otpauth";
 import { encrypt } from "../../src/platform/crypto/encryption";
 import { hash } from "../../src/platform/crypto/passwords";
@@ -51,10 +51,12 @@ export const createAdmin = async (email = "admin@terhal.co") => {
 
 export const STAFF_PASSWORD = "Staff-password-1";
 
-// An active staff member, as if they'd accepted an invitation.
+// An active staff member, as if they'd accepted an invitation: with an authenticator when their permissions need one,
+// unless `twoFactor` is false (someone from before it was asked for).
 export const createStaff = async (
   email = "staff@terhal.co",
   permissions: StaffPermission[] = [...staffPermissions],
+  { twoFactor = needsTwoFactor(permissions) }: { twoFactor?: boolean } = {},
 ) =>
   prisma.staff.create({
     data: {
@@ -63,5 +65,6 @@ export const createStaff = async (
       lastName: "Staff",
       passwordHash: await hash(STAFF_PASSWORD),
       permissions,
+      ...(twoFactor && { totpSecret: encrypt(createTotpSecret()), totpEnabledAt: new Date() }),
     },
   });

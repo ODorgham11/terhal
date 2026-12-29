@@ -4,16 +4,22 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import {
   CHALLENGE_LIFETIME,
+  accessTokenSession,
   signChallenge,
+  signStaffChallenge,
   verifyAccessToken,
   verifyChallenge,
+  verifyStaffChallenge,
   type Audience,
+  type StaffChallenge,
+  type StaffChallengeStep,
 } from "../crypto/jwt";
 import { cached } from "../cache/cache";
 import { SESSION_TAG, SESSION_TTL } from "../cache/tags";
 import { hashToken } from "../crypto/tokens";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/app-error";
+import { guestIdentity, guestIdentitySelect, type GuestIdentity } from "./guest-identity";
 
 // Each frontend reaches the API under its own host's /api (the edge Caddy sends terhal.co/api, dashboard.terhal.co/api and
 // admin.terhal.co/api to this server), so every cookie set here is host-only on the frontend that asked: the customer
@@ -35,6 +41,8 @@ export const adminCookies = {
   ...sessionCookieNames.admin,
   challengeCookie: "admin_challenge",
 } as const;
+
+export const staffChallengeCookie = "staff_challenge";
 
 export const guestCookie = { name: "guest_session" } as const;
 
@@ -93,6 +101,27 @@ export const adminChallenge = async (c: Context) => {
 
 export const clearAdminChallenge = (c: Context) => {
   deleteCookie(c, adminCookies.challengeCookie, baseCookieOptions);
+};
+
+// The same for staff, with what's left to do: enter a code, or set up an authenticator.
+export const setStaffChallenge = async (
+  c: Context,
+  step: StaffChallengeStep,
+  challenge: StaffChallenge,
+) => {
+  setCookie(c, staffChallengeCookie, await signStaffChallenge(step, challenge), {
+    ...baseCookieOptions,
+    maxAge: CHALLENGE_LIFETIME,
+  });
+};
+
+export const staffChallenge = async (c: Context, step: StaffChallengeStep) => {
+  const token = getCookie(c, staffChallengeCookie);
+  return token ? verifyStaffChallenge(step, token) : null;
+};
+
+export const clearStaffChallenge = (c: Context) => {
+  deleteCookie(c, staffChallengeCookie, baseCookieOptions);
 };
 
 // A guest's session is an opaque token, checked against GuestSession on every request. The cookie lives as long as the
@@ -279,10 +308,8 @@ export interface CustomerActor {
 
 export const currentCustomerId = (c: Context) => (c.get("customer") as CustomerActor).customerId;
 
-// The signed in customer behind the access cookie, or a 401 (403 when the account isn't active).
-const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
-  const { subject, sessionId } = await accessToken(c, "customer");
-  const session = await sessionCheck("customer", sessionId, async () => {
+const customerSessionCheck = (sessionId: string) =>
+  sessionCheck("customer", sessionId, async () => {
     const row = await prisma.customerSession.findUnique({
       where: { id: sessionId },
       select: {
@@ -302,9 +329,22 @@ const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
     );
   });
 
+// The signed in customer behind the access cookie, or a 401 (403 when the account isn't active).
+const authenticateCustomer = async (c: Context): Promise<CustomerActor> => {
+  const { subject, sessionId } = await accessToken(c, "customer");
+  const session = await customerSessionCheck(sessionId);
+
   if (!isLive(session, subject)) throw unauthenticated();
   if (session.status !== "ACTIVE") throw notActive("customer");
   return { customerId: subject, sessionId };
+};
+
+// Whether a customer cookie still belongs to a live session. An expired token does until its session ends: the client
+// refreshes it. One signed out elsewhere, or by a password reset, leaves its cookies in this browser until they expire.
+const hasLiveCustomer = async (c: Context) => {
+  const token = getCookie(c, sessionCookieNames.customer.accessCookie);
+  const issued = token ? await accessTokenSession("customer", token) : null;
+  return issued !== null && isLive(await customerSessionCheck(issued.sessionId), issued.subject);
 };
 
 export const requireCustomer = createMiddleware<{ Variables: { customer: CustomerActor } }>(
@@ -316,8 +356,8 @@ export const requireCustomer = createMiddleware<{ Variables: { customer: Custome
 
 export interface GuestActor {
   guestSessionId: string;
-  // The verified phone: a guest sees every trip booked with it (trips/application/queries.ts, visibleTo).
-  phone: string;
+  // The contact they confirmed: a guest sees every trip booked with it (trips/application/queries.ts, visibleTo).
+  identity: GuestIdentity;
 }
 
 export const currentGuestSessionId = (c: Context) => (c.get("guest") as GuestActor).guestSessionId;
@@ -328,17 +368,24 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
   if (!token) throw unauthenticated();
 
   const tokenHash = hashToken(token);
-  const session = await sessionCheck("guest", tokenHash, async () => {
+  // "identity:" keeps these apart from what the version before guest identities cached, which held only a phone.
+  const session = await sessionCheck("guest", `identity:${tokenHash}`, async () => {
     const row = await prisma.guestSession.findUnique({
       where: { tokenHash },
-      select: { id: true, phone: true, verifiedAt: true, expiresAt: true, revokedAt: true },
+      select: {
+        id: true,
+        ...guestIdentitySelect,
+        verifiedAt: true,
+        expiresAt: true,
+        revokedAt: true,
+      },
     });
     // A guest's token is its own subject.
     return (
       row && {
         id: row.id,
         ownerId: tokenHash,
-        phone: row.phone,
+        identity: guestIdentity(row),
         verified: row.verifiedAt !== null,
         revoked: row.revokedAt !== null,
         expiresAt: row.expiresAt.getTime(),
@@ -355,7 +402,7 @@ const authenticateGuest = async (c: Context): Promise<GuestActor> => {
       detail: "Please verify your contact details first.",
     });
   }
-  return { guestSessionId: session.id, phone: session.phone };
+  return { guestSessionId: session.id, identity: session.identity };
 };
 
 export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } }>(
@@ -366,15 +413,16 @@ export const requireGuest = createMiddleware<{ Variables: { guest: GuestActor } 
 );
 
 // Who is booking on the customer site: a signed in customer or a verified guest.
-// A guest's phone comes along when it's already known (from the session), so it isn't read again.
-export type Booker = { customerId: string } | { guestSessionId: string; phone?: string };
+export type Booker = { customerId: string } | GuestActor;
 
-// For routes open to a customer or a verified guest. A customer's access cookie wins when both are there (someone who
-// booked as a guest and then signed in); without one, the guest session is checked.
+// For routes open to a customer or a verified guest. A signed in customer wins when both are there (someone who booked as
+// a guest and then signed in). Cookies left by a customer session that has ended don't: whoever confirmed their contact as
+// a guest since then books as that guest. Without a guest session, the customer's own error says what to do.
 export const requireBooker = createMiddleware<{
   Variables: { customer?: CustomerActor; guest?: GuestActor };
 }>(async (c, next) => {
-  if (getCookie(c, sessionCookieNames.customer.accessCookie)) {
+  const customerCookie = getCookie(c, sessionCookieNames.customer.accessCookie) !== undefined;
+  if (customerCookie && (!guestToken(c) || (await hasLiveCustomer(c)))) {
     c.set("customer", await authenticateCustomer(c));
   } else {
     c.set("guest", await authenticateGuest(c));

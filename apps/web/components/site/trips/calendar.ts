@@ -1,7 +1,7 @@
 import type { SiteTrip } from "@terhal/contracts";
 
-// An .ics file for a trip, so the customer can add the pickup to their calendar. The event runs an hour from pickup:
-// the drop-off time isn't known.
+// An .ics file for a trip, and its return when booked together, so the customer can add the pickups to their calendar.
+// Each event runs an hour from pickup: the drop-off time isn't known.
 const stamp = (date: Date) =>
   date
     .toISOString()
@@ -10,13 +10,16 @@ const stamp = (date: Date) =>
 const escape = (text: string) =>
   text.replace(/[\\,;]/g, (match) => `\\${match}`).replace(/\n/g, "\\n");
 
-export function downloadCalendar(trip: SiteTrip, title: string, place: string) {
+interface CalendarTrip {
+  trip: SiteTrip;
+  title: string;
+  place: string;
+}
+
+const event = ({ trip, title, place }: CalendarTrip) => {
   const start = new Date(trip.pickupDate);
   const end = new Date(start.getTime() + 60 * 60 * 1000);
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Terhal//Trips//EN",
+  return [
     "BEGIN:VEVENT",
     `UID:${trip.id}@terhal.co`,
     `DTSTAMP:${stamp(new Date())}`,
@@ -26,12 +29,22 @@ export function downloadCalendar(trip: SiteTrip, title: string, place: string) {
     `LOCATION:${escape(place)}`,
     `DESCRIPTION:${escape(trip.code)}`,
     "END:VEVENT",
+  ];
+};
+
+// Named after the first trip.
+export function downloadCalendar(trips: [CalendarTrip, ...CalendarTrip[]]) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Terhal//Trips//EN",
+    ...trips.flatMap(event),
     "END:VCALENDAR",
   ];
   const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${trip.code}.ics`;
+  link.download = `${trips[0].trip.code}.ics`;
   link.click();
   URL.revokeObjectURL(url);
 }

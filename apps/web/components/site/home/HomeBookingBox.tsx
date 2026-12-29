@@ -12,7 +12,7 @@ import {
   IconShieldCheck,
 } from "@tabler/icons-react";
 import { DirectionalIcon } from "@/components/DirectionalIcon";
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useGuestCodes } from "@/components/providers/GuestCodes";
 import { Button } from "@/components/ui/Button";
 import { siteRoutes } from "@/lib/session/routes";
 import { useBookingDraft } from "../booking/draft";
@@ -22,7 +22,8 @@ import { PlacePicker } from "../booking/PlacePicker";
 // On a phone it asks only for the pickup, as in the Figma.
 export function HomeBookingBox() {
   const t = useTranslations("site.home.box");
-  const whatsapp = useWhatsApp();
+  // Only promised when it's true for everyone: a guest whose code is emailed gets the driver's details by email too.
+  const whatsapp = useGuestCodes() === "WHATSAPP";
   const router = useRouter();
   const [draft, update] = useBookingDraft();
 

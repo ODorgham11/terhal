@@ -17,6 +17,7 @@ import {
 import type { TripDetail, TripEvent } from "@terhal/contracts";
 import { Avatar } from "@/components/staff/Avatar";
 import { SectionCard } from "@/components/staff/SectionCard";
+import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { call, staffApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -25,6 +26,7 @@ import { sumAmounts } from "@/lib/money";
 import { useDuration } from "../AutoRunFields";
 import { useLocalName, useTripDates } from "../format";
 import { TripStatusBadge } from "../TripStatusBadge";
+import { isDriverFee } from "./fee";
 
 function Chip({ icon: Icon, label, value }: { icon: Icon; label: string; value: React.ReactNode }) {
   return (
@@ -119,8 +121,8 @@ export function ReportCard({ trip }: { trip: TripDetail }) {
 
   if (!report.data) return null;
   const { cashCollected, expenses } = report.data;
-  const fee = expenses.filter((expense) => expense.type === "DRIVER_FEE");
-  const others = expenses.filter((expense) => expense.type !== "DRIVER_FEE");
+  const fee = expenses.filter(isDriverFee);
+  const others = expenses.filter((expense) => !isDriverFee(expense));
   const sum = (list: { amount: string }[]) =>
     list.reduce((total, item) => total + Number(item.amount), 0);
   const feeTotal = sum(fee);
@@ -273,6 +275,7 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
   const phoneLink = usePhoneLink();
   const bookers = useTranslations("staff.trips.booker");
   const [first = "", last] = trip.booker.name.split(" ");
+  const live = trip.status !== "CANCELLED" && trip.status !== "COMPLETED";
 
   return (
     <SectionCard title={t("title")}>
@@ -297,7 +300,13 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
           <div className="flex justify-between gap-4">
             <dt className="text-muted">{t("phone")}</dt>
             <dd dir="ltr">
-              <a {...phoneLink(trip.booker.phone)} className="text-foreground hover:underline">
+              {/* An unverified number may be a stranger's: a call, never a chat about the trip. */}
+              <a
+                {...(trip.phoneUnverified
+                  ? { href: `tel:${trip.booker.phone}` }
+                  : phoneLink(trip.booker.phone))}
+                className="text-foreground hover:underline"
+              >
                 {trip.booker.phone}
               </a>
             </dd>
@@ -312,6 +321,12 @@ export function BookerCard({ trip }: { trip: TripDetail }) {
           </dd>
         </div>
       </dl>
+      {trip.phoneUnverified && live && (
+        <Alert
+          tone="warning"
+          title={t(trip.status === "PENDING" ? "phoneUnverifiedCall" : "phoneUnverified")}
+        />
+      )}
     </SectionCard>
   );
 }
@@ -331,6 +346,11 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
   const duration = useDuration();
   const extras = trip.extras;
   const hasExtras = Number(extras.total) > 0;
+  // Declining a proposal cancels the trip and leaves its price PROPOSED. Staff can also cancel one still waiting for its
+  // answer, which nobody declined, so only the event tells the two apart.
+  const unanswered = trip.status === "CANCELLED" && trip.priceState === "PROPOSED";
+  const declined = trip.events.some((event) => event.action === "trip.price_declined");
+  const state = !unanswered ? t(`states.${trip.priceState}`) : declined ? t("declined") : null;
 
   return (
     <SectionCard title={t("title")} contentClassName="gap-1">
@@ -341,7 +361,7 @@ export function PriceCard({ trip }: { trip: TripDetail }) {
           {price(sumAmounts(trip.totalPrice, extras.total))}
         </p>
       )}
-      <p className="text-xs text-muted">{t(`states.${trip.priceState}`)}</p>
+      {state && <p className="text-xs text-muted">{state}</p>}
       {hasExtras && (
         // What the total is made of: the route's price and each extra (docs/decisions.md, Extras).
         <dl className="mt-2 flex flex-col gap-1.5 border-t border-border pt-3 text-sm">

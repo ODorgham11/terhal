@@ -1,22 +1,13 @@
 import type { Problem, StaffPermission, ValidationIssue } from "@terhal/contracts";
 import { prisma } from "../../src/platform/db/prisma";
-import { STAFF_PASSWORD, createStaff } from "./factories";
-import { DASHBOARD_ORIGIN, createAgent } from "./http";
+import { createStaff } from "./factories";
+import { signedInStaff as signedIn } from "./staff-agents";
 
 // A staff member holding these permissions, signed in to the dashboard.
-export const signedInStaff = async (
+export const signedInStaff = (
   permissions: StaffPermission[] = ["fleet"],
   email = `${permissions.join("-") || "none"}@terhal.co`,
-) => {
-  const staff = await createStaff(email, permissions);
-  const agent = createAgent(DASHBOARD_ORIGIN);
-  const response = await agent.request("/v1/staff/auth/sign-in", {
-    method: "POST",
-    json: { email, password: STAFF_PASSWORD },
-  });
-  if (response.status !== 200) throw new Error(`Couldn't sign in as ${email}.`);
-  return { staff, agent };
-};
+) => signedIn(permissions, email);
 
 export type Agent = Awaited<ReturnType<typeof signedInStaff>>["agent"];
 

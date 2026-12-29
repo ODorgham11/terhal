@@ -15,7 +15,9 @@ import { cached } from "../../../platform/cache/cache";
 import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
 import type { Booker } from "../../../platform/http/authenticate";
+import { sameGuest } from "../../../platform/http/guest-identity";
 import { LIVE_STATUSES, cairoDayStart } from "../domain/rules";
+import { leftBehind } from "./round-trips";
 import { runLinkSelect, toRunTripLink } from "./run-links";
 import {
   customerTripSelect,
@@ -43,23 +45,15 @@ const soonest = [
 // --- On the site ---
 
 // A customer sees the trips they booked (staff bookings for them included); a verified guest, every guest trip booked
-// with the same verified phone (B11 b), from any session.
-export const visibleTo = async (booker: Booker): Promise<Prisma.TripWhereInput> => {
-  if ("customerId" in booker) return { customerId: booker.customerId };
-  const phone =
-    booker.phone ??
-    (
-      await prisma.guestSession.findUniqueOrThrow({
-        where: { id: booker.guestSessionId },
-        select: { phone: true },
-      })
-    ).phone;
-  return { guestSession: { phone, verifiedAt: { not: null } } };
-};
+// with the same confirmed contact (B11 b), from any session.
+export const visibleTo = (booker: Booker): Prisma.TripWhereInput =>
+  "customerId" in booker
+    ? { customerId: booker.customerId }
+    : { guestSession: sameGuest(booker.identity) };
 
 export const listSiteTrips = async (booker: Booker, { status, cursor, limit }: ListSiteTrips) => {
   const rows = await prisma.trip.findMany({
-    where: { ...(await visibleTo(booker)), status },
+    where: { ...visibleTo(booker), status },
     orderBy: order,
     ...pageArgs(limit, cursor),
     select: tripSelect,
@@ -69,7 +63,7 @@ export const listSiteTrips = async (booker: Booker, { status, cursor, limit }: L
 
 export const getSiteTrip = async (booker: Booker, id: string) => {
   const row = await prisma.trip.findFirst({
-    where: { id, ...(await visibleTo(booker)) },
+    where: { id, ...visibleTo(booker) },
     select: tripSelect,
   });
   if (!row) throw tripNotFound();
@@ -166,13 +160,29 @@ const toEvent = (
 const linkSelect = { id: true, code: true, status: true, pickupDate: true } as const;
 
 const toLink = (row: Prisma.TripGetPayload<{ select: typeof linkSelect }> | null) =>
-  row && { ...row, pickupDate: row.pickupDate.toISOString() };
+  row && {
+    id: row.id,
+    code: row.code,
+    status: row.status,
+    pickupDate: row.pickupDate.toISOString(),
+  };
 
 // The trip with its linked trips, the driver's report and its run, in one statement (relation joins), and its history
 // (oldest first) beside it.
 const detailSelect = {
   ...tripSelect,
-  previousTrip: { select: linkSelect },
+  previousTrip: {
+    select: {
+      ...linkSelect,
+      // When it was cancelled, however that happened (leftBehind).
+      events: {
+        where: { data: { path: ["to"], equals: "CANCELLED" } },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { createdAt: true },
+      },
+    },
+  },
   subsequentTrip: { select: linkSelect },
   report: { include: { expenses: true } },
   run: {
@@ -205,10 +215,11 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
   ]);
   if (!row) throw tripNotFound();
   const { previousTrip, subsequentTrip: returnTrip, report, run } = row;
+  const history = events.map(toEvent);
 
   return {
     ...toTrip(row),
-    events: events.map(toEvent),
+    events: history,
     previousTrip: toLink(previousTrip),
     returnTrip: toLink(returnTrip),
     run: run && {
@@ -216,6 +227,15 @@ export const getTrip = async (id: string): Promise<TripDetail> => {
       submitted: run.submittedAt !== null,
       trips: run.trips.map(toRunTripLink),
     },
+    phoneUnverified: row.guestSession?.verifyBy === "EMAIL",
+    leftBehind: await leftBehind(
+      row,
+      history,
+      previousTrip && {
+        status: previousTrip.status,
+        cancelledAt: previousTrip.events[0]?.createdAt,
+      },
+    ),
     report: report && {
       startedAt: report.startedAt.toISOString(),
       vehiclePickup: report.vehiclePickup,

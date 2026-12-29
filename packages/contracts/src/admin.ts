@@ -1,14 +1,8 @@
 import { z } from "zod";
-import { Email, LinkToken, Name, Password } from "./fields";
+import { Email, LinkToken, Name, Password, TotpCode } from "./fields";
 
 const InvitationToken = LinkToken("Invitation token");
 const ResetToken = LinkToken("Reset token");
-
-const Code = z
-  .string({ error: "Authentication code is required." })
-  .trim()
-  .regex(/^\d{6}$/, "Please enter the 6-digit code from your authenticator app.")
-  .meta({ example: "482913" });
 
 export const Admin = z
   .object({
@@ -44,7 +38,7 @@ export const AcceptAdminInvitation = z
     firstName: Name("First name"),
     lastName: Name("Last name"),
     password: Password,
-    code: Code,
+    code: TotpCode,
   })
   .meta({ id: "AcceptAdminInvitation" });
 
@@ -62,9 +56,9 @@ export const AdminChallenge = z
   .object({ twoFactorRequired: z.literal(true) })
   .meta({ id: "AdminChallenge", description: "Password right; send a code to /auth/verify." });
 
-export const AdminVerify = z.object({ code: Code }).meta({ id: "AdminVerify" });
+export const AdminVerify = z.object({ code: TotpCode }).meta({ id: "AdminVerify" });
 
-const StepUpCode = Code.meta({ description: "A current code from your authenticator app." });
+const StepUpCode = TotpCode.meta({ description: "A current code from your authenticator app." });
 
 // Actions that matter most ask for a current authenticator code again, so a stolen session alone can't do them.
 export const AdminStepUp = z.object({ code: StepUpCode }).meta({ id: "AdminStepUp" });
@@ -105,7 +99,7 @@ export const RequestAdminPasswordReset = z
 
 // The code proves the person resetting also has the account's authenticator, so the inbox alone can't take the account.
 export const CompleteAdminPasswordReset = z
-  .object({ token: ResetToken, password: Password, code: Code })
+  .object({ token: ResetToken, password: Password, code: TotpCode })
   .meta({ id: "CompleteAdminPasswordReset" });
 
 // Only checks the current password is there: rule changes must never lock out passwords set under the old rules.
@@ -163,6 +157,6 @@ export const ConfirmTwoFactorReset = z
   .object({
     token: ResetToken,
     password: z.string({ error: "Password is required." }).min(1, "Password is required."),
-    code: Code,
+    code: TotpCode,
   })
   .meta({ id: "ConfirmTwoFactorReset" });

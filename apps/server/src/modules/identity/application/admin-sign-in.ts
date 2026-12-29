@@ -4,20 +4,13 @@ import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { recordAudit } from "../../audit/index";
 import { inactive } from "./admins";
-import { codeInvalid, consumeTotpCode, totpSetupRequired } from "./step-up";
+import { challengeExpired, codeInvalid, consumeTotpCode, totpSetupRequired } from "./step-up";
 
 const wrongCredentials = () =>
   new AppError({
     code: "INVALID_CREDENTIALS",
     status: 401,
     detail: "The email or password is incorrect.",
-  });
-
-const challengeExpired = () =>
-  new AppError({
-    code: "TOTP_CHALLENGE_INVALID",
-    status: 401,
-    detail: "Your sign in has expired. Please enter your email and password again.",
   });
 
 // The first half of signing in: checks the password. The caller then asks for a two-factor code (see verifySignIn).

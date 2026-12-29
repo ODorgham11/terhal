@@ -62,9 +62,12 @@ const TERHAL: Record<Locale, string> = { ar: "ترحال", en: "Terhal" };
 export const brandName = (data: NoticeData, locale: Locale) =>
   data.brand ? (locale === "ar" ? data.brand.nameAr : data.brand.nameEn) : TERHAL[locale];
 
+// Arabic with the digits the site shows (26, not ٢٦), so a time or a price reads the same in both.
+const ARABIC = "ar-EG-u-nu-latn";
+
 // Cairo time, where the company works (X4 a).
 export const formatPickup = (iso: string, locale: Locale) =>
-  new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  new Intl.DateTimeFormat(locale === "ar" ? ARABIC : "en-GB", {
     timeZone: "Africa/Cairo",
     weekday: "long",
     day: "numeric",
@@ -75,7 +78,7 @@ export const formatPickup = (iso: string, locale: Locale) =>
   }).format(new Date(iso));
 
 export const formatPrice = (price: string, locale: Locale) => {
-  const amount = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  const amount = new Intl.NumberFormat(locale === "ar" ? ARABIC : "en-GB", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(price));
@@ -162,8 +165,9 @@ const linkLine = (data: NoticeData, locale: Locale) =>
 const price = (data: NoticeData, locale: Locale) =>
   data.price ? formatPrice(data.price, locale) : "";
 
-// Every kind but a car's milestone, which isn't about a trip (renderCarMilestone).
-export type TripNotificationKind = Exclude<NotificationKind, "CAR_MILESTONE">;
+// Every kind but a car's milestone and a driver's licence, which aren't about a trip (renderCarMilestone,
+// renderLicenseExpiring).
+export type TripNotificationKind = Exclude<NotificationKind, "CAR_MILESTONE" | "LICENSE_EXPIRING">;
 
 const templates: Record<TripNotificationKind, Text> = {
   BOOKING_RECEIVED: (data, locale) =>
@@ -175,7 +179,7 @@ const templates: Record<TripNotificationKind, Text> = {
             `استلمنا طلب رحلتك ${route(data, locale)}.`,
             data.price === null
               ? "سنرسل لك السعر قريبًا لتوافق عليه."
-              : "سنراسلك فور تأكيد الرحلة.",
+              : `السعر: ${price(data, locale)}. سنراسلك فور تأكيد الرحلة.`,
             ...linkLine(data, locale),
           ],
         }
@@ -186,7 +190,7 @@ const templates: Record<TripNotificationKind, Text> = {
             `We received your trip ${route(data, locale)}.`,
             data.price === null
               ? "We'll send you its price shortly for you to accept."
-              : "We'll email you once it's confirmed.",
+              : `Price: ${price(data, locale)}. We'll email you once it's confirmed.`,
             ...linkLine(data, locale),
           ],
         },
@@ -514,7 +518,7 @@ export interface CarMilestoneData {
 }
 
 export const renderCarMilestone = (locale: Locale, data: CarMilestoneData) => {
-  const km = (value: number) => value.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB");
+  const km = (value: number) => value.toLocaleString(locale === "ar" ? ARABIC : "en-GB");
   const lines =
     locale === "ar"
       ? [
@@ -530,4 +534,41 @@ export const renderCarMilestone = (locale: Locale, data: CarMilestoneData) => {
         : `${data.car} (${data.plate}) passed ${km(data.milestone)} km`,
     body: lines.join("\n"),
   };
+};
+
+// A driver's licence is about to expire, or has (LICENSE_EXPIRING): staff's inbox only, so no HTML. It gives the date,
+// not the days left, so it's still true when it's read later.
+export interface LicenseExpiringData {
+  driverId: string;
+  driver: string;
+  // YYYY-MM-DD.
+  expiresAt: string;
+  expired: boolean;
+}
+
+export const renderLicenseExpiring = (locale: Locale, data: LicenseExpiringData) => {
+  const date = new Intl.DateTimeFormat(locale === "ar" ? ARABIC : "en-GB", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(data.expiresAt));
+  if (locale === "ar") {
+    return data.expired
+      ? {
+          title: `رخصة ${data.driver} منتهية`,
+          body: `انتهت يوم ${date}. سجّل تاريخ الرخصة الجديدة بعد تجديدها.`,
+        }
+      : {
+          title: `رخصة ${data.driver} قاربت على الانتهاء`,
+          body: `تنتهي يوم ${date}. سجّل التاريخ الجديد بعد تجديدها.`,
+        };
+  }
+  return data.expired
+    ? {
+        title: `${data.driver}'s licence has expired`,
+        body: `It expired on ${date}. Enter the new date once it's renewed.`,
+      }
+    : {
+        title: `${data.driver}'s licence is about to expire`,
+        body: `It expires on ${date}. Enter the new date once it's renewed.`,
+      };
 };

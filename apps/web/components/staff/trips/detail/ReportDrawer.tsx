@@ -96,6 +96,7 @@ export function TripReportDrawer({ trip, open, onOpenChange }: Props) {
         <ReportEditor
           surface={{ kind: "staff", formId }}
           types={expenseTypes}
+          feeHint={trip.office === null}
           initial={() =>
             report.data ? draftFromReport(report.data, trip.extraStops) : freshDraft(trip)
           }
@@ -139,6 +140,7 @@ export function RunReportDrawer({ trip, open, onOpenChange }: Props) {
           surface={{ kind: "staff", formId }}
           trips={run.trips}
           types={expenseTypes}
+          feeHint
           initial={() => (report.data ? runDraftFromReport(report.data) : freshRunDraft(run.trips))}
           send={async (json) => {
             await call(staffApi.trips[":id"]["run-report"].$put({ param: { id: trip.id }, json }));

@@ -154,12 +154,10 @@ function TripCard({ trip, grouped = false }: { trip: SiteTrip; grouped?: boolean
 function TripPrice({ trip, className }: { trip: SiteTrip; className?: string }) {
   const t = useTranslations("site.trips");
   const format = useSiteFormat();
-  const note =
-    trip.priceState === "PROPOSED"
-      ? t("priceProposed")
-      : trip.status === "CANCELLED"
-        ? null
-        : t("payDriver");
+  // Only a trip still to come has a price to accept or to pay: a declined proposal stays PROPOSED on a cancelled trip.
+  const open = tabOf[trip.status] === "upcoming";
+  const proposed = open && trip.priceState === "PROPOSED";
+  const note = proposed ? t("priceProposed") : open ? t("payDriver") : null;
   return (
     <div className={`flex shrink-0 flex-col gap-0.5 ${className}`}>
       {trip.totalPrice === null ? (
@@ -170,13 +168,7 @@ function TripPrice({ trip, className }: { trip: SiteTrip; className?: string }) 
         </span>
       )}
       {note && trip.totalPrice !== null && (
-        <span
-          className={
-            trip.priceState === "PROPOSED"
-              ? "text-xs font-medium text-warning"
-              : "text-xs text-muted"
-          }
-        >
+        <span className={proposed ? "text-xs font-medium text-warning" : "text-xs text-muted"}>
           {note}
         </span>
       )}

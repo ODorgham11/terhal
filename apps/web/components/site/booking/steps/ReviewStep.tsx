@@ -1,6 +1,6 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   IconArrowRight,
   IconBrandWhatsapp,
+  IconCar,
   IconMail,
   IconCash,
   IconCircleDot,
@@ -26,9 +27,10 @@ import { call, isApiError, siteApi, useErrorMessage } from "@/lib/api";
 import { useSiteFormat } from "../../format";
 import type { BookingDraft } from "../draft";
 import { StepHeading } from "../parts";
-import { usePlaceLabel } from "../places";
-import { optionTotal, pickupInstant, useQuote } from "../quote";
+import { useGovernorateNames, usePlaceLabel } from "../places";
+import { optionTotal, pickupInstant, pickupProblem, useQuote } from "../quote";
 import type { StepId } from "../steps";
+import { carIcons } from "./ChoiceSteps";
 
 function Row({
   icon: Icon,
@@ -70,7 +72,7 @@ export function ReviewStep({
   goTo: (step: StepId) => void;
 }) {
   const t = useTranslations("site.book.review");
-  const whatsapp = useWhatsApp();
+  const whatsapp = useUpdatesOnWhatsApp();
   const cars = useTranslations("site.cars");
   const book = useTranslations("site.book");
   const locale = useLocale();
@@ -78,6 +80,7 @@ export function ReviewStep({
   const client = useQueryClient();
   const format = useSiteFormat();
   const label = usePlaceLabel();
+  const governorate = useGovernorateNames(draft);
   const errorMessage = useErrorMessage();
   const quote = useQuote(draft);
   const [busy, setBusy] = useState(false);
@@ -139,7 +142,10 @@ export function ReviewStep({
       if (isApiError(failure) && failure.code === "PRICE_CHANGED") {
         await quote.refetch();
       }
-      if (isApiError(failure) && failure.code === "PICKUP_TIME_INVALID") return goTo("when");
+      if (isApiError(failure) && failure.code === "PICKUP_TIME_INVALID") {
+        // The way there is still fine, so it's the way back's time.
+        return goTo(pickupProblem(pickupAt) === null ? "trip" : "when");
+      }
       setError(errorMessage(failure));
     }
   };
@@ -147,7 +153,6 @@ export function ReviewStep({
   return (
     <div className="flex flex-col gap-8">
       <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
-      {error && <Alert tone="danger" title={error} className="max-w-160" />}
       <div className="grid max-w-320 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-10">
         <div className="rounded-2xl border border-border bg-surface px-5">
           <div className="flex items-start gap-3.5 border-b border-border py-4">
@@ -186,7 +191,11 @@ export function ReviewStep({
           <Row icon={IconUsers} label={t("load")} onEdit={() => goTo("passengers")}>
             {t("loadValue", { passengers: draft.passengers, bags: luggage })}
           </Row>
-          <Row icon={IconArrowRight} label={t("classCar")} onEdit={() => goTo("class")}>
+          <Row
+            icon={draft.car ? carIcons[draft.car] : IconCar}
+            label={t("classCar")}
+            onEdit={() => goTo("class")}
+          >
             {draft.car &&
               `${className} · ${cars(draft.car)} · ${t(withReturn ? "both" : "oneWay")}`}
           </Row>
@@ -194,7 +203,11 @@ export function ReviewStep({
             {riderName} · <span dir="ltr">{riderPhone}</span>
           </Row>
           {draft.notes.trim() && (
-            <Row icon={IconMessage} label={t("notes")} onEdit={() => goTo("notes")}>
+            <Row
+              icon={IconMessage}
+              label={governorate ? book("notes.address.label", { governorate }) : t("notes")}
+              onEdit={() => goTo("notes")}
+            >
               <span className="whitespace-pre-line">{draft.notes.trim()}</span>
             </Row>
           )}
@@ -235,6 +248,8 @@ export function ReviewStep({
             <IconCash aria-hidden className="mt-0.5 size-4.5 shrink-0 text-accent" stroke={1.75} />
             {total !== null ? t("payDriver") : t("requestHint")}
           </p>
+          {/* By the button, not at the top: on a phone the top is out of sight from here. */}
+          {error && <Alert tone="danger" title={error} />}
           <Button
             size="lg"
             loading={busy}

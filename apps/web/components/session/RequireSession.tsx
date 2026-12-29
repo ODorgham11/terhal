@@ -145,7 +145,7 @@ export function RequireCustomer({
 
 export type Booker = { kind: "customer"; user: Customer } | { kind: "guest"; user: Guest };
 
-// Who's booking on the site: the signed-in customer, or else a guest who confirmed their phone. Either can see and
+// Who's booking on the site: the signed-in customer, or else a guest who confirmed the code we sent. Either can see and
 // cancel their trips; anyone else goes to sign in.
 export function useBooker(): SessionState<Booker> {
   const customer = useCustomerSession();

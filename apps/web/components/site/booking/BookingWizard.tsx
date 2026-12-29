@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { IconX } from "@tabler/icons-react";
-import { useWhatsApp } from "@/components/providers/Prelaunch";
+import { useGuestCodes } from "@/components/providers/GuestCodes";
 import { SiteLogo } from "@/components/site/SiteHeader";
 import { useBooker } from "@/components/session/RequireSession";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -98,13 +98,13 @@ export function BookingWizard() {
   const guest = useGuest();
   const [hash, go] = useHashStep();
   const quote = useQuote(draft);
-  const whatsapp = useWhatsApp();
+  const guestCodes = useGuestCodes();
 
   const settled = hash !== null && bookerSession.status !== "loading" && guest.status !== "loading";
   const state: BookerState = {
     booker: bookerSession.status === "signed-in" ? bookerSession.user : null,
     guestUnverified: guest.status === "unverified",
-    guests: whatsapp,
+    guests: guestCodes !== null,
   };
   const flow = flowOf(draft, state);
   const open = firstOpen(flow, draft, state);
@@ -119,14 +119,14 @@ export function BookingWizard() {
   // A change of passengers or luggage can leave the chosen class or car too small: drop the choice.
   useEffect(() => {
     if (!quote.data) return;
-    const choice = classChoices(quote.data.options).find(
+    const choice = classChoices(quote.data.options, draft.withReturn === true).find(
       (candidate) => candidate.id === draft.classId,
     );
     if (draft.classId && (!choice || !choice.fits)) update({ classId: null, car: null });
     else if (draft.car && !choice?.options.find((option) => option.car === draft.car)?.fits) {
       update({ car: null });
     }
-  }, [quote.data, draft.classId, draft.car, update]);
+  }, [quote.data, draft.classId, draft.car, draft.withReturn, update]);
 
   // On to the next question, past a drop-off the home page's booking box already answered: picking the pickup then
   // goes straight on to when, instead of asking for the drop-off again. Back still reaches it.

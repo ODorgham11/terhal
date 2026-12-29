@@ -24,8 +24,8 @@ import {
 } from "../application/staff-sessions";
 import { requestInfo } from "./request-info";
 
-// A signed in staff member's own account: their details, password and sessions. Like the admin's, without the
-// authenticator code, since staff have none.
+// A signed in staff member's own account: their details, password and sessions. Like the admin's, without asking for an
+// authenticator code again, since most staff have none.
 
 const MINUTE = 60 * 1000;
 

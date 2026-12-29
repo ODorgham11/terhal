@@ -24,6 +24,8 @@ x-server: &server
     NODE_ENV: production
     CACHE_URL: redis://cache:6379
     QUEUE_URL: redis://queue:6379
+    # Where guests' codes go (platform/config/env.ts). From .env, written by deploy.sh, and the same for the web app below.
+    GUEST_CODES: ${GUEST_CODES:-EMAIL}
   depends_on:
     cache:
       condition: service_healthy
@@ -77,9 +79,11 @@ services:
     # this environment's network. Browsers reach it through Caddy at each host's /api.
     environment:
       API_INTERNAL_URL: http://server:8080
-      # Hides every WhatsApp feature and mention until Meta verifies the business account (lib/prelaunch.ts). Delete
-      # this line, or set it to "false", to turn WhatsApp on.
-      PRELAUNCH: "true"
+      # "true" hides every WhatsApp feature and mention (lib/prelaunch.ts). deploy.sh sets it for each environment, in
+      # .env: off in staging, on in production until Meta verifies the business account. Unset, WhatsApp stays hidden.
+      PRELAUNCH: ${PRELAUNCH:-true}
+      # Where guests' codes go, so the site says so (lib/guest-codes.ts). The same value the server gets.
+      GUEST_CODES: ${GUEST_CODES:-EMAIL}
     healthcheck:
       test:
         [

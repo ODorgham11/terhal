@@ -1,6 +1,5 @@
 "use client";
 
-import { useWhatsApp } from "@/components/providers/Prelaunch";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -22,9 +21,11 @@ import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { useErrorMessage } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { useSiteFormat } from "../../format";
+import { addressedEnds } from "../draft";
 import { OptionCard, StepActions, StepHeading } from "../parts";
-import { usePlaceLabel } from "../places";
+import { useGovernorateNames, usePlaceLabel } from "../places";
 import { classChoices, optionTotal, useQuote } from "../quote";
 import { riderDetailsValid } from "../steps";
 import { StepForm, type StepProps } from "./TripSteps";
@@ -75,7 +76,8 @@ export function ClassStep({ draft, update, next, back }: StepProps) {
   const format = useSiteFormat();
   const quote = useQuote(draft);
   const [tried, setTried] = useState(false);
-  const choices = classChoices(quote.data?.options ?? []);
+  const withReturn = draft.withReturn === true;
+  const choices = classChoices(quote.data?.options ?? [], withReturn);
   const chosen = choices.find((choice) => choice.id === draft.classId && choice.fits);
 
   return (
@@ -104,7 +106,7 @@ export function ClassStep({ draft, update, next, back }: StepProps) {
                     )
                   ) : null
                 }
-                metaHint={choice.fits && choice.from ? t("from") : null}
+                metaHint={choice.fits && choice.from ? t(withReturn ? "fromBoth" : "from") : null}
                 selected={draft.classId === choice.id}
                 disabled={!choice.fits}
                 onSelect={() => {
@@ -242,17 +244,12 @@ export function RiderStep({ draft, update, next, back }: StepProps) {
 
 export function RiderDetailsStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.riderDetails");
-  const whatsapp = useWhatsApp();
   const [tried, setTried] = useState(false);
   const nameProblem = draft.clientName.trim().length < 2;
   const phoneProblem = !Phone.safeParse(draft.clientPhone).success;
   return (
     <StepForm onSubmit={() => (riderDetailsValid(draft) ? next() : setTried(true))}>
-      <StepHeading
-        eyebrow={t("eyebrow")}
-        title={t("title")}
-        body={t(whatsapp ? "body" : "bodyPlain")}
-      />
+      <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
       <div className="flex max-w-140 flex-col gap-4">
         <Field label={t("name")} error={tried && nameProblem ? t("nameRequired") : undefined}>
           <Input
@@ -264,10 +261,7 @@ export function RiderDetailsStep({ draft, update, next, back }: StepProps) {
             autoFocus
           />
         </Field>
-        <Field
-          label={t(whatsapp ? "phone" : "phonePlain")}
-          error={tried && phoneProblem ? t("phoneRequired") : undefined}
-        >
+        <Field label={t("phone")} error={tried && phoneProblem ? t("phoneRequired") : undefined}>
           <PhoneInput
             value={draft.clientPhone}
             onChange={(clientPhone) => update({ clientPhone })}
@@ -282,26 +276,58 @@ export function RiderDetailsStep({ draft, update, next, back }: StepProps) {
 
 const noteChips = ["flight", "childSeat", "luggageHelp"] as const;
 
+// Notes for the driver, optional, unless the trip starts or ends anywhere in a governorate: then they're the exact
+// address, and the customer can't go on without it.
 export function NotesStep({ draft, update, next, back }: StepProps) {
   const t = useTranslations("site.book.notes");
   const add = (text: string) => {
     const current = draft.notes.trim();
     update({ notes: (current ? `${current}\n${text}` : text).slice(0, 500) });
   };
+  const [tried, setTried] = useState(false);
+  const governorate = useGovernorateNames(draft);
+  const given = draft.notes.trim() !== "";
+  const textarea = (placeholder: string) => (
+    <Textarea
+      aria-label={governorate ? undefined : t("eyebrow")}
+      value={draft.notes}
+      maxLength={500}
+      rows={4}
+      placeholder={placeholder}
+      onChange={(event) => update({ notes: event.target.value })}
+      className="rounded-xl"
+    />
+  );
+  const go = () => {
+    if (governorate && !given) return setTried(true);
+    update({ notesFor: addressedEnds(draft) });
+    next();
+  };
   return (
-    <StepForm onSubmit={next}>
-      <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
-      <div className="flex max-w-140 flex-col gap-3">
-        <Textarea
-          aria-label={t("eyebrow")}
-          value={draft.notes}
-          maxLength={500}
-          rows={4}
-          placeholder={t("placeholder")}
-          onChange={(event) => update({ notes: event.target.value })}
-          className="rounded-xl"
+    <StepForm onSubmit={go}>
+      {governorate ? (
+        <StepHeading
+          eyebrow={t("address.eyebrow")}
+          title={t("address.title", { governorate })}
+          body={t("address.body")}
         />
-        <div className="flex flex-wrap gap-2">
+      ) : (
+        <StepHeading eyebrow={t("eyebrow")} title={t("title")} body={t("body")} />
+      )}
+      <div className="flex max-w-140 flex-col gap-3">
+        {governorate ? (
+          <Field
+            label={t("address.label", { governorate })}
+            error={tried && !given ? t("address.required", { governorate }) : undefined}
+            required
+          >
+            {textarea(t("address.placeholder"))}
+          </Field>
+        ) : (
+          textarea(t("placeholder"))
+        )}
+        {/* With an address to give, the shortcuts wait for it: one of them alone would pass for it. */}
+        <div className={cn("flex flex-wrap gap-2", governorate && !given && "hidden")}>
           {noteChips.map((chip) => (
             <button
               key={chip}
@@ -314,7 +340,7 @@ export function NotesStep({ draft, update, next, back }: StepProps) {
           ))}
         </div>
       </div>
-      <StepActions onBack={back} continueLabel={draft.notes.trim() ? undefined : t("skip")} />
+      <StepActions onBack={back} continueLabel={given || governorate ? undefined : t("skip")} />
     </StepForm>
   );
 }

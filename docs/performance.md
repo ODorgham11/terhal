@@ -203,7 +203,7 @@ list indexes (pickup date, the composite filters, the unassigned and price-reque
 - **Cached:** session checks (2 min), the classes on offer, booking brands, the trips staff, the location tree's
   version (1 h), the overview's counts and lists and the unread count (1 min), and analytics per range (10 min, also
   forgotten by ledger entries, which move balances by a trigger).
-- **Fewer round trips:** a trip's links, report and run load with the trip itself; a guest's phone comes from sign-in;
+- **Fewer round trips:** a trip's links, report and run load with the trip itself; who a guest is comes from the session check;
   a run's views and report take a few queries, not a few per trip; customer reads select only what they show.
 - **The overview** gets its lists from one endpoint (`GET /staff/overview/trips`), picked on the server, soonest first.
   Fleet pages ask for `upcoming` trips. Both fix lists that showed the furthest trips instead of the soonest.

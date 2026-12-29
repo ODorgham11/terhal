@@ -282,7 +282,7 @@ const tree = createRoute({
   tags,
   summary: "The live location tree",
   description:
-    "Every live location with its names, center and radius, for the map and for searching in the browser. Revalidate with `If-None-Match`; outlines come separately from /v1/site/locations/outlines.",
+    "Every live location with its names, center and radius, for the map and for searching in the browser, and the governorates that can be booked as a whole (`flexible`, with their `pin`). Revalidate with `If-None-Match`; outlines come separately from /v1/site/locations/outlines.",
   request: {
     headers: z.object({ "if-none-match": z.string().optional() }),
   },
