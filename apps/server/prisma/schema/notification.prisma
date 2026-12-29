@@ -36,6 +36,8 @@ enum NotificationKind {
   REPORT_SUBMITTED
   // A company car passed a 10,000 km mark and its mileage report is ready; to staff who run the fleet. Not about a trip.
   CAR_MILESTONE
+  // A driver's licence expires within 10 days, or has expired; to staff who run the fleet. Not about a trip.
+  LICENSE_EXPIRING
 }
 
 // The notices sent ahead of a pickup, as delayed jobs (N4).

@@ -7,6 +7,7 @@ import { DayPicker, type ChevronProps, type DateRange } from "react-day-picker";
 import { arEG, enGB } from "react-day-picker/locale";
 import {
   IconCalendar,
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconClock,
@@ -26,7 +27,12 @@ const toValue = (date: Date) =>
   `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 function Chevron({ orientation, className }: ChevronProps) {
-  const Icon = orientation === "left" ? IconChevronLeft : IconChevronRight;
+  const Icon =
+    orientation === "left"
+      ? IconChevronLeft
+      : orientation === "down"
+        ? IconChevronDown
+        : IconChevronRight;
   return <Icon aria-hidden className={cn("size-4.5", className)} stroke={1.75} />;
 }
 
@@ -45,7 +51,12 @@ function Calendar(props: React.ComponentProps<typeof DayPicker>) {
         months: "flex flex-col",
         month: "flex flex-col gap-3",
         month_caption: "flex h-8 items-center px-1",
-        caption_label: "text-sm font-semibold text-foreground",
+        caption_label: "flex items-center gap-1 text-sm font-semibold text-foreground",
+        // The month and year lists: the browser's own list, invisible over the label, so it works by touch and keyboard.
+        dropdowns: "flex items-center gap-1",
+        dropdown_root:
+          "relative rounded-md px-1.5 py-1 transition-colors hover:bg-hover has-focus-visible:ring-2 has-focus-visible:ring-ring",
+        dropdown: "absolute inset-0 z-10 w-full cursor-pointer opacity-0",
         nav: "absolute end-3 top-3 flex items-center gap-1",
         button_previous:
           "inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40",
@@ -160,6 +171,9 @@ type DatePickerProps = {
   // "yyyy-mm-dd" bounds, inclusive.
   min?: string;
   max?: string;
+  // For dates years away (a licence's expiry): the month and the year become lists to pick from, from last year to this
+  // many years ahead.
+  yearsAhead?: number;
   placeholder?: string;
   // Shows a clear button once a day is picked.
   clearable?: boolean;
@@ -175,6 +189,7 @@ export function DatePicker({
   onChange,
   min,
   max,
+  yearsAhead,
   placeholder,
   clearable = false,
   className,
@@ -187,6 +202,13 @@ export function DatePicker({
   const selected = toDate(value);
   const from = min ? toDate(min) : undefined;
   const to = max ? toDate(max) : undefined;
+  const thisYear = new Date().getFullYear();
+  // A date already saved outside the years on offer stays reachable.
+  const lists = yearsAhead !== undefined && {
+    captionLayout: "dropdown" as const,
+    startMonth: new Date(Math.min(thisYear - 1, selected?.getFullYear() ?? thisYear), 0),
+    endMonth: new Date(Math.max(thisYear + yearsAhead, selected?.getFullYear() ?? thisYear), 11),
+  };
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -202,6 +224,7 @@ export function DatePicker({
       <Content>
         <Calendar
           mode="single"
+          {...lists}
           selected={selected}
           defaultMonth={selected ?? from}
           disabled={[...(from ? [{ before: from }] : []), ...(to ? [{ after: to }] : [])]}
