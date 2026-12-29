@@ -10,6 +10,7 @@ import {
   IconCircleX,
   IconFileText,
   IconGauge,
+  IconId,
   IconQuestionMark,
   type Icon,
 } from "@tabler/icons-react";
@@ -28,6 +29,7 @@ const looks: Record<StaffNotification["kind"], { icon: Icon; tone: string }> = {
   TRIP_UNASSIGNED: { icon: IconAlertTriangle, tone: "bg-accent-soft text-accent-strong" },
   REPORT_SUBMITTED: { icon: IconFileText, tone: "bg-info-soft text-info" },
   CAR_MILESTONE: { icon: IconGauge, tone: "bg-success-soft text-success" },
+  LICENSE_EXPIRING: { icon: IconId, tone: "bg-warning-soft text-warning" },
 };
 
 export const notificationsKey = ["staff", "notifications"] as const;
@@ -44,7 +46,7 @@ export function useMarkRead() {
 
 type Props = { notification: StaffNotification; compact?: boolean; onOpen?: () => void };
 
-// One notification: what happened, when, and a link to the trip (or the car) it's about. Unread ones are tinted and dotted.
+// One notification: what happened, when, and a link to the trip, car or driver it's about. Unread ones are tinted and dotted.
 export function NotificationItem({ notification, compact, onOpen }: Props) {
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
@@ -84,7 +86,9 @@ export function NotificationItem({ notification, compact, onOpen }: Props) {
     ? `/trips/${notification.trip.id}`
     : notification.vehicle
       ? `/vehicles/${notification.vehicle.id}`
-      : null;
+      : notification.driver
+        ? `/drivers/${notification.driver.id}`
+        : null;
   return href ? (
     <Link href={href} onClick={open} className={classes}>
       {body}

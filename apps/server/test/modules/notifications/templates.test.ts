@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatPickup,
   renderCarMilestone,
+  renderLicenseExpiring,
   renderNotification,
   type NoticeData,
 } from "../../../src/modules/notifications/domain/templates";
@@ -30,7 +31,7 @@ const data: NoticeData = {
 describe("notification templates (N5)", () => {
   it("write every kind in both languages", () => {
     for (const kind of notificationKinds) {
-      if (kind === "CAR_MILESTONE") continue;
+      if (kind === "CAR_MILESTONE" || kind === "LICENSE_EXPIRING") continue;
       const en = renderNotification(kind, "en", data);
       const ar = renderNotification(kind, "ar", data);
       expect(`${en.title}\n${en.body}`).toContain("TRH-ABC234");
@@ -113,5 +114,19 @@ describe("notification templates (N5)", () => {
     const ar = renderCarMilestone("ar", car);
     expect(ar.title).toContain("ABC 123");
     expect(ar.title).not.toBe(en.title);
+  });
+
+  it("name the driver and the date of a licence about to expire, or expired", () => {
+    const licence = {
+      driverId: "d1",
+      driver: "Ahmed Ali",
+      expiresAt: "2027-01-08",
+      expired: false,
+    };
+    const en = renderLicenseExpiring("en", licence);
+    expect(en.title).toBe("Ahmed Ali's licence is about to expire");
+    expect(en.body).toContain("8 January 2027");
+    expect(renderLicenseExpiring("en", { ...licence, expired: true }).title).toContain("expired");
+    expect(renderLicenseExpiring("ar", licence).title).toContain("رخصة Ahmed Ali");
   });
 });

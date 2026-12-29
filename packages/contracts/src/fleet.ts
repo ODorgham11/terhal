@@ -56,6 +56,8 @@ export const OfficeSummary = z
 
 // How long before its expiry a licence is flagged in the dashboard.
 export const LICENSE_EXPIRY_WARNING_DAYS = 30;
+// How long before its expiry staff get a notification about it.
+export const LICENSE_EXPIRY_ALERT_DAYS = 10;
 
 export const Driver = z
   .object({
