@@ -15,6 +15,7 @@ import {
   CUSTOMER_COOKIE_AUTH,
   clearSession,
   currentCustomerId,
+  accessTokenOf,
   refreshTokenOf,
   requireCustomer,
   setSession,
@@ -265,7 +266,7 @@ export const customerAuthRoutes = createRouter()
     return c.body(null, 204);
   })
   .openapi(signOutRoute, async (c) => {
-    await signOutCustomer(refreshTokenOf(c, "customer"));
+    await signOutCustomer(refreshTokenOf(c, "customer"), accessTokenOf(c, "customer"));
 
     clearSession(c, "customer");
     return c.body(null, 204);

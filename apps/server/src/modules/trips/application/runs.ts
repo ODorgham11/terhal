@@ -24,7 +24,7 @@ import {
   type ReportFields,
 } from "./report";
 import { checkReportToken, linkInvalid, tripForToken } from "./report-link";
-import { lockTrip, statusConflict, tripNotFound } from "./shared";
+import { lockTrips, statusConflict, tripNotFound } from "./shared";
 
 // Runs (docs/decisions.md, Runs): two or more trips one driver does in one outing with one car, back to back. The run
 // holds the outing (the car taken and brought back, the mileage, the shared costs); each trip keeps its own status,
@@ -94,9 +94,8 @@ const joinProblem = async (client: Client, trip: Trip, other: Trip) => {
 // Puts `otherId` in the same run as `tripId`, starting one when neither is in a run. Each trip that joins gets a
 // RUN_JOINED event.
 export const joinRun = async (tx: Tx, tripId: string, otherId: string, actor: TripActor) => {
-  for (const id of [tripId, otherId].sort()) {
-    if (!(await lockTrip(tx, id))) throw tripNotFound();
-  }
+  const locked = await lockTrips(tx, [tripId, otherId]);
+  if (!locked.has(tripId) || !locked.has(otherId)) throw tripNotFound();
   const [trip, other] = await Promise.all([
     tx.trip.findUniqueOrThrow({ where: { id: tripId } }),
     tx.trip.findUniqueOrThrow({ where: { id: otherId } }),
@@ -108,7 +107,6 @@ export const joinRun = async (tx: Tx, tripId: string, otherId: string, actor: Tr
   if (existing && trip.runId === other.runId) return existing;
   let runId = existing;
   if (runId) {
-    await lockRun(tx, runId);
     const run = await tx.run.findUniqueOrThrow({
       where: { id: runId },
       select: { submittedAt: true, _count: { select: { trips: true } } },
@@ -170,10 +168,9 @@ const departRun = async (
 };
 
 export const leaveRun = async (tx: Tx, tripId: string, actor: TripActor) => {
-  if (!(await lockTrip(tx, tripId))) throw tripNotFound();
+  if (!(await lockTrips(tx, [tripId])).has(tripId)) throw tripNotFound();
   const trip = await tx.trip.findUniqueOrThrow({ where: { id: tripId } });
   if (!trip.runId) return;
-  await lockRun(tx, trip.runId);
   const run = await tx.run.findUniqueOrThrow({
     where: { id: trip.runId },
     select: { submittedAt: true },

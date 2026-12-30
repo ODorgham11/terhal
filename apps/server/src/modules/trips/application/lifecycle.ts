@@ -15,7 +15,7 @@ import { onTripCompleted, onTripReopened } from "./hooks";
 import { asksBooker, proposeOn } from "./proposals";
 import { visibleTo } from "./queries";
 import { higherOneWayPrice } from "./round-trips";
-import { lockTrip, statusConflict, toSiteTrip, toTrip, tripNotFound, tripSelect } from "./shared";
+import { lockTrips, statusConflict, toSiteTrip, toTrip, tripNotFound, tripSelect } from "./shared";
 
 // The status lifecycle (docs/domains.md, T): one action per route (X9), each a conditional move on the current
 // status that writes its event.
@@ -250,7 +250,8 @@ export const reopenTrip = (id: string, staffId: string) =>
 
 // --- The booking a trip belongs to: the trip, the one it returns from and its return ---
 
-// The legs of a booking, outbound first, locked in a fixed order so two changes to one booking can't deadlock.
+// The legs of a booking, outbound first, locked together. Which trips are linked is read before the locks, so a leg that
+// staff unlinked while this waited is left out: it's another booking now.
 export const lockBooking = async (tx: Prisma.TransactionClient, trip: Trip) => {
   const ids = new Set([trip.id]);
   if (trip.previousTripId) ids.add(trip.previousTripId);
@@ -259,9 +260,15 @@ export const lockBooking = async (tx: Prisma.TransactionClient, trip: Trip) => {
     select: { id: true },
   });
   if (next) ids.add(next.id);
-  for (const id of [...ids].sort()) await lockTrip(tx, id);
+  await lockTrips(tx, [...ids]);
   const legs = await tx.trip.findMany({ where: { id: { in: [...ids] } } });
-  return legs.sort((a, b) => a.pickupDate.getTime() - b.pickupDate.getTime());
+  const self = legs.find((leg) => leg.id === trip.id);
+  return legs
+    .filter(
+      (leg) =>
+        leg.id === trip.id || leg.previousTripId === trip.id || leg.id === self?.previousTripId,
+    )
+    .sort((a, b) => a.pickupDate.getTime() - b.pickupDate.getTime());
 };
 
 // A trip the booker can see, or a 404.

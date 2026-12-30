@@ -1,6 +1,6 @@
 import { needsTwoFactor } from "@terhal/contracts";
 import type { Prisma, Staff } from "../../../../generated/prisma/client";
-import { signAccessToken } from "../../../platform/crypto/jwt";
+import { accessTokenSession, signAccessToken } from "../../../platform/crypto/jwt";
 import { generateToken, hashToken } from "../../../platform/crypto/tokens";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
@@ -135,11 +135,21 @@ export const refreshStaffSession = async (
 };
 
 // Revokes the session behind this refresh token. Signing out always succeeds, even when the session is already gone.
-export const signOutStaff = async (refreshToken: string | undefined) => {
-  if (!refreshToken) return;
+export const signOutStaff = async (
+  refreshToken: string | undefined,
+  accessToken: string | undefined,
+) => {
+  // Also by the access token's session, expired or not: a refresh at the same moment may have just replaced the refresh
+  // token, and the session would stay alive after the site said it was over.
+  const issued = accessToken ? await accessTokenSession("staff", accessToken) : null;
+  const sessions = [
+    ...(refreshToken ? [{ refreshToken: hashToken(refreshToken) }] : []),
+    ...(issued ? [{ id: issued.sessionId, staffId: issued.subject }] : []),
+  ];
+  if (sessions.length === 0) return;
 
   await prisma.staffSession.updateMany({
-    where: { refreshToken: hashToken(refreshToken), revokedAt: null },
+    where: { OR: sessions, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 };

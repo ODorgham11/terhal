@@ -657,6 +657,10 @@ Choices made building booking, the lifecycle, price on request, assignment and l
   The same key with other details is `409 ALREADY_BOOKED` with the `tripId` (2026-12-30): the booker changed something
   after a booking whose answer they never got, and showing them the old trip as the new one could send a car on the wrong
   day. The outbound keeps a hash of the request (`Trip.requestHash`) to compare with, since staff may edit the trip.
+- **A change to one trip locks its booking or its run with it**, all in id order (`lockTrips`), so two changes at once wait
+  for each other instead of deadlocking (2026-12-30). What was read before the locks is checked again after them: a leg
+  staff unlinked meanwhile is another booking, and a background job skips a trip that was moved, unassigned or switched
+  off since it was listed. A proposed price can't be accepted from the pickup time on, even before the job runs.
 - **The pending cap** counts a customer's pending trips, or a guest's across every session that confirmed the same
   contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.

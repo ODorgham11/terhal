@@ -86,38 +86,48 @@ export const startGuest = async (input: GuestStart, previousToken: string | unde
   return { token, guest: toGuestResponse(session), expiresAt: session.expiresAt };
 };
 
+// Confirms the guest's contact. The session's row is locked meanwhile, so the same code sent twice at once is a success
+// both times, and a new code can't replace the one being checked. A wrong try is an answer and not a throw until the
+// transaction is over: throwing would undo counting it.
 export const verifyGuest = async (token: string | undefined, code: string) => {
-  const session = await findSession(token);
-  if (session.verifiedAt) return toGuestResponse(session);
+  const { id } = await findSession(token);
 
-  const verificationHash = await checkCode(session, code, async (hash, now) => {
-    const { count } = await prisma.guestSession.updateMany({
-      where: {
-        id: session.id,
-        verifiedAt: null,
-        verificationHash: hash,
-        verificationAttempts: { lt: MAX_VERIFICATION_ATTEMPTS },
-        verificationExpiresAt: { gt: now },
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "GuestSession" WHERE "id" = ${id} FOR UPDATE`;
+    const session = await tx.guestSession.findUniqueOrThrow({ where: { id } });
+    if (session.verifiedAt) return session;
+
+    try {
+      await checkCode(session, code, async (hash, now) => {
+        const { count } = await tx.guestSession.updateMany({
+          where: {
+            id,
+            verificationHash: hash,
+            verificationAttempts: { lt: MAX_VERIFICATION_ATTEMPTS },
+            verificationExpiresAt: { gt: now },
+          },
+          data: { verificationAttempts: { increment: 1 } },
+        });
+        return count > 0;
+      });
+    } catch (error) {
+      if (error instanceof AppError) return error;
+      throw error;
+    }
+
+    return tx.guestSession.update({
+      where: { id },
+      data: {
+        verifiedAt: new Date(),
+        verificationHash: null,
+        verificationExpiresAt: null,
+        verificationAttempts: 0,
       },
-      data: { verificationAttempts: { increment: 1 } },
     });
-    return count > 0;
   });
 
-  // Matching on the code's hash makes sure it's used once, even by two requests at the same time.
-  await prisma.guestSession.updateMany({
-    where: { id: session.id, verifiedAt: null, verificationHash },
-    data: {
-      verifiedAt: new Date(),
-      verificationHash: null,
-      verificationExpiresAt: null,
-      verificationAttempts: 0,
-    },
-  });
-
-  return toGuestResponse(
-    await prisma.guestSession.findUniqueOrThrow({ where: { id: session.id } }),
-  );
+  if (result instanceof AppError) throw result;
+  return toGuestResponse(result);
 };
 
 // Sends a new code the same way as the first, replacing it. Nothing to do once the guest is verified.
