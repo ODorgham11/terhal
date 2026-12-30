@@ -136,19 +136,50 @@ export const writeReport = async (tx: Tx, tripId: string, input: ReportFields) =
   return { reportId, replaced: existing !== null };
 };
 
+// Whether the trip's payment, as it stands, came from a report's cash and not from staff recording it: the last event
+// that changed the payment says so. Drivers only ever pay a trip through their report.
+const paidByReport = async (tx: Tx, tripId: string) => {
+  const events = await tx.tripEvent.findMany({
+    where: {
+      tripId,
+      action: { in: [tripEventActions.PAYMENT_RECORDED, tripEventActions.UPDATED] },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { data: true, driverId: true },
+  });
+  for (const { data, driverId } of events) {
+    const { changes, fromReport } = (data ?? {}) as {
+      changes?: Record<string, unknown>;
+      fromReport?: boolean;
+    };
+    if (changes && ("paidAt" in changes || "paymentMethod" in changes)) {
+      return fromReport === true || driverId !== null;
+    }
+  }
+  return false;
+};
+
 // Cash the driver says they collected settles an unpaid trip (B8 b): paid in cash to the driver, when the trip ended.
+// Corrected to nothing, that payment is taken back, so the trip counts as unpaid again; one staff recorded stays.
 export const recordCashPayment = async (
   tx: Tx,
   trip: Trip,
   input: { cashCollected: string; endedAt: string },
   actor: TripActor,
 ) => {
-  if (trip.paidAt || Number(input.cashCollected) === 0) return;
+  const collected = Number(input.cashCollected) > 0;
+  if (trip.paidAt) {
+    if (collected || trip.paymentMethod !== "CASH_TO_DRIVER") return;
+    if (!(await paidByReport(tx, trip.id))) return;
+  } else if (!collected) return;
   await changeTrip(tx, {
     tripId: trip.id,
     actor,
     action: tripEventActions.PAYMENT_RECORDED,
-    set: { paymentMethod: "CASH_TO_DRIVER", paidAt: new Date(input.endedAt) },
+    set: collected
+      ? { paymentMethod: "CASH_TO_DRIVER", paidAt: new Date(input.endedAt) }
+      : { paymentMethod: null, paidAt: null },
+    data: { fromReport: true },
   });
 };
 

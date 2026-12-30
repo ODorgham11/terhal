@@ -373,6 +373,18 @@ export const lockTrip = async (tx: Prisma.TransactionClient, id: string) => {
   return rows.length > 0;
 };
 
+// Locks these trips and every other trip of their runs, in id order, and returns the ids locked. A change to one trip can
+// reach the rest of its booking or its run, so everything that may is locked first and in one order: two changes then
+// wait for each other instead of deadlocking.
+export const lockTrips = async (tx: Prisma.TransactionClient, ids: readonly string[]) => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Trip"
+    WHERE "id" IN (${Prisma.join([...ids])})
+      OR "runId" IN (SELECT "runId" FROM "Trip" WHERE "id" IN (${Prisma.join([...ids])}))
+    ORDER BY "id" FOR UPDATE`;
+  return new Set(rows.map(({ id }) => id));
+};
+
 // A JSON-safe copy of a trip field for an event's data: the price as a string with two places, coordinates as numbers,
 // dates as ISO strings.
 export const jsonValue = (value: unknown, field?: string): Prisma.InputJsonValue | null => {

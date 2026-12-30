@@ -65,7 +65,7 @@ const book = createRoute({
     "For an existing customer (`customerId`: the customer is the booker and sees it on the site) or on the staff member's own (they're the booker).",
     "The price is `totalPrice` if given, else the price list's. Without either, a customer's trip is booked on request; the staff member's own fails with `PRICE_REQUIRED`.",
     "Any future pickup time; a past one needs `backdated: true`. Both pins must be covered and not the same place, and the load must fit.",
-    "Send an `Idempotency-Key`: repeating it returns the first booking (200). Needs `trips`.",
+    "Send an `Idempotency-Key`: repeating it returns the first booking (200), and the same key with other details fails with `ALREADY_BOOKED`. Needs `trips`.",
   ].join("\n\n"),
   middleware: staffWrite,
   security: staffSecurity,
@@ -75,6 +75,7 @@ const book = createRoute({
     200: { description: "Already booked with this Idempotency-Key", ...json(StaffBooking) },
     400: invalid,
     ...staffProblems,
+    409: problemResponse("ALREADY_BOOKED (`tripId`)."),
     422: problemResponse(
       "CUSTOMER_NOT_AVAILABLE, PRICE_REQUIRED (`leg`), PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE, QUOTE_SAME_PLACE or LOAD_DOES_NOT_FIT.",
     ),

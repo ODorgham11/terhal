@@ -13,6 +13,7 @@ import {
   pickupIn,
   pins,
   signedInCustomer,
+  staffBook,
   tripWorld,
   tripsStaff,
   verifiedGuest,
@@ -27,9 +28,14 @@ beforeEach(async () => {
 });
 
 const problem = (response: Response) =>
-  json<{ code: string; reason?: string; leg?: string; price?: string | null; errors?: unknown[] }>(
-    response,
-  );
+  json<{
+    code: string;
+    reason?: string;
+    leg?: string;
+    price?: string | null;
+    tripId?: string;
+    errors?: unknown[];
+  }>(response);
 
 describe("booking on the site", () => {
   let world: TripWorld;
@@ -261,6 +267,46 @@ describe("booking on the site", () => {
     // Another booker's key never matches.
     const other = await signedInCustomer();
     expect((await book(other.agent, booking(world), "key-000001")).status).toBe(201);
+  });
+
+  it("refuses the same Idempotency-Key with other details, naming the trip it booked", async () => {
+    const { agent } = await signedInCustomer();
+    const { trip } = await json<Booked>(await book(agent, booking(world), "key-000001"));
+
+    // The first answer was lost, and the customer moved the trip before trying again.
+    const changed = booking(world, { pickupDate: pickupIn(48).toISOString() });
+    const refused = await book(agent, changed, "key-000001");
+    expect(refused.status).toBe(409);
+    expect(await problem(refused)).toMatchObject({ code: "ALREADY_BOOKED", tripId: trip.id });
+    expect(await prisma.trip.count()).toBe(1);
+
+    const { agent: staff } = await tripsStaff();
+    const body = { ...booking(world), clientName: "Sara Ali", clientPhone: "01005556667" };
+    const staffBooked = await staffBook(staff, body, "key-staff-01");
+    expect(staffBooked.status).toBe(201);
+    const other = await staffBook(staff, { ...body, clientName: "Omar Ali" }, "key-staff-01");
+    expect(await problem(other)).toMatchObject({ code: "ALREADY_BOOKED" });
+  });
+
+  it("still takes a retry for one after staff changed the trip, and for a trip from before details were kept", async () => {
+    const { agent } = await signedInCustomer();
+    const body = booking(world);
+    const { trip } = await json<Booked>(await book(agent, body, "key-000001"));
+    await prisma.trip.update({ where: { id: trip.id }, data: { pickupDate: pickupIn(72) } });
+    expect((await book(agent, body, "key-000001")).status).toBe(200);
+
+    await prisma.trip.update({ where: { id: trip.id }, data: { requestHash: null } });
+    expect((await book(agent, body, "key-000001")).status).toBe(200);
+  });
+
+  it("answers a round trip sent three times at once with the one booking, not the cap", async () => {
+    const { agent } = await signedInCustomer();
+    const body = booking(world, {
+      return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1400.00" },
+    });
+    const answers = await Promise.all([1, 2, 3].map(() => book(agent, body, "key-000001")));
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 200, 201]);
+    expect(await prisma.trip.count()).toBe(2);
   });
 
   it("books a return as a second linked trip, reversed and priced from the reverse route", async () => {

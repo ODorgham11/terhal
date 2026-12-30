@@ -8,8 +8,8 @@ import {
   type GuestContacts,
 } from "../../../platform/http/guest-identity";
 import { changeTrip, recordTripEvent } from "./events";
-import { readTrip } from "./lifecycle";
-import { lockTrip, tripNotFound } from "./shared";
+import { lockBooking, readTrip } from "./lifecycle";
+import { lockTrips, tripNotFound } from "./shared";
 
 // Linking two existing trips as an outbound and its return (R4 b), e.g. a return booked by phone later. A trip has at
 // most one linked trip, so a booking stays a pair.
@@ -29,9 +29,8 @@ const siteOwner = (trip: { customerId: string | null; guestSession: GuestContact
 export const linkTrips = async (id: string, returnTripId: string, staffId: string) => {
   if (id === returnTripId) throw linkInvalid("A trip can't be its own return.");
   await prisma.$transaction(async (tx) => {
-    for (const tripId of [id, returnTripId].sort()) {
-      if (!(await lockTrip(tx, tripId))) throw tripNotFound();
-    }
+    const locked = await lockTrips(tx, [id, returnTripId]);
+    if (!locked.has(id) || !locked.has(returnTripId)) throw tripNotFound();
     const trips = await tx.trip.findMany({
       where: { id: { in: [id, returnTripId] } },
       select: {
@@ -82,7 +81,10 @@ export const linkTrips = async (id: string, returnTripId: string, staffId: strin
 // Unlinks the trip from the one it's linked to, whichever direction; both get an event.
 export const unlinkTrip = async (id: string, staffId: string) => {
   await prisma.$transaction(async (tx) => {
-    if (!(await lockTrip(tx, id))) throw tripNotFound();
+    // Both trips, in the order every other change locks them in.
+    const found = await tx.trip.findUnique({ where: { id } });
+    if (!found) throw tripNotFound();
+    await lockBooking(tx, found);
     const trip = await tx.trip.findUniqueOrThrow({
       where: { id },
       select: { previousTripId: true, subsequentTrip: { select: { id: true } } },

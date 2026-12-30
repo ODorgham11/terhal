@@ -9,19 +9,38 @@ import { Locality } from "./locations";
 // The most a price can be, in EGP. The database holds the same cap (Pricing_price_positive).
 export const MAX_PRICE = 1_000_000;
 
+const priceUpTo = (max: number) =>
+  z
+    .string({ error: 'Price must be a decimal string, e.g. "1250.00".' })
+    .trim()
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^\d{1,7}(\.\d{1,2})?$/,
+          "Price must be a number of pounds with at most 2 decimals.",
+        ),
+    )
+    .transform((value) => Number(value).toFixed(2))
+    .refine((value) => Number(value) > 0, "Price must be more than 0.")
+    .refine(
+      (value) => Number(value) <= max,
+      `Price must be ${max.toLocaleString("en-US")} at most.`,
+    );
+
 // Egyptian pounds as a decimal string, always with two places: "1250.00" (X3). Accepts "1250" or "1250.5" too.
-export const Price = z
-  .string({ error: 'Price must be a decimal string, e.g. "1250.00".' })
-  .trim()
-  .pipe(
-    z
-      .string()
-      .regex(/^\d{1,7}(\.\d{1,2})?$/, "Price must be a number of pounds with at most 2 decimals."),
-  )
-  .transform((value) => Number(value).toFixed(2))
-  .refine((value) => Number(value) > 0, "Price must be more than 0.")
-  .refine((value) => Number(value) <= MAX_PRICE, "Price must be 1,000,000 at most.")
-  .meta({ id: "Price", example: "1250.00", description: "EGP, two decimals." });
+export const Price = priceUpTo(MAX_PRICE).meta({
+  id: "Price",
+  example: "1250.00",
+  description: "EGP, two decimals.",
+});
+
+// What both legs of a booking come to: up to two prices.
+export const BookingTotal = priceUpTo(2 * MAX_PRICE).meta({
+  id: "BookingTotal",
+  example: "2650.00",
+  description: "EGP, two decimals.",
+});
 
 // The most a linked way back's multiplier can be. The database holds the same range (Pricing_return_multiplier_range).
 export const MAX_RETURN_MULTIPLIER = 10;

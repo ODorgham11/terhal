@@ -11,7 +11,7 @@ import { recordAudit } from "../../audit/index";
 import { STAFF_INVITATION_LIFETIME_MS } from "../domain/policy";
 import { permissionsOf } from "./staff";
 import { staffInvitationEmail } from "./staff-emails";
-import type { TeamContext } from "./team";
+import { assertStillManages, type TeamContext } from "./team";
 
 const invalid = () =>
   new AppError({
@@ -68,6 +68,7 @@ const invite = async ({ email, permissions }: Invitation, context: TeamContext) 
   const expiresAt = new Date(now.getTime() + STAFF_INVITATION_LIFETIME_MS);
 
   const invitation = await prisma.$transaction(async (tx) => {
+    await assertStillManages(tx, actor);
     if (await tx.staff.findUnique({ where: { email }, select: { id: true } })) throw alreadyStaff();
 
     await tx.staffInvitation.updateMany({
@@ -150,6 +151,7 @@ export const listStaffInvitations = async () => {
 // Takes back an invitation, so its link stops working. One that's unknown, accepted or already revoked is a 404.
 export const revokeStaffInvitation = async (invitationId: string, context: TeamContext) => {
   await prisma.$transaction(async (tx) => {
+    await assertStillManages(tx, context.actor);
     const [revoked] = await tx.staffInvitation.updateManyAndReturn({
       where: { id: invitationId, ...open },
       data: { revokedAt: new Date() },
@@ -178,6 +180,7 @@ export const resendStaffInvitation = async (invitationId: string, context: TeamC
   const expiresAt = new Date(Date.now() + STAFF_INVITATION_LIFETIME_MS);
 
   const invitation = await prisma.$transaction(async (tx) => {
+    await assertStillManages(tx, context.actor);
     const [renewed] = await tx.staffInvitation.updateManyAndReturn({
       where: { id: invitationId, ...open },
       data: { tokenHash: hashToken(token), expiresAt },

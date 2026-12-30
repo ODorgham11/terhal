@@ -207,7 +207,7 @@ export const CustomerSummary = Customer.extend({
   completedCount: z.int(),
   cancelledCount: z.int(),
   totalSpent: z.string().meta({
-    description: "The total price of their completed trips, in EGP with two decimals.",
+    description: "What their completed trips came to, extras included, in EGP with two decimals.",
     example: "1250.00",
   }),
   lastTripAt: z.iso

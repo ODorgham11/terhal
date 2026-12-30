@@ -11,6 +11,8 @@ export class ApiError extends Error {
   // One entry per field for VALIDATION_FAILED, otherwise empty.
   readonly errors: ValidationIssue[];
   readonly requestId: string | undefined;
+  // The trip an ALREADY_BOOKED is about.
+  readonly tripId: string | undefined;
 
   constructor(options: {
     status: number;
@@ -18,6 +20,7 @@ export class ApiError extends Error {
     detail: string;
     errors?: ValidationIssue[];
     requestId?: string;
+    tripId?: string;
   }) {
     super(options.detail);
     this.name = "ApiError";
@@ -25,6 +28,7 @@ export class ApiError extends Error {
     this.code = options.code;
     this.errors = options.errors ?? [];
     this.requestId = options.requestId;
+    this.tripId = options.tripId;
   }
 }
 
@@ -64,6 +68,7 @@ export const readError = async (response: Response): Promise<ApiError> => {
     detail: typeof problem.detail === "string" ? problem.detail : problem.code,
     errors: Array.isArray(problem.errors) ? problem.errors.filter(isIssue) : [],
     requestId: typeof problem.requestId === "string" ? problem.requestId : undefined,
+    tripId: typeof problem.tripId === "string" ? problem.tripId : undefined,
   });
 };
 

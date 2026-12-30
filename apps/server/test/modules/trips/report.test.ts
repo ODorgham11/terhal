@@ -473,6 +473,46 @@ describe("staff and the report", () => {
     expect((await problem(locked)).tripStatus).toBe("COMPLETED");
   });
 
+  it("make a trip unpaid again by correcting the driver's cash to nothing", async () => {
+    const { trip, token } = await assignedTrip();
+    const payment = async () => {
+      const { paymentMethod, paidAt } = await prisma.trip.findUniqueOrThrow({
+        where: { id: trip.id },
+      });
+      return { paymentMethod, paid: paidAt !== null };
+    };
+    await asDriver(token, "/start", { method: "POST" });
+    expect((await submit(token, report({ cashCollected: "1500" }))).status).toBe(200);
+    expect(await payment()).toEqual({ paymentMethod: "CASH_TO_DRIVER", paid: true });
+
+    // Less cash is still cash collected; none takes the payment back.
+    expect((await putReport(trip.id, report({ cashCollected: "1000" }))).status).toBe(200);
+    expect(await payment()).toEqual({ paymentMethod: "CASH_TO_DRIVER", paid: true });
+    expect((await putReport(trip.id, report())).status).toBe(200);
+    expect(await payment()).toEqual({ paymentMethod: null, paid: false });
+
+    // Also when staff filled in the cash themselves.
+    expect((await putReport(trip.id, report({ cashCollected: "1500" }))).status).toBe(200);
+    expect((await putReport(trip.id, report())).status).toBe(200);
+    expect(await payment()).toEqual({ paymentMethod: null, paid: false });
+  });
+
+  it("keep a payment they recorded themselves, whatever the report says", async () => {
+    const { trip, token } = await assignedTrip();
+    const recorded = await staff.request(`/v1/staff/trips/${trip.id}`, {
+      method: "PATCH",
+      json: { paymentMethod: "CASH_TO_DRIVER", paidAt: new Date().toISOString() },
+    });
+    expect(recorded.status).toBe(200);
+    await asDriver(token, "/start", { method: "POST" });
+    expect((await submit(token, report({ cashCollected: "1500" }))).status).toBe(200);
+    expect((await putReport(trip.id, report())).status).toBe(200);
+    expect(await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).toMatchObject({
+      paymentMethod: "CASH_TO_DRIVER",
+      paidAt: expect.any(Date) as Date,
+    });
+  });
+
   it("complete an office trip without a report", async () => {
     const { trip } = await bookedTrip(site, world);
     const office = await prisma.office.create({
@@ -605,6 +645,43 @@ describe("the driver ledger", () => {
       "EXPENSE_REIMBURSEMENT",
       "CASH_COLLECTED",
     ]);
+  });
+
+  it("shows a reopened trip once in the driver's totals, as it was last completed", async () => {
+    const { trip, driver } = await assignedTrip();
+    const totals = async () => {
+      const summary = await json<{ totals: Record<string, string>; thisMonth: { fees: string } }>(
+        await staff.request(`/v1/staff/drivers/${driver.id}/summary`),
+      );
+      return { ...summary.totals, fees: summary.thisMonth.fees };
+    };
+    const once = { paidOut: "0.00", handedIn: "0.00", adjustments: "0.00" };
+    await endWithReport(trip.id, report({ expenses, cashCollected: "1500" }));
+    await act(staff, trip.id, "complete");
+    const completed = { ...once, cashCollected: "1500.00", earned: "700.00", fees: "500.00" };
+    expect(await totals()).toEqual(completed);
+
+    // While it's reopened it counts for nothing, like the balance.
+    await act(staff, trip.id, "reopen");
+    expect(await totals()).toEqual({
+      ...once,
+      cashCollected: "0.00",
+      earned: "0.00",
+      fees: "0.00",
+    });
+    await act(staff, trip.id, "complete");
+    expect(await totals()).toEqual(completed);
+
+    // Fees and expenses equal to the cash leave nothing to reverse, but the first completion still doesn't count.
+    await act(staff, trip.id, "reopen");
+    expect((await putReport(trip.id, report({ expenses, cashCollected: "700" }))).status).toBe(200);
+    await act(staff, trip.id, "complete");
+    expect(await owed(driver.id)).toBe("0.00");
+    await act(staff, trip.id, "reopen");
+    expect((await putReport(trip.id, report({ expenses }))).status).toBe(200);
+    await act(staff, trip.id, "complete");
+    expect(await totals()).toEqual({ ...completed, cashCollected: "0.00" });
+    expect(await owed(driver.id)).toBe("700.00");
   });
 
   it("leaves staff payouts alone when a trip is reopened", async () => {

@@ -482,7 +482,10 @@ export const updatePricing = async (
           { returnOfId: thereId, returnMultiplier: next.multiplier },
           actor,
         );
-        await followPartner(tx, { ...next, partnerId: reverse.id }, price, actor);
+        // Only when something it's worked out from changed. The prices are rounded, so working out an unchanged one again
+        // could move the other by a piastre.
+        const moved = current.price.toFixed(2) !== price || linked?.multiplier !== next.multiplier;
+        if (moved) await followPartner(tx, { ...next, partnerId: reverse.id }, price, actor);
       }
       return toRow(await tx.pricing.findUniqueOrThrow({ where: { id }, select }));
     }),
@@ -577,6 +580,13 @@ export const savePrice = async (
     select: { id: true, price: true, roundTripPrice: true, ...linkSelect },
   });
   if (before?.price.toFixed(2) === entry.price) return;
+  // A new row follows the price form's rules: not for an archived class or a deleted place.
+  if (!before) {
+    const problems = entryProblems(entry, await knownFor([entry], tx));
+    if (problems.length > 0) {
+      throw validationFailed(problems.map(({ message }) => issue("saveToPricing", message)));
+    }
+  }
 
   // A round trip the new price leaves out of range is dropped.
   const roundTrip = money(before?.roundTripPrice ?? null);

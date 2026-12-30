@@ -1,11 +1,13 @@
 import { tripEventActions } from "@terhal/contracts";
 import type { Job } from "bullmq";
+import type { Trip } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { AppError } from "../../../platform/errors/app-error";
 import { runGated } from "../../../platform/jobs/gate";
 import { logger } from "../../../platform/logger/logger";
-import { overdueAt, overdueBefore } from "../domain/rules";
+import { isAssigned, overdueAt, overdueBefore } from "../domain/rules";
 import { changeTrip, TRIPS_SIGNAL, type SystemJob } from "./events";
+import { statusConflict } from "./shared";
 
 // The trips' background jobs, run by the worker on a schedule. Each is idempotent: it moves only trips still in the
 // status it looks for, one conditional change per trip, so a retry or a second run in parallel changes nothing twice.
@@ -26,6 +28,12 @@ const skipMoved = async (change: () => Promise<unknown>, skip: readonly string[]
   }
 };
 
+// A job lists the trips that are due, then changes them one by one, so staff may have moved, unassigned or switched one
+// off since. Asked again on the locked trip: one that's no longer due is skipped.
+const stillDue = (due: (trip: Trip) => boolean) => (trip: Trip) => {
+  if (!due(trip)) throw statusConflict(trip.status, "The trip isn't due any more.");
+};
+
 const BATCH = 200;
 
 // T5 a and Q3: a pending trip still unconfirmed (or still without an accepted price) at its pickup time is cancelled.
@@ -43,7 +51,7 @@ export const expirePendingTrips = async (now = new Date()) => {
       where: { ...expirable(), pickupDate: { lte: now } },
       orderBy: { pickupDate: "asc" },
       take: BATCH,
-      select: { id: true, priceState: true },
+      select: { id: true },
     });
     for (const trip of due) {
       moved += await skipMoved(() =>
@@ -53,13 +61,16 @@ export const expirePendingTrips = async (now = new Date()) => {
             actor: { system },
             action: tripEventActions.CANCELLED,
             from: ["PENDING"],
+            check: stillDue(
+              ({ createdAt, pickupDate }) => createdAt < pickupDate && pickupDate <= now,
+            ),
             set: { status: "CANCELLED" },
-            data: {
+            data: ({ priceState }) => ({
               reason:
-                trip.priceState === "REQUESTED" || trip.priceState === "PROPOSED"
+                priceState === "REQUESTED" || priceState === "PROPOSED"
                   ? "PRICE_NOT_SETTLED"
                   : "NOT_CONFIRMED",
-            },
+            }),
           }),
         ),
       );
@@ -95,6 +106,7 @@ export const advanceOverdueTrips = async (now = new Date()) => {
             actor: { system },
             action: tripEventActions.ENDED,
             from: ["CONFIRMED", "IN_PROGRESS"],
+            check: stillDue((due) => isAssigned(due) && due.pickupDate <= overdueBefore(now)),
             set: { status: "AWAITING_REPORT" },
             data: { reason: "OVERDUE" },
           }),
@@ -137,6 +149,13 @@ export const startDueTrips = async (now = new Date()) => {
               actor: { system },
               action: tripEventActions.STARTED,
               from: ["CONFIRMED"],
+              check: stillDue(
+                (due) =>
+                  due.autoRun &&
+                  due.durationMinutes !== null &&
+                  isAssigned(due) &&
+                  due.pickupDate <= now,
+              ),
               set: { status: "IN_PROGRESS" },
               data: { reason: "AUTOMATIC" },
             }),
@@ -175,6 +194,12 @@ export const endDueTrips = async (now = new Date()) => {
             actor: { system },
             action: tripEventActions.ENDED,
             from: ["IN_PROGRESS"],
+            check: stillDue(
+              ({ autoRun, durationMinutes, pickupDate }) =>
+                autoRun &&
+                durationMinutes !== null &&
+                pickupDate.getTime() + durationMinutes * 60_000 <= now.getTime(),
+            ),
             set: { status: "AWAITING_REPORT" },
             data: { reason: "AUTOMATIC" },
           }),

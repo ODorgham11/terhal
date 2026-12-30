@@ -21,6 +21,7 @@ import {
   clearSession,
   clearStaffChallenge,
   currentStaff,
+  accessTokenOf,
   refreshTokenOf,
   requirePermission,
   requireStaff,
@@ -393,7 +394,7 @@ export const staffAuthRoutes = createRouter()
     return c.body(null, 204);
   })
   .openapi(signOut, async (c) => {
-    await signOutStaff(refreshTokenOf(c, "staff"));
+    await signOutStaff(refreshTokenOf(c, "staff"), accessTokenOf(c, "staff"));
 
     clearSession(c, "staff");
     return c.body(null, 204);

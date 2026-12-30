@@ -70,14 +70,20 @@ const siteTrips = async (ids: string[]) => {
 };
 
 // The booker accepts every proposed leg of the booking in one go. `expectedPrice` is the total of the proposals they
-// saw, so a proposal replaced in the meantime can't be accepted by mistake (PRICE_CHANGED with the current total).
-export const acceptPrice = async (booker: Booker, id: string, expectedPrice: string) => {
+// saw, so a proposal replaced in the meantime can't be accepted by mistake (PRICE_CHANGED with the current total). A proposal
+// lasts until its pickup time, also in the moments before the job cancels the trip.
+export const acceptPrice = async (
+  booker: Booker,
+  id: string,
+  expectedPrice: string,
+  now = new Date(),
+) => {
   const found = await findVisible(booker, id);
   const actor: TripActor = booker;
   const accepted = await prisma.$transaction(async (tx) => {
     const legs = await lockBooking(tx, found);
     const proposed = legs.filter(
-      (leg) => leg.status === "PENDING" && leg.priceState === "PROPOSED",
+      (leg) => leg.status === "PENDING" && leg.priceState === "PROPOSED" && leg.pickupDate > now,
     );
     if (proposed.length === 0) throw notProposed();
 

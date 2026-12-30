@@ -124,6 +124,7 @@
               "PICKUP_TIME_INVALID",
               "LOAD_DOES_NOT_FIT",
               "PENDING_TRIP_LIMIT",
+              "ALREADY_BOOKED",
               "PRICE_CHANGED",
               "PRICE_REQUIRED",
               "CUSTOMER_NOT_AVAILABLE",
@@ -882,7 +883,7 @@
           },
           "totalSpent": {
             "type": "string",
-            "description": "The total price of their completed trips, in EGP with two decimals.",
+            "description": "What their completed trips came to, extras included, in EGP with two decimals.",
             "example": "1250.00"
           },
           "lastTripAt": {
@@ -989,7 +990,7 @@
           },
           "totalSpent": {
             "type": "string",
-            "description": "The total price of their completed trips, in EGP with two decimals.",
+            "description": "What their completed trips came to, extras included, in EGP with two decimals.",
             "example": "1250.00"
           },
           "lastTripAt": {
@@ -5436,7 +5437,7 @@
         "properties": {
           "expectedPrice": {
             "type": "string",
-            "example": "1250.00",
+            "example": "2650.00",
             "description": "The total of the proposals shown: every proposed leg of the booking is accepted together."
           }
         },
@@ -22159,7 +22160,7 @@
           "Trips"
         ],
         "summary": "Book a trip",
-        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\nAn end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer, or per guest by the contact they confirmed.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
+        "description": "For a customer or a verified guest. The pickup must be 2 hours to 90 days ahead, on a quarter hour (Cairo time); both pins must be covered and not the same place; the passengers and luggage must fit the body.\n\nAn end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.\n\n`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).\n\nWith `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer, or per guest by the contact they confirmed.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again. The same key with other details fails with `ALREADY_BOOKED`, carrying the first booking's `tripId`.",
         "security": [
           {
             "customerCookie": []
@@ -22245,7 +22246,7 @@
             }
           },
           "409": {
-            "description": "PRICE_CHANGED (`price`, `leg`), or PENDING_TRIP_LIMIT: 3 trips are already waiting for confirmation.",
+            "description": "PRICE_CHANGED (`price`, `leg`), ALREADY_BOOKED (`tripId`), or PENDING_TRIP_LIMIT: 3 trips are already waiting for confirmation.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22811,7 +22812,7 @@
           "Trips"
         ],
         "summary": "Book a trip",
-        "description": "For an existing customer (`customerId`: the customer is the booker and sees it on the site) or on the staff member's own (they're the booker).\n\nThe price is `totalPrice` if given, else the price list's. Without either, a customer's trip is booked on request; the staff member's own fails with `PRICE_REQUIRED`.\n\nAny future pickup time; a past one needs `backdated: true`. Both pins must be covered and not the same place, and the load must fit.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200). Needs `trips`.",
+        "description": "For an existing customer (`customerId`: the customer is the booker and sees it on the site) or on the staff member's own (they're the booker).\n\nThe price is `totalPrice` if given, else the price list's. Without either, a customer's trip is booked on request; the staff member's own fails with `PRICE_REQUIRED`.\n\nAny future pickup time; a past one needs `backdated: true`. Both pins must be covered and not the same place, and the load must fit.\n\nSend an `Idempotency-Key`: repeating it returns the first booking (200), and the same key with other details fails with `ALREADY_BOOKED`. Needs `trips`.",
         "security": [
           {
             "staffCookie": []
@@ -22885,6 +22886,16 @@
           },
           "403": {
             "description": "ACCOUNT_NOT_ACTIVE, or FORBIDDEN without `trips`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ALREADY_BOOKED (`tripId`).",
             "content": {
               "application/problem+json": {
                 "schema": {

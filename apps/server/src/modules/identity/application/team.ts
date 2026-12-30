@@ -89,6 +89,44 @@ interface Change {
   selfRefusal: string;
 }
 
+// Refuses someone who was suspended, or lost `team`, after their request passed the permission check. Their row stays
+// locked until the transaction ends, so a removal waits for this change and then sees what it wrote.
+export const assertStillManages = async (tx: Prisma.TransactionClient, actor: TeamActor) => {
+  const actorId = actorStaffId(actor);
+  if (!actorId) return;
+  const [staff] = await tx.$queryRaw<Pick<Staff, "status" | "permissions">[]>`
+    SELECT "status", "permissions" FROM "Staff" WHERE "id" = ${actorId} FOR SHARE`;
+  if (staff?.status !== "ACTIVE") throw staffInactive();
+  if (!permissionsOf(staff.permissions).includes("team")) throw forbidden();
+};
+
+// Takes back every invitation this person sent that nobody has accepted: once they no longer manage the team, one sent
+// to another address of theirs would let them back in with any permission.
+const revokeInvitationsFrom = async (
+  tx: Prisma.TransactionClient,
+  staffId: string,
+  context: TeamContext,
+) => {
+  const revoked = await tx.staffInvitation.updateManyAndReturn({
+    where: { invitorId: staffId, acceptedAt: null, revokedAt: null },
+    data: { revokedAt: new Date() },
+    select: { id: true, email: true },
+  });
+  for (const { id, email } of revoked) {
+    await recordAudit(
+      {
+        ...auditActor(context.actor),
+        action: auditActions.STAFF_INVITATION_REVOKED,
+        entityType: "StaffInvitation",
+        entityId: id,
+        after: { email },
+        ipAddress: context.ipAddress,
+      },
+      tx,
+    );
+  }
+};
+
 // Runs a change to another staff member under the team's guard rails. Every active staff member holding `team` is
 // locked, in one order, until the transaction ends: two managers taking `team` from each other (or suspending each other)
 // at once would otherwise both see the other still holding it and leave nobody. Here the second waits, then sees the
@@ -152,6 +190,9 @@ export const setStaffPermissions = (
       if (needsTwoFactor(permissions) && !(needsTwoFactor(before) && target.totpSecret)) {
         await revokeAllStaffSessions(target.id, tx);
       }
+      if (before.includes("team") && !permissions.includes("team")) {
+        await revokeInvitationsFrom(tx, target.id, context);
+      }
       await recordAudit(
         {
           ...auditActor(context.actor),
@@ -182,6 +223,7 @@ export const suspendStaff = (targetId: string, context: TeamContext) =>
         data: { status: "SUSPENDED", passwordResetHash: null, passwordResetExpiresAt: null },
       });
       await revokeAllStaffSessions(target.id, tx);
+      await revokeInvitationsFrom(tx, target.id, context);
       await recordAudit(
         {
           ...auditActor(context.actor),
@@ -240,6 +282,7 @@ export const deleteStaff = async (targetId: string, context: TeamContext) => {
           },
         });
         await revokeAllStaffSessions(target.id, tx);
+        await revokeInvitationsFrom(tx, target.id, context);
         await recordAudit(
           {
             ...auditActor(context.actor),

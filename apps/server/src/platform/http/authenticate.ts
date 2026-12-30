@@ -74,6 +74,9 @@ export const clearSession = (c: Context, audience: Audience) => {
   deleteCookie(c, names.refreshCookie, baseCookieOptions);
 };
 
+export const accessTokenOf = (c: Context, audience: Audience) =>
+  getCookie(c, sessionCookieNames[audience].accessCookie);
+
 export const refreshTokenOf = (c: Context, audience: Audience) =>
   getCookie(c, sessionCookieNames[audience].refreshCookie);
 

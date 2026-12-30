@@ -1,19 +1,12 @@
 import { compare, compareAgainstNothing } from "../../../platform/crypto/passwords";
-import { AppError } from "../../../platform/errors/app-error";
 import { sendCustomerCode } from "./customer-sign-up";
 import {
   customerInactive,
   findByVerifiedContact,
   findPendingSignUp,
   verificationRequired,
+  wrongCredentials,
 } from "./customers";
-
-const wrongCredentials = () =>
-  new AppError({
-    code: "INVALID_CREDENTIALS",
-    status: 401,
-    detail: "The email, phone number or password is incorrect.",
-  });
 
 // Checks the password of the customer with this email or phone number (already normalized by the contract). Only a
 // verified contact signs in, or the one an unfinished sign up is waiting on (to send it a fresh code). The caller then
