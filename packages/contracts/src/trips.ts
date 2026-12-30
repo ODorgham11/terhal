@@ -4,7 +4,7 @@ import { CarBody } from "./cars";
 import { ExtraStops, TripExtras } from "./extras";
 import { Phone } from "./fields";
 import { TripPin } from "./locations";
-import { Price } from "./pricing";
+import { BookingTotal, Price } from "./pricing";
 import { TripEventAction } from "./trip-events";
 
 // Trips: booking on the site and in the dashboard, the status lifecycle, price on request, assignment and linked return
@@ -597,7 +597,7 @@ export type ProposePrice = z.output<typeof ProposePrice>;
 
 export const AcceptPrice = z
   .object({
-    expectedPrice: Price.meta({
+    expectedPrice: BookingTotal.meta({
       description:
         "The total of the proposals shown: every proposed leg of the booking is accepted together.",
     }),

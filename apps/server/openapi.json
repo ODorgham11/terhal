@@ -883,7 +883,7 @@
           },
           "totalSpent": {
             "type": "string",
-            "description": "The total price of their completed trips, in EGP with two decimals.",
+            "description": "What their completed trips came to, extras included, in EGP with two decimals.",
             "example": "1250.00"
           },
           "lastTripAt": {
@@ -990,7 +990,7 @@
           },
           "totalSpent": {
             "type": "string",
-            "description": "The total price of their completed trips, in EGP with two decimals.",
+            "description": "What their completed trips came to, extras included, in EGP with two decimals.",
             "example": "1250.00"
           },
           "lastTripAt": {
@@ -5437,7 +5437,7 @@
         "properties": {
           "expectedPrice": {
             "type": "string",
-            "example": "1250.00",
+            "example": "2650.00",
             "description": "The total of the proposals shown: every proposed leg of the booking is accepted together."
           }
         },

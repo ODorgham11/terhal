@@ -384,25 +384,18 @@ const assertAddressGiven = (input: BookTrip) => {
   }
 };
 
-// The legs pinned where the trip is really stored: a whole governorate at its own pin, never at coordinates the client
-// sent with its name, which could say anything.
-const withOwnPins = async (legs: LegPlan[]): Promise<LegPlan[]> => {
-  const named = legs.flatMap(({ pickupPin, dropoffPin }) =>
-    [pickupPin, dropoffPin].flatMap((pin) => pin.locationId ?? []),
-  );
-  const pins = await withBoundary([...new Set(named)]);
-  const own = (pin: TripPin): TripPin => {
+// Where each pin is really stored: a whole governorate at its own pin, never at coordinates the client sent with its
+// name, which could say anything.
+const ownPins = async (pins: readonly TripPin[]): Promise<(pin: TripPin) => TripPin> => {
+  const named = pins.flatMap((pin) => pin.locationId ?? []);
+  const governorates = await withBoundary([...new Set(named)]);
+  return (pin) => {
     if (!pin.locationId) return pin;
-    const governorate = pins.get(pin.locationId);
+    const governorate = governorates.get(pin.locationId);
     // The Location_flexible check: a flexible governorate always has its outline.
     if (!governorate) throw new Error(`Flexible governorate ${pin.locationId} has no outline.`);
     return { ...governorate, locationId: pin.locationId };
   };
-  return legs.map((leg) => ({
-    ...leg,
-    pickupPin: own(leg.pickupPin),
-    dropoffPin: own(leg.dropoffPin),
-  }));
 };
 
 // A customer or a verified guest booking (B1-B9, R1-R2, Q3, Q4). A repeat of the same Idempotency-Key by the same booker
@@ -440,15 +433,23 @@ export const bookOnline = async (
     const problem = onlinePickupProblem(returnDate, now);
     if (problem) throw pickupTimeInvalid(problem, "return");
     if (returnDate <= pickupDate) throw pickupTimeInvalid("BEFORE_OUTBOUND", "return");
-    if (returnDate < earliestReturn(pickupDate, input.pickup, input.dropoff)) {
-      throw pickupTimeInvalid("BEFORE_ARRIVAL", "return");
-    }
   }
 
   if (!fitsCar(input.car, input)) throw loadDoesNotFit();
   await assertClassActive(input.classId);
   const route = await routes(input, input.return !== undefined);
   const { outbound, back } = route;
+  const ownPin = await ownPins([
+    input.pickup,
+    input.dropoff,
+    ...(back ? [back.pickupPin, back.dropoffPin] : []),
+  ]);
+  if (
+    returnDate &&
+    returnDate < earliestReturn(pickupDate, ownPin(input.pickup), ownPin(input.dropoff))
+  ) {
+    throw pickupTimeInvalid("BEFORE_ARRIVAL", "return");
+  }
 
   // Q4 a: the price is recomputed and must be the one the booker saw; an option without one is booked on request.
   const legs: LegPlan[] = [];
@@ -493,7 +494,11 @@ export const bookOnline = async (
       clientPhone: input.clientPhone ?? who.phone,
       notes: input.notes,
       brandId: null,
-      legs: await withOwnPins(legs),
+      legs: legs.map((leg) => ({
+        ...leg,
+        pickupPin: ownPin(leg.pickupPin),
+        dropoffPin: ownPin(leg.dropoffPin),
+      })),
     },
     "customerId" in booker ? booker : { guest: booker.identity },
   );

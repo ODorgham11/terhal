@@ -10,7 +10,7 @@ import {
   type TripOverview,
   type TripOverviewTrips,
 } from "@terhal/contracts";
-import type { Prisma } from "../../../../generated/prisma/client";
+import { Prisma } from "../../../../generated/prisma/client";
 import { cached } from "../../../platform/cache/cache";
 import { POLLED_TAG, POLLED_TTL } from "../../../platform/cache/tags";
 import { prisma } from "../../../platform/db/prisma";
@@ -385,7 +385,7 @@ export const customerTripTotals = async (customerIds: string[]) => {
     by: ["customerId", "status"],
     where: { customerId: { in: customerIds } },
     _count: { _all: true },
-    _sum: { totalPrice: true },
+    _sum: { totalPrice: true, extrasPrice: true },
     _max: { pickupDate: true },
   });
   const totals = new Map(customerIds.map((id) => [id, noTrips()]));
@@ -397,7 +397,10 @@ export const customerTripTotals = async (customerIds: string[]) => {
     // Grouped by status too, so a customer has one completed group: its sum and latest pickup are theirs.
     if (group.status === "COMPLETED") {
       total.completedCount = group._count._all;
-      total.totalSpent = (group._sum.totalPrice ?? 0).toFixed(2);
+      // A trip charges its price and its extras.
+      total.totalSpent = new Prisma.Decimal(group._sum.totalPrice ?? 0)
+        .plus(group._sum.extrasPrice ?? 0)
+        .toFixed(2);
       total.lastTripAt = group._max.pickupDate?.toISOString() ?? null;
     }
   }

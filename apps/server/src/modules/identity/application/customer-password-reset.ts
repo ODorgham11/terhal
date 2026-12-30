@@ -50,13 +50,15 @@ export const requestPasswordReset = async (email: string) => {
   if (!customer || customer.status === "SUSPENDED" || customer.status === "DELETED") return;
 
   const token = generateToken();
-  await prisma.customer.update({
-    where: { id: customer.id },
+  // Not if they were suspended meanwhile: that cancels reset links, and this one would outlive it.
+  const { count } = await prisma.customer.updateMany({
+    where: { id: customer.id, status: { notIn: ["SUSPENDED", "DELETED"] } },
     data: {
       passwordResetHash: hashToken(token),
       passwordResetExpiresAt: new Date(Date.now() + CUSTOMER_PASSWORD_RESET_LIFETIME_MS),
     },
   });
+  if (count === 0) return;
 
   const { subject, text } = resetEmail(
     `${origins.site}/reset-password?token=${token}`,

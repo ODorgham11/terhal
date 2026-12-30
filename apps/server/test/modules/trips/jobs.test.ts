@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   advanceOverdueTrips,
   endDueTrips,
@@ -266,5 +266,32 @@ describe("end-due-trips", () => {
     ]);
 
     expect(await endDueTrips(now)).toBe(0);
+  });
+
+  it("leaves one that staff made longer after the job listed it", async () => {
+    const now = new Date();
+    const { driver, vehicle } = await fleet();
+    const trip = await createTrip({
+      status: "IN_PROGRESS",
+      pickupDate: new Date(now.getTime() - 2 * HOUR),
+      driverId: driver.id,
+      vehicleId: vehicle.id,
+      autoRun: true,
+      durationMinutes: 60,
+    });
+
+    // The change holds the trip while the job lists it, still due, and waits for it.
+    let ending: Promise<number> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.trip.update({ where: { id: trip.id }, data: { durationMinutes: 600 } });
+      ending = endDueTrips(now);
+      await vi.waitFor(async () => {
+        const [row] = await tx.$queryRaw<{ waiting: number }[]>`
+          SELECT COUNT(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
+        expect(row?.waiting).toBeGreaterThan(0);
+      });
+    });
+    expect(await ending).toBe(0);
+    expect(await statusOf(trip.id)).toBe("IN_PROGRESS");
   });
 });

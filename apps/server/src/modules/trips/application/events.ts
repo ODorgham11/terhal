@@ -3,7 +3,7 @@ import type { Prisma, Trip } from "../../../../generated/prisma/client";
 import type { AppError } from "../../../platform/errors/app-error";
 import { markChanged } from "../../../platform/jobs/gate";
 import { afterTripEvent, beforeTripChange } from "./hooks";
-import { jsonValue, lockTrip, statusConflict, tripNotFound, tripWriteError } from "./shared";
+import { jsonValue, lockTrips, statusConflict, tripNotFound, tripWriteError } from "./shared";
 
 // Every change to a trip goes through changeTrip, and every trip event through recordTripEvent, so a trip's history
 // (TripEvent) is complete and the hooks see everything.
@@ -136,7 +136,8 @@ const same = (field: string, a: unknown, b: unknown) =>
 // - records `from` and `to` when the status moves, and every other changed field's `before` and `after`.
 // Returns the trip as it is afterwards, and whether anything changed.
 export const changeTrip = async (tx: Prisma.TransactionClient, change: TripChange) => {
-  if (!(await lockTrip(tx, change.tripId))) throw tripNotFound();
+  // Its run too: a new driver or a cancellation takes the trip out of it, which can end the run.
+  if (!(await lockTrips(tx, [change.tripId])).has(change.tripId)) throw tripNotFound();
   const trip = await tx.trip.findUniqueOrThrow({ where: { id: change.tripId } });
   if (change.from && !change.from.includes(trip.status)) {
     throw change.refuse?.(trip) ?? statusConflict(trip.status);
