@@ -2,6 +2,7 @@
 
 import { useUpdatesOnWhatsApp } from "@/components/providers/GuestCodes";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,6 +86,8 @@ export function ReviewStep({
   const quote = useQuote(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A booking of this draft that went through before its details changed, without the page hearing back.
+  const [earlier, setEarlier] = useState<string | null>(null);
 
   const option = quote.data?.options.find(
     (candidate) => candidate.class.id === draft.classId && candidate.car === draft.car,
@@ -106,6 +109,7 @@ export function ReviewStep({
       return;
     setBusy(true);
     setError(null);
+    setEarlier(null);
     const json: BookTrip = {
       classId: draft.classId,
       car: draft.car,
@@ -145,6 +149,9 @@ export function ReviewStep({
       if (isApiError(failure) && failure.code === "PICKUP_TIME_INVALID") {
         // The way there is still fine, so it's the way back's time.
         return goTo(pickupProblem(pickupAt) === null ? "trip" : "when");
+      }
+      if (isApiError(failure) && failure.code === "ALREADY_BOOKED") {
+        setEarlier(failure.tripId ?? null);
       }
       setError(errorMessage(failure));
     }
@@ -249,7 +256,15 @@ export function ReviewStep({
             {total !== null ? t("payDriver") : t("requestHint")}
           </p>
           {/* By the button, not at the top: on a phone the top is out of sight from here. */}
-          {error && <Alert tone="danger" title={error} />}
+          {error && (
+            <Alert tone="danger" title={error}>
+              {earlier && (
+                <Link href={`/booked/${earlier}`} className="font-medium underline">
+                  {t("earlier")}
+                </Link>
+              )}
+            </Alert>
+          )}
           <Button
             size="lg"
             loading={busy}

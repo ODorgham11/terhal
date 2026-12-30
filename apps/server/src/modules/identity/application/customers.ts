@@ -56,6 +56,13 @@ export const currentCustomer = async (customerId: string) => {
   return toCustomerResponse(customer);
 };
 
+export const wrongCredentials = () =>
+  new AppError({
+    code: "INVALID_CREDENTIALS",
+    status: 401,
+    detail: "The email, phone number or password is incorrect.",
+  });
+
 export const customerInactive = () =>
   new AppError({
     code: "ACCOUNT_NOT_ACTIVE",

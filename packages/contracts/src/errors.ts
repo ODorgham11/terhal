@@ -125,6 +125,8 @@ export const errorCodes = [
   "LOAD_DOES_NOT_FIT",
   // The booker already has the most pending trips allowed (3). Wait for one to be confirmed, or cancel one.
   "PENDING_TRIP_LIMIT",
+  // This Idempotency-Key already booked a trip (`tripId`) with other details: nothing new was booked.
+  "ALREADY_BOOKED",
   // The price isn't the one the booker saw (`expectedPrice`). `price` is the current one, null when there's none (book on
   // request), and `leg` says which trip.
   "PRICE_CHANGED",

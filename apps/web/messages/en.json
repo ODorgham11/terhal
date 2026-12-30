@@ -139,6 +139,7 @@
       "PICKUP_TIME_INVALID": "Choose a pickup time at least 2 hours and at most 90 days ahead, on the quarter hour.",
       "LOAD_DOES_NOT_FIT": "The passengers or luggage don't fit this car. Choose a bigger one.",
       "PENDING_TRIP_LIMIT": "You already have 3 trips waiting for confirmation. Wait for one to be confirmed, or cancel one.",
+      "ALREADY_BOOKED": "This booking already went through, before the details were changed. Open it first: to change it, cancel it and book again.",
       "PRICE_CHANGED": "The price has changed since you saw it. Check the new price and try again.",
       "PRICE_REQUIRED": "Give this trip a price, or book it for a customer.",
       "CUSTOMER_NOT_AVAILABLE": "That customer doesn't exist or isn't active.",
@@ -544,6 +545,7 @@
         "book": "Book for {price}",
         "request": "Request a price",
         "confirm": "We confirm on WhatsApp, usually within the hour.",
+        "earlier": "Open my booking",
         "confirmPlain": "We confirm by email, usually within the hour."
       },
       "summary": {
@@ -2482,6 +2484,7 @@
       "descriptionPlain": "The names customers and drivers see in emails. Each trip is sent under one brand: staff pick it when booking and can change it on the trip page until it's completed."
     },
     "booking": {
+      "earlier": "Open the trip",
       "title": "New trip",
       "breadcrumb": "Breadcrumb",
       "description": "Book a trip on behalf of a customer or a guest.",

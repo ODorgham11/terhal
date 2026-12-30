@@ -45,7 +45,7 @@ const book = createRoute({
     "An end can be the whole of a flexible governorate, named by `locationId`: the trip is then pinned at the governorate's own `pin`, whatever coordinates were sent, and `notes` must hold the exact address.",
     "`expectedPrice` is the quoted price: a different current price fails with `PRICE_CHANGED` carrying it (null when the route has no price any more). An option without a price is booked on request (`priceState` REQUESTED).",
     "With `return`, a second trip is booked in the same transaction, linked to the first. At most 3 pending trips per customer, or per guest by the contact they confirmed.",
-    "Send an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again.",
+    "Send an `Idempotency-Key`: repeating it returns the first booking (200) instead of booking again. The same key with other details fails with `ALREADY_BOOKED`, carrying the first booking's `tripId`.",
   ].join("\n\n"),
   middleware: [
     rateLimit({ limit: 10, windowMs: HOUR, key: ipKey("site:trips:book") }),
@@ -59,7 +59,7 @@ const book = createRoute({
     400: invalid,
     ...siteProblems,
     409: problemResponse(
-      "PRICE_CHANGED (`price`, `leg`), or PENDING_TRIP_LIMIT: 3 trips are already waiting for confirmation.",
+      "PRICE_CHANGED (`price`, `leg`), ALREADY_BOOKED (`tripId`), or PENDING_TRIP_LIMIT: 3 trips are already waiting for confirmation.",
     ),
     422: problemResponse(
       "PICKUP_TIME_INVALID (`reason`, `leg`), OUT_OF_COVERAGE or LOCATION_NOT_FLEXIBLE (`end`, `leg`), QUOTE_SAME_PLACE (`leg`) or LOAD_DOES_NOT_FIT.",
