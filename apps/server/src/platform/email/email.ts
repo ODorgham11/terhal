@@ -2,6 +2,10 @@ import { Resend } from "resend";
 import { env } from "../config/env";
 import { logger } from "../logger/logger";
 
+// Where answers to Terhal's emails go: the site's contact address (apps/web/lib/contact.ts), forwarded to the client's
+// inbox. The sender, no-reply@, receives nothing.
+const REPLY_TO = "hello@terhal.co";
+
 // Created on first use, so the app can still boot without the API key.
 let client: Resend | undefined;
 
@@ -14,8 +18,9 @@ const getClient = () => {
 };
 
 // `html` is an optional rich version of `text`. `from` overrides RESEND_EMAIL, e.g. for a trip sent under another brand;
-// its domain must be verified with Resend. `replyTo` is where answers go. `idempotencyKey` makes a retried send of the same email a no-op at Resend
-// (for 24 hours), so a job that sent but crashed before recording it doesn't email twice. Returns Resend's email id.
+// its domain must be verified with Resend. `replyTo` is where answers go: Terhal's address unless the email is sent `from`
+// a brand, whose customers never answer to Terhal. `idempotencyKey` makes a retried send of the same email a no-op at
+// Resend (for 24 hours), so a job that sent but crashed before recording it doesn't email twice. Returns Resend's email id.
 export const sendEmail = async (
   to: string,
   subject: string,
@@ -38,6 +43,8 @@ export const sendEmail = async (
   if (!from)
     throw new Error("RESEND_EMAIL is not defined. Please define it in the environment variables.");
 
+  const replyTo = options.replyTo ?? (options.from ? undefined : REPLY_TO);
+
   // Resend returns failures instead of throwing them, so turn them into errors for callers to handle.
   const { data, error } = await resend.emails.send(
     {
@@ -46,7 +53,7 @@ export const sendEmail = async (
       subject,
       text,
       ...(options.html && { html: options.html }),
-      ...(options.replyTo && { replyTo: options.replyTo }),
+      ...(replyTo && { replyTo }),
     },
     options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined,
   );

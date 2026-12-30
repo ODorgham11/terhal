@@ -881,6 +881,11 @@ What we gave up: an email goes out up to 5 seconds after the change, and the swe
 - **Who is told what** (N1, Q3) is one pure function of the event and the trip afterwards (`notifications/domain`):
   - The driver's details (A6 a) are emailed when a confirmed trip is assigned or reassigned, and with the confirmation
     if it was assigned before; assigning a pending trip emails nothing. Unassigning emails nothing.
+  - Staff moving a pickup to another time emails the booker the new and the previous one (`PICKUP_CHANGED`, 2026-12-30),
+    pending or confirmed, once per move. Not when the new time is already past, and not for any other edit. Email only:
+    Meta has no approved template for it yet.
+  - Answers to Terhal's emails go to hello@terhal.co (forwarded to the client's inbox); a brand's go to the brand's own
+    reply address, and never to Terhal.
   - Each leg of a return booking is its own trip and gets its own emails.
   - A staff member's own booking (no customer) tells nobody. A staff booking for a customer emails them
     `BOOKED_BY_STAFF`; booked without a price, the rest of the team gets `PRICE_REQUESTED`.

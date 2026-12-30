@@ -228,6 +228,37 @@ describe("notifications from trip events", () => {
     expect((await remindersOf(trip.id)).PRICE).toBeNull();
   });
 
+  it("emails the booker each new pickup time with the one before, and nothing for another edit", async () => {
+    const { customer, agent } = await signedInCustomer();
+    const pickup = pickupIn(72);
+    const { trip } = await bookedTrip(agent, world, { pickupDate: pickup.toISOString() });
+    const edit = async (change: Record<string, unknown>) => {
+      const response = await staff.request(`/v1/staff/trips/${trip.id}`, {
+        method: "PATCH",
+        json: change,
+      });
+      expect(response.status).toBe(200);
+    };
+    const moves = async () =>
+      (await notificationsOf(trip.id)).filter((row) => row.kind === "PICKUP_CHANGED");
+
+    await edit({ notes: "Gate 2", pickupDate: pickup.toISOString() });
+    expect(await moves()).toEqual([]);
+
+    const later = pickupIn(96);
+    await edit({ pickupDate: later.toISOString() });
+    await edit({ pickupDate: pickup.toISOString() });
+    const rows = await moves();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      customerId: customer.id,
+      data: { pickupAt: later.toISOString(), previousPickupAt: pickup.toISOString() },
+    });
+    expect(rows[0]?.deliveries).toEqual([
+      expect.objectContaining({ channel: "EMAIL", status: "PENDING", recipient: customer.email }),
+    ]);
+  });
+
   it("thanks the booker once, even when a trip is completed again after a reopen", async () => {
     const { customer, agent } = await signedInCustomer();
     const { trip } = await bookedTrip(agent, world);

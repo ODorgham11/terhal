@@ -25,6 +25,8 @@ export interface NoticeData {
   // The passenger, for staff.
   client: string;
   pickupAt: string;
+  // The pickup time before staff moved it (PICKUP_CHANGED).
+  previousPickupAt?: string | null;
   pickup: Names;
   dropoff: Names;
   // Decimal string, EGP.
@@ -258,6 +260,33 @@ const templates: Record<TripNotificationKind, Text> = {
             ...linkLine(data, locale),
           ],
         },
+  PICKUP_CHANGED: (data, locale) => {
+    const before = data.previousPickupAt && formatPickup(data.previousPickupAt, locale);
+    const after = formatPickup(data.pickupAt, locale);
+    return locale === "ar"
+      ? {
+          title: `تغيّر موعد رحلتك ${data.code}`,
+          lines: [
+            greeting(data, locale),
+            `غيّرنا موعد رحلتك من ${data.pickup.ar} إلى ${data.dropoff.ar}.`,
+            `الموعد الجديد: ${after}.`,
+            ...(before ? [`الموعد السابق: ${before}.`] : []),
+            "إن لم يناسبك الموعد الجديد، فتواصل معنا.",
+            ...linkLine(data, locale),
+          ],
+        }
+      : {
+          title: `New pickup time for your trip ${data.code}`,
+          lines: [
+            greeting(data, locale),
+            `The pickup time of your trip from ${data.pickup.en} to ${data.dropoff.en} has changed.`,
+            `New time: ${after}.`,
+            ...(before ? [`Previous time: ${before}.`] : []),
+            "If the new time doesn't suit you, contact us.",
+            ...linkLine(data, locale),
+          ],
+        };
+  },
   TRIP_REMINDER: (data, locale) =>
     locale === "ar"
       ? {

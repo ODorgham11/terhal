@@ -6,6 +6,7 @@ export const bookerNotificationKinds = [
   "BOOKED_BY_STAFF",
   "TRIP_CONFIRMED",
   "DRIVER_ASSIGNED",
+  "PICKUP_CHANGED",
   "TRIP_REMINDER",
   "PRICE_PROPOSED",
   "PRICE_REMINDER",
