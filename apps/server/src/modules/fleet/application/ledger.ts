@@ -1,11 +1,12 @@
 import {
   auditActions,
+  tripEventActions,
   type DriverSummary,
   type DriverTransaction,
   type ListDriverTransactions,
   type RecordDriverTransaction,
 } from "@terhal/contracts";
-import type { Prisma } from "../../../../generated/prisma/client";
+import { Prisma } from "../../../../generated/prisma/client";
 import { prisma } from "../../../platform/db/prisma";
 import { cairoMonthOf, monthBounds } from "../../analytics/index";
 import { recordAudit } from "../../audit/index";
@@ -145,7 +146,35 @@ export const tripLedgerBalances = async (tx: Prisma.TransactionClient, tripId: s
   }));
 };
 
-// The ledger's totals by kind, and the driver's month so far: completed trips, kilometres and the fees written.
+// The driver's ledger by kind, in all and between two times, counting each completed trip once: only what its latest
+// completion wrote. A reopened trip's earlier entries stay in the ledger with an adjustment that cancels them, so the
+// balance is right, but adding them up would count that trip's cash and fees twice.
+const countedEntries = (driverId: string, start: Date, end: Date) => {
+  const utc = (date: Date) =>
+    Prisma.sql`(to_timestamp(${date.getTime()} / 1000.0) AT TIME ZONE 'UTC')`;
+  return prisma.$queryRaw<{ type: DriverTransaction["type"]; amount: string; within: string }[]>`
+    SELECT entry."type"::text AS "type",
+      SUM(entry."amount")::text AS "amount",
+      COALESCE(SUM(entry."amount") FILTER (
+        WHERE entry."createdAt" >= ${utc(start)} AND entry."createdAt" < ${utc(end)}
+      ), 0)::text AS "within"
+    FROM "DriverTransaction" entry
+    LEFT JOIN "Trip" trip ON trip."id" = entry."tripId"
+    WHERE entry."driverId" = ${driverId}
+      AND (entry."tripId" IS NULL OR (
+        entry."type" <> 'ADJUSTMENT'
+        AND trip."status" = 'COMPLETED'
+        AND NOT EXISTS (
+          SELECT 1 FROM "TripEvent" event
+          WHERE event."tripId" = entry."tripId"
+            AND event."action" = ${tripEventActions.REOPENED}
+            AND event."createdAt" >= entry."createdAt"
+        )
+      ))
+    GROUP BY entry."type"`;
+};
+
+// The ledger's totals by kind, and the driver's month so far: completed trips, kilometres and their fees.
 export const getDriverSummary = async (
   driverId: string,
   now = new Date(),
@@ -154,18 +183,15 @@ export const getDriverSummary = async (
   if (!driver) throw notFound("driver");
 
   const { start, end } = monthBounds(cairoMonthOf(now));
-  const [byType, fees, month] = await Promise.all([
-    prisma.driverTransaction.groupBy({ by: ["type"], where: { driverId }, _sum: { amount: true } }),
-    prisma.driverTransaction.aggregate({
-      where: { driverId, type: "TRIP_FEE", createdAt: { gte: start, lt: end } },
-      _sum: { amount: true },
-    }),
+  const [byType, month] = await Promise.all([
+    countedEntries(driverId, start, end),
     driverCompletedTrips(driverId, start, end),
   ]);
   const sum = (...types: DriverTransaction["type"][]) =>
     byType
       .filter((row) => types.includes(row.type))
-      .reduce((total, row) => total + Number(row._sum.amount ?? 0), 0);
+      .reduce((total, row) => total + Number(row.amount), 0);
+  const fees = Number(byType.find((row) => row.type === "TRIP_FEE")?.within ?? 0);
   const money = (value: number) => (Object.is(value, -0) ? 0 : value).toFixed(2);
 
   return {
@@ -176,6 +202,6 @@ export const getDriverSummary = async (
       handedIn: money(sum("CASH_HANDED_IN")),
       adjustments: money(sum("ADJUSTMENT")),
     },
-    thisMonth: { ...month, fees: money(Number(fees._sum.amount ?? 0)) },
+    thisMonth: { ...month, fees: money(fees) },
   };
 };

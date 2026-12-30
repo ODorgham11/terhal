@@ -67,6 +67,7 @@ interface Booking {
   booker: BookerColumns;
   actor: TripActor;
   idempotencyKey: string;
+  requestHash: string;
   classId: string;
   car: CarBody;
   load: Load;
@@ -212,12 +213,33 @@ const lockBooker = async (tx: Prisma.TransactionClient, key: string) => {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`booker:${key}`}, 0))`;
 };
 
-const findBooking = async (idempotencyKey: string) => {
-  const trip = await prisma.trip.findUnique({
+interface Booked {
+  tripId: string;
+  returnTripId: string | null;
+}
+
+// The booking already made with this Idempotency-Key, or null. The same key with other details isn't a retry: the
+// booker changed something after a booking whose answer they never got, so they're told about that one instead of being
+// shown it as if it were the new one. Compared with the request as it was sent, not with the trip, which staff may have
+// edited since.
+const findBooking = async (
+  { idempotencyKey, requestHash }: Pick<Booking, "idempotencyKey" | "requestHash">,
+  client: Prisma.TransactionClient = prisma,
+): Promise<Booked | null> => {
+  const trip = await client.trip.findUnique({
     where: { idempotencyKey },
-    select: { id: true, subsequentTrip: { select: { id: true } } },
+    select: { id: true, requestHash: true, subsequentTrip: { select: { id: true } } },
   });
-  return trip && { tripId: trip.id, returnTripId: trip.subsequentTrip?.id ?? null };
+  if (!trip) return null;
+  if (trip.requestHash && trip.requestHash !== requestHash) {
+    throw new AppError({
+      code: "ALREADY_BOOKED",
+      status: 409,
+      detail: "This booking was already made, with other details. Check that trip first.",
+      extensions: { tripId: trip.id },
+    });
+  }
+  return { tripId: trip.id, returnTripId: trip.subsequentTrip?.id ?? null };
 };
 
 // Creates every leg in one transaction: the return linked to the outbound (R1 a), each with its own code and a
@@ -225,7 +247,7 @@ const findBooking = async (idempotencyKey: string) => {
 const create = async (
   booking: Booking,
   capped?: Capped,
-): Promise<{ tripId: string; returnTripId: string | null }> => {
+): Promise<Booked & { replayed: boolean }> => {
   const tripClass = await assertClassActive(booking.classId);
   // Each leg keeps the extras' rates of the day it's booked.
   const rates = await extraRates();
@@ -233,6 +255,9 @@ const create = async (
     prisma.$transaction(async (tx) => {
       if (capped) {
         await lockBooker(tx, lockKey(capped));
+        // The same request may have been booked while this one waited: it's that booking, not one more towards the cap.
+        const existing = await findBooking(booking, tx);
+        if (existing) return { ...existing, replayed: true };
         const pending = await pendingCount(tx, capped);
         if (pending + booking.legs.length > PENDING_TRIP_LIMIT) {
           throw new AppError({
@@ -273,6 +298,7 @@ const create = async (
             brandId: booking.brandId,
             ...booking.autoRun,
             idempotencyKey: plan.leg === "outbound" ? booking.idempotencyKey : null,
+            requestHash: plan.leg === "outbound" ? booking.requestHash : null,
             pickupId: plan.pickup.id,
             pickupSnapshot: plan.pickup.nameEn,
             pickupSnapshotAr: plan.pickup.nameAr,
@@ -301,7 +327,7 @@ const create = async (
           },
         });
       }
-      return { tripId: ids[0] ?? "", returnTripId: ids[1] ?? null };
+      return { tripId: ids[0] ?? "", returnTripId: ids[1] ?? null, replayed: false };
     });
 
   try {
@@ -309,8 +335,8 @@ const create = async (
   } catch (error) {
     // A retry of the same booking that got here at the same moment: hand back the one that won.
     if (violatedUniqueIndex(error) === "Trip_idempotencyKey_key") {
-      const existing = await findBooking(booking.idempotencyKey);
-      if (existing) return existing;
+      const existing = await findBooking(booking);
+      if (existing) return { ...existing, replayed: true };
     }
     return tripWriteError(error);
   }
@@ -335,6 +361,9 @@ export const readBooking = async ({
 
 // The key the trip stores: the client's Idempotency-Key, hashed with who sent it, so two bookers' keys never collide.
 const idempotencyHash = (scope: string, key: string) => hashToken(`${scope}:${key}`);
+
+// What was asked for. The contract parses every request into the same field order, so equal requests hash the same.
+const requestHashOf = (input: BookTrip | StaffBookTrip) => hashToken(JSON.stringify(input));
 
 // --- On the site ---
 
@@ -377,7 +406,7 @@ const withOwnPins = async (legs: LegPlan[]): Promise<LegPlan[]> => {
 };
 
 // A customer or a verified guest booking (B1-B9, R1-R2, Q3, Q4). A repeat of the same Idempotency-Key by the same booker
-// returns the first booking (`replayed`).
+// returns the first booking (`replayed`), and is refused when the details changed.
 export const bookOnline = async (
   input: BookTrip,
   booker: Booker,
@@ -398,7 +427,8 @@ export const bookOnline = async (
     "customerId" in booker ? `customer:${who.id}` : `guest:${who.id}`,
     key,
   );
-  const replay = await findBooking(idempotencyKey);
+  const requestHash = requestHashOf(input);
+  const replay = await findBooking({ idempotencyKey, requestHash });
   if (replay) return { ...(await readBooking(replay)), replayed: true };
 
   assertAddressGiven(input);
@@ -455,6 +485,7 @@ export const bookOnline = async (
       booker: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
       actor: "customerId" in booker ? booker : { guestSessionId: booker.guestSessionId },
       idempotencyKey,
+      requestHash,
       classId: input.classId,
       car: input.car,
       load: loadOf(input),
@@ -466,7 +497,7 @@ export const bookOnline = async (
     },
     "customerId" in booker ? booker : { guest: booker.identity },
   );
-  return { ...(await readBooking(booked)), replayed: false };
+  return { ...(await readBooking(booked)), replayed: booked.replayed };
 };
 
 // --- In the dashboard ---
@@ -488,7 +519,8 @@ export const bookByStaff = async (
   now = new Date(),
 ) => {
   const idempotencyKey = idempotencyHash(`staff:${staffId}`, key);
-  const replay = await findBooking(idempotencyKey);
+  const requestHash = requestHashOf(input);
+  const replay = await findBooking({ idempotencyKey, requestHash });
   if (replay) return { ...(await readBooking(replay)), replayed: true };
 
   const customer = input.customerId
@@ -562,6 +594,7 @@ export const bookByStaff = async (
     booker: customer ? { customerId: customer.id } : { staffId },
     actor: { staffId },
     idempotencyKey,
+    requestHash,
     classId: input.classId,
     car: input.car,
     load: loadOf(input),
@@ -572,5 +605,5 @@ export const bookByStaff = async (
     autoRun: { autoRun: input.autoRun, durationMinutes: input.durationMinutes ?? null },
     legs,
   });
-  return { ...(await readBooking(booked)), replayed: false };
+  return { ...(await readBooking(booked)), replayed: booked.replayed };
 };

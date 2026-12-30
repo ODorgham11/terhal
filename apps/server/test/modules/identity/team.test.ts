@@ -1,5 +1,6 @@
 import { auditActions, type StaffPermission } from "@terhal/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inviteStaff } from "../../../src/modules/identity/application/staff-invitations";
 import { prisma } from "../../../src/platform/db/prisma";
 import { signedInAdmin } from "../../support/admins";
 import { resetDatabase } from "../../support/database";
@@ -650,5 +651,61 @@ describe("resetting a staff member's two-factor", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
     expect((await staffRow(karim.id)).totpSecret).toBeNull();
+  });
+});
+
+describe("invitations sent by someone who no longer manages the team", () => {
+  const invite = (agent: Agent, email: string) =>
+    agent.request("/v1/staff/invitations", {
+      method: "POST",
+      json: { email, permissions: ["team", "pricing"] },
+    });
+  const accept = (email: string) =>
+    createAgent(DASHBOARD_ORIGIN).request("/v1/staff/invitations/accept", {
+      method: "POST",
+      json: {
+        token: lastLinkTokenTo(email, "invite"),
+        firstName: "Second",
+        lastName: "Address",
+        password: STAFF_PASSWORD,
+      },
+    });
+
+  it.each([
+    ["suspended", (owner: Agent, id: string) => suspend(owner, id)],
+    ["deleted", (owner: Agent, id: string) => remove(owner, id)],
+    ["without `team`", (owner: Agent, id: string) => setPermissions(owner, id, ["trips"])],
+  ])("stop working once they're %s, and others' stay", async (_, takeAway) => {
+    const { agent: owner } = await signedInStaff("owner@terhal.co", ["team"]);
+    const { staff: mona, agent } = await signedInStaff("mona@terhal.co", ["team"]);
+    expect((await invite(agent, "mona.second@terhal.co")).status).toBe(201);
+    expect((await invite(owner, "new.hire@terhal.co")).status).toBe(201);
+
+    expect((await takeAway(owner, mona.id)).status).toBe(204);
+
+    const refused = await accept("mona.second@terhal.co");
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "INVITATION_INVALID" });
+    expect((await accept("new.hire@terhal.co")).status).toBeLessThan(300);
+    expect(
+      await prisma.auditLog.count({ where: { action: auditActions.STAFF_INVITATION_REVOKED } }),
+    ).toBe(1);
+  });
+
+  it("stay when a manager loses another permission", async () => {
+    const { agent: owner } = await signedInStaff("owner@terhal.co", ["team"]);
+    const { staff: mona, agent } = await signedInStaff("mona@terhal.co", ["team", "trips"]);
+    await invite(agent, "new.hire@terhal.co");
+    expect((await setPermissions(owner, mona.id, ["team"])).status).toBe(204);
+    expect((await accept("new.hire@terhal.co")).status).toBeLessThan(300);
+  });
+
+  it("can't be sent by a request still running when they were suspended", async () => {
+    const mona = await createStaff("mona@terhal.co", ["team"]);
+    await prisma.staff.update({ where: { id: mona.id }, data: { status: "SUSPENDED" } });
+    await expect(
+      inviteStaff({ email: "late@terhal.co", permissions: ["team"] }, mona.id, null),
+    ).rejects.toMatchObject({ code: "ACCOUNT_NOT_ACTIVE" });
+    expect(await prisma.staffInvitation.count()).toBe(0);
   });
 });

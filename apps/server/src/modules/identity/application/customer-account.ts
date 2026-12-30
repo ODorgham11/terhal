@@ -140,15 +140,18 @@ export const changeCustomerPassword = async (
   { currentPassword, newPassword }: ChangePassword,
   { customerId, sessionId }: { customerId: string; sessionId: string },
 ) => {
-  await checkPassword(customerId, currentPassword);
+  const checked = await checkPassword(customerId, currentPassword);
   const passwordHash = await hash(newPassword);
 
   await prisma.$transaction(async (tx) => {
     // A reset link asked for earlier would undo this, so it stops working too.
-    await tx.customer.update({
-      where: { id: customerId },
+    // Only over the password that was checked: a reset finished meanwhile wins, since it may be there to keep whoever
+    // knows the old one out.
+    const { count } = await tx.customer.updateMany({
+      where: { id: customerId, passwordHash: checked.passwordHash },
       data: { passwordHash, passwordResetHash: null, passwordResetExpiresAt: null },
     });
+    if (count === 0) throw wrongPassword();
     await revokeCustomerSessions(customerId, tx, sessionId);
   });
 };

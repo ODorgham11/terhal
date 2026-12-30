@@ -146,6 +146,8 @@ model Trip {
 
   // The booking request's Idempotency-Key, hashed together with the booker, so a retried request returns this trip.
   idempotencyKey String? @unique
+  // A hash of that request's details, so the same key sent with other details is refused instead of returning this trip.
+  requestHash    String?
 
   // The driver's report link, replaced when the driver changes. The token is an HMAC of the trip, its driver and this
   // random salt under a server key, so staff can show the link again; the database alone holds only its hash, which

@@ -47,7 +47,7 @@ import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/components/ui/Toast";
-import { call, staffApi, useErrorMessage } from "@/lib/api";
+import { call, isApiError, staffApi, useErrorMessage } from "@/lib/api";
 import { toLatinDigits } from "@/lib/digits";
 
 export function NewTrip({ customerId }: { customerId?: string }) {
@@ -106,6 +106,8 @@ function Booking({ customerId }: { customerId?: string }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A booking of this form that went through before its details changed, without the page hearing back.
+  const [earlier, setEarlier] = useState<string | null>(null);
 
   // The default brand is pre-selected once the brands arrive; Terhal (null) when none is the default.
   const chosenBrand =
@@ -194,6 +196,7 @@ function Booking({ customerId }: { customerId?: string }) {
     if (blocked || !pickup || !dropoff || !pickupAt) return;
     setBusy(true);
     setError(null);
+    setEarlier(null);
     try {
       const booked = await call(
         staffApi.trips.$post({
@@ -230,6 +233,9 @@ function Booking({ customerId }: { customerId?: string }) {
       toast.success(t("booked", { code: booked.trip.code }));
       router.push(`/trips/${booked.trip.id}`);
     } catch (failure) {
+      if (isApiError(failure) && failure.code === "ALREADY_BOOKED") {
+        setEarlier(failure.tripId ?? null);
+      }
       setError(errorMessage(failure));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
@@ -262,7 +268,15 @@ function Booking({ customerId }: { customerId?: string }) {
           </Button>
         </div>
       </header>
-      {error && <Alert tone="danger" title={error} />}
+      {error && (
+        <Alert tone="danger" title={error}>
+          {earlier && (
+            <Link href={`/trips/${earlier}`} className="font-medium underline">
+              {t("earlier")}
+            </Link>
+          )}
+        </Alert>
+      )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-5">

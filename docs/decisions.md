@@ -401,13 +401,16 @@ random token, made on assignment. Only the token's hash is stored, it expires se
 replaced when the driver changes. It sits in the URL fragment, so it never reaches server logs; the page sends it in a
 header. Staff send it on WhatsApp from the brand's number, or from their own phone with click-to-chat. The report locks for the driver once
 submitted; staff can still correct it.
+Cash on the report marks an unpaid trip paid; correcting it to 0 takes that payment back, so the trip counts as unpaid
+again, but never one staff recorded themselves (2026-12-30).
 
 ### The driver ledger (2026-11-21)
 
 `Driver.amountOwed` is what the company owes the driver (negative when the driver holds company cash). It's the running
 total of a `DriverTransaction` ledger, updated in the same transaction: trip fees (every driver), reimbursed
 expenses (every expense on a report is assumed paid by the driver), cash collected from customers, payouts and manual
-adjustments. Completing a trip writes its entries.
+adjustments. Completing a trip writes its entries. The driver's summary counts each completed trip once, by what its
+latest completion wrote (2026-12-30): a reopened trip's earlier entries stay in the ledger, cancelled by an adjustment.
 
 ### Office fees are report expenses (2026-11-21)
 
@@ -605,6 +608,9 @@ managers acting on each other at once can't leave nobody. Changes take effect on
   deleted staff member again is `ACCOUNT_DELETED` (deleting again changes nothing). The team list hides deleted staff
   unless asked for by status.
 - **Suspending and deleting also cancel a pending password reset link.**
+- **Suspending, deleting or taking `team` away revokes the invitations that person sent** and nobody has accepted
+  (2026-12-30): one sent to another address of theirs would let them back in. Someone else can invite the same people
+  again. Sending, resending and revoking also check inside their transaction that the sender still holds `team`.
 - **Resending an invitation** gives it a new link, valid for 7 more days, even when it had expired; the old link stops
   working (only its hash is stored, so it can't be sent again). The invitation list therefore includes expired ones.
 - **Every invitation is audited now**, from the dashboard too, under the staff member who sent it.
@@ -648,6 +654,9 @@ Choices made building booking, the lifecycle, price on request, assignment and l
 - **Idempotency.** The `Idempotency-Key` header (8 to 100 characters) is required for site and staff bookings alike. The
   stored key is a hash of the key with the booker behind the request (customer, guest session or staff member), so two
   bookers never collide; only the outbound leg carries it. A first booking answers 201, a replay 200 with the same trips.
+  The same key with other details is `409 ALREADY_BOOKED` with the `tripId` (2026-12-30): the booker changed something
+  after a booking whose answer they never got, and showing them the old trip as the new one could send a car on the wrong
+  day. The outbound keeps a hash of the request (`Trip.requestHash`) to compare with, since staff may edit the trip.
 - **The pending cap** counts a customer's pending trips, or a guest's across every session that confirmed the same
   contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.
