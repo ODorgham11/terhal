@@ -73,6 +73,7 @@ interface Booking {
   load: Load;
   clientName: string;
   clientPhone: string;
+  clientSecondPhone: string | null;
   notes: string | undefined;
   // Every leg is sent under it; null is Terhal, as on the site.
   brandId: string | null;
@@ -280,6 +281,7 @@ const create = async (
             classSnapshot: { nameEn: tripClass.nameEn, nameAr: tripClass.nameAr },
             clientName: booking.clientName,
             clientPhone: booking.clientPhone,
+            clientSecondPhone: booking.clientSecondPhone,
             pickupDate: plan.pickupDate,
             car: booking.car,
             ...booking.load,
@@ -362,6 +364,20 @@ export const readBooking = async ({
 // The key the trip stores: the client's Idempotency-Key, hashed with who sent it, so two bookers' keys never collide.
 const idempotencyHash = (scope: string, key: string) => hashToken(`${scope}:${key}`);
 
+// The passenger's other number: the one given, or the booker's own when the passenger is reached on the booker's phone.
+// Someone else riding doesn't get it, and neither does a second number that's the first one again.
+const secondPhoneOf = (
+  { clientPhone, clientSecondPhone }: Pick<BookTrip, "clientPhone" | "clientSecondPhone">,
+  booker: { phone: string; secondPhone?: string | null } | null,
+) => {
+  const first = clientPhone ?? booker?.phone;
+  const second =
+    clientSecondPhone === undefined && first === booker?.phone
+      ? booker?.secondPhone
+      : clientSecondPhone;
+  return second && second !== first ? second : null;
+};
+
 // What was asked for. The contract parses every request into the same field order, so equal requests hash the same.
 const requestHashOf = (input: BookTrip | StaffBookTrip) => hashToken(JSON.stringify(input));
 
@@ -410,7 +426,7 @@ export const bookOnline = async (
     "customerId" in booker
       ? await prisma.customer.findUniqueOrThrow({
           where: { id: booker.customerId },
-          select: { id: true, firstName: true, lastName: true, phone: true },
+          select: { id: true, firstName: true, lastName: true, phone: true, secondPhone: true },
         })
       : await prisma.guestSession.findUniqueOrThrow({
           where: { id: booker.guestSessionId },
@@ -492,6 +508,7 @@ export const bookOnline = async (
       load: loadOf(input),
       clientName: input.clientName ?? `${who.firstName} ${who.lastName}`,
       clientPhone: input.clientPhone ?? who.phone,
+      clientSecondPhone: secondPhoneOf(input, who),
       notes: input.notes,
       brandId: null,
       legs: legs.map((leg) => ({
@@ -531,7 +548,7 @@ export const bookByStaff = async (
   const customer = input.customerId
     ? await prisma.customer.findFirst({
         where: { id: input.customerId, status: "ACTIVE" },
-        select: { id: true, firstName: true, lastName: true, phone: true },
+        select: { id: true, firstName: true, lastName: true, phone: true, secondPhone: true },
       })
     : null;
   if (input.customerId && !customer) throw customerNotAvailable();
@@ -605,6 +622,7 @@ export const bookByStaff = async (
     load: loadOf(input),
     clientName,
     clientPhone,
+    clientSecondPhone: secondPhoneOf(input, customer),
     notes: input.notes,
     brandId: brand?.id ?? null,
     autoRun: { autoRun: input.autoRun, durationMinutes: input.durationMinutes ?? null },

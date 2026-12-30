@@ -95,6 +95,7 @@ export const tripWhere = ({
         { code: { contains: word, mode: "insensitive" as const } },
         { clientName: { contains: word, mode: "insensitive" as const } },
         { clientPhone: { contains: word } },
+        { clientSecondPhone: { contains: word } },
       ],
     })),
   };

@@ -98,6 +98,18 @@ export function RouteCard({ trip }: { trip: TripDetail }) {
           <a {...phoneLink(trip.clientPhone)} dir="ltr" className="text-primary hover:underline">
             {trip.clientPhone}
           </a>
+          {trip.clientSecondPhone && (
+            <>
+              {" · "}
+              <a
+                href={`tel:${trip.clientSecondPhone}`}
+                dir="ltr"
+                className="text-primary hover:underline"
+              >
+                {trip.clientSecondPhone}
+              </a>
+            </>
+          )}
         </span>
       </div>
       {trip.notes && (
@@ -458,6 +470,15 @@ export function AssignmentCard({
                 >
                   {trip.driver.phone}
                 </a>
+                {trip.driver.secondPhone && (
+                  <a
+                    href={`tel:${trip.driver.secondPhone}`}
+                    dir="ltr"
+                    className="text-start text-xs text-muted hover:underline"
+                  >
+                    {trip.driver.secondPhone}
+                  </a>
+                )}
               </div>
             </li>
           )}

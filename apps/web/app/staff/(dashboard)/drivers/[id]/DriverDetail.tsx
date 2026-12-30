@@ -237,6 +237,11 @@ function ProfileCard({ driver }: { driver: Driver }) {
         <InfoRow label={fields("phone")}>
           <Phone phone={driver.phone} />
         </InfoRow>
+        {driver.secondPhone && (
+          <InfoRow label={fields("secondPhone")}>
+            <Phone phone={driver.secondPhone} />
+          </InfoRow>
+        )}
         <InfoRow label={fields("licenseNumber")}>
           <span dir="ltr">{driver.licenseNumber ?? "—"}</span>
         </InfoRow>

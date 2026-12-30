@@ -465,6 +465,7 @@ const DriverTripBase = z.object({
   dropoff: TripPlace,
   clientName: z.string(),
   clientPhone: z.string(),
+  clientSecondPhone: z.string().nullable(),
   passengers: z.int(),
   largeLuggage: z.int(),
   mediumLuggage: z.int(),

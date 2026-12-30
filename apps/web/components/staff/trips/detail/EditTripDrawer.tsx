@@ -97,6 +97,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   });
   const [clientName, setClientName] = useState(trip.clientName);
   const [clientPhone, setClientPhone] = useState(trip.clientPhone);
+  const [clientSecondPhone, setClientSecondPhone] = useState(trip.clientSecondPhone ?? "");
   const [notes, setNotes] = useState(trip.notes ?? "");
   const [price, setPrice] = useState(trip.totalPrice ?? "");
   const [extraStops, setExtraStops] = useState(trip.extraStops);
@@ -131,6 +132,8 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
       if (load.smallLuggage !== trip.smallLuggage) update.smallLuggage = load.smallLuggage;
       if (clientName.trim() !== trip.clientName) update.clientName = clientName.trim();
       if (clientPhone.trim() !== trip.clientPhone) update.clientPhone = clientPhone.trim();
+      if ((clientSecondPhone || null) !== trip.clientSecondPhone)
+        update.clientSecondPhone = clientSecondPhone || null;
       if ((notes.trim() || null) !== trip.notes) update.notes = notes.trim() || null;
     }
     const typed = toLatinDigits(price).replace(/,/g, "").trim();
@@ -234,6 +237,14 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
                 autoComplete="off"
                 value={clientPhone}
                 onChange={setClientPhone}
+              />
+            </Field>
+            <Field label={fields("secondPhone")} optional className="sm:col-start-2">
+              <PhoneInput
+                countries="all"
+                autoComplete="off"
+                value={clientSecondPhone}
+                onChange={setClientSecondPhone}
               />
             </Field>
           </div>

@@ -275,6 +275,7 @@ const toDriverTripView = (
     },
     clientName: trip.clientName,
     clientPhone: trip.clientPhone,
+    clientSecondPhone: trip.clientSecondPhone,
     extraStops: trip.extraStops,
     passengers: trip.passengers,
     largeLuggage: trip.largeLuggage,

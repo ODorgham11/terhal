@@ -71,6 +71,23 @@ describe("creating and changing drivers", () => {
     });
   });
 
+  it("keeps a second phone that two drivers may share, finds them by it, and removes it", async () => {
+    const { agent } = await signedInStaff();
+    const second = "0100 999 8877";
+    const driver = await addDriver(agent, { secondPhone: second });
+    await addDriver(agent, { firstName: "Karim", phone: "01001234568", secondPhone: second });
+    await addDriver(agent, { firstName: "Hany", phone: "01001234569" });
+    expect(driver.secondPhone).toBe("+201009998877");
+
+    const found = await bodyOf<Page<Driver>>(await agent.request("/v1/staff/drivers?q=9998877"));
+    expect(found.data.map(({ firstName }) => firstName)).toEqual(["Karim", "Mahmoud"]);
+
+    const patch = (secondPhone: string | null) =>
+      agent.request(`/v1/staff/drivers/${driver.id}`, { method: "PATCH", json: { secondPhone } });
+    expect((await patch("12")).status).toBe(400);
+    expect(await bodyOf<Driver>(await patch(null))).toMatchObject({ secondPhone: null });
+  });
+
   it("requires the licence number and expiry of an internal driver", async () => {
     const { agent } = await signedInStaff();
     const response = await agent.request("/v1/staff/drivers", {

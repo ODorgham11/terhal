@@ -145,6 +145,11 @@ function Loaded({ customer, canBook }: { customer: CustomerDetail; canBook: bool
               <InfoRow label={fields("phone")}>
                 <Phone phone={customer.phone} />
               </InfoRow>
+              {customer.secondPhone && (
+                <InfoRow label={fields("secondPhone")}>
+                  <Phone phone={customer.secondPhone} />
+                </InfoRow>
+              )}
               <InfoRow label={t("language")}>{t(`languages.${customer.locale}`)}</InfoRow>
               <InfoRow label={t("emailVerified")}>
                 {customer.emailVerified ? common("yes") : common("no")}

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { toSiteTrip, toTrip, tripSelect } from "../../../src/modules/trips/application/shared";
 import { prisma } from "../../../src/platform/db/prisma";
 import { resetDatabase } from "../../support/database";
 import { SITE_ORIGIN, createAgent } from "../../support/http";
@@ -9,6 +10,7 @@ import {
   bookedTrip,
   booking,
   events,
+  fleet,
   json,
   pickupIn,
   pins,
@@ -36,6 +38,100 @@ const problem = (response: Response) =>
     tripId?: string;
     errors?: unknown[];
   }>(response);
+
+describe("the passenger's second phone", () => {
+  let world: TripWorld;
+  beforeEach(async () => {
+    world = await tripWorld();
+  });
+  const second = "+201009998877";
+  const stored = async (id: string) =>
+    (await prisma.trip.findUniqueOrThrow({ where: { id } })).clientSecondPhone;
+
+  it("is the customer's own when they ride, on both legs, and nobody's when someone else does", async () => {
+    const { agent } = await signedInCustomer();
+    const saved = await agent.request("/v1/site/account", {
+      method: "PATCH",
+      json: { secondPhone: "0100 999 8877" },
+    });
+    expect(await json(saved)).toMatchObject({ secondPhone: second });
+    // Staff find the customer by it.
+    expect(await prisma.customer.count({ where: { search: { contains: "9998877" } } })).toBe(1);
+
+    const mine = await json<Booked>(
+      await book(
+        agent,
+        booking(world, {
+          return: { pickupDate: pickupIn(72).toISOString(), expectedPrice: "1400.00" },
+        }),
+      ),
+    );
+    expect(await stored(mine.trip.id)).toBe(second);
+    expect(await stored(mine.returnTrip?.id ?? "")).toBe(second);
+
+    const theirs = await json<Booked>(
+      await book(agent, booking(world, { clientName: "Sara Ali", clientPhone: "01005556667" })),
+    );
+    expect(await stored(theirs.trip.id)).toBeNull();
+
+    const removed = await agent.request("/v1/site/account", {
+      method: "PATCH",
+      json: { secondPhone: null },
+    });
+    expect(await json(removed)).toMatchObject({ secondPhone: null });
+  });
+
+  it("is set, found, changed and removed by staff for a client without an account", async () => {
+    const { agent } = await tripsStaff();
+    const { trip } = await json<Booked>(
+      await staffBook(agent, {
+        ...booking(world),
+        clientName: "Sara Ali",
+        clientPhone: "01005556667",
+        clientSecondPhone: "01009998877",
+      }),
+    );
+    expect(trip).toMatchObject({ clientPhone: "+201005556667", clientSecondPhone: second });
+    const found = await json<{ data: unknown[] }>(await agent.request("/v1/staff/trips?q=9998877"));
+    expect(found.data).toHaveLength(1);
+
+    // The driver sees it, but the site never shows a driver's own second number.
+    const { driver, vehicle } = await fleet();
+    await prisma.driver.update({
+      where: { id: driver.id },
+      data: { secondPhone: "+201090000001" },
+    });
+    await act(agent, trip.id, "confirm");
+    await agent.request(`/v1/staff/trips/${trip.id}/assignment`, {
+      method: "PUT",
+      json: { driverId: driver.id, vehicleId: vehicle.id },
+    });
+    const row = await prisma.trip.findUniqueOrThrow({ where: { id: trip.id }, select: tripSelect });
+    expect(toTrip(row).driver).toMatchObject({ secondPhone: "+201090000001" });
+    expect(JSON.stringify(toSiteTrip(row))).not.toContain("+201090000001");
+
+    const patch = (clientSecondPhone: string | null) =>
+      agent.request(`/v1/staff/trips/${trip.id}`, { method: "PATCH", json: { clientSecondPhone } });
+    expect(await json(await patch("+201112223334"))).toMatchObject({
+      clientSecondPhone: "+201112223334",
+    });
+    expect((await patch("12")).status).toBe(400);
+    expect(await json(await patch(null))).toMatchObject({ clientSecondPhone: null });
+  });
+
+  it("isn't the first number again", async () => {
+    const { agent } = await tripsStaff();
+    const { trip } = await json<Booked>(
+      await staffBook(agent, {
+        ...booking(world),
+        clientName: "Sara Ali",
+        clientPhone: "01005556667",
+        clientSecondPhone: "+201005556667",
+      }),
+    );
+    expect(trip).toMatchObject({ clientSecondPhone: null });
+  });
+});
 
 describe("booking on the site", () => {
   let world: TripWorld;

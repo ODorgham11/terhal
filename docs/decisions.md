@@ -401,6 +401,7 @@ random token, made on assignment. Only the token's hash is stored, it expires se
 replaced when the driver changes. It sits in the URL fragment, so it never reaches server logs; the page sends it in a
 header. Staff send it on WhatsApp from the brand's number, or from their own phone with click-to-chat. The report locks for the driver once
 submitted; staff can still correct it.
+A trip can carry a second number for its passenger (below), and the driver's page then offers to call either.
 Cash on the report marks an unpaid trip paid; correcting it to 0 takes that payment back, so the trip counts as unpaid
 again, but never one staff recorded themselves (2026-12-30).
 
@@ -661,6 +662,12 @@ Choices made building booking, the lifecycle, price on request, assignment and l
   for each other instead of deadlocking (2026-12-30). What was read before the locks is checked again after them: a leg
   staff unlinked meanwhile is another booking, and a background job skips a trip that was moved, unassigned or switched
   off since it was listed. A proposed price can't be accepted from the pickup time on, even before the job runs.
+- **A second phone number** (2026-12-30, Khaled's request) for drivers, customers and a trip's passenger. It's optional and
+  only for calling: never verified, never used to sign in, and no message goes to it. Customers set their own from their
+  account, without a code; staff set a driver's, and a trip's when booking or editing it, which covers clients who book by
+  phone without an account. A booking takes the customer's own second number only while the passenger is reached on the
+  customer's phone, so someone else riding doesn't get it. It isn't unique (two drivers may share a relative's), search
+  finds it, and customers never see a driver's.
 - **The pending cap** counts a customer's pending trips, or a guest's across every session that confirmed the same
   contact, both legs of a return included. Bookings by one booker are serialized with a transaction-level advisory lock (fine
   behind the pooler), so simultaneous ones can't pass it together.

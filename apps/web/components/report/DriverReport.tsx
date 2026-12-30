@@ -434,6 +434,14 @@ function TripCard({ trip, contact = false }: { trip: DriverRunTrip; contact?: bo
           )}
         </Button>
       )}
+      {contact && trip.clientSecondPhone && (
+        <Button asChild variant="secondary" size="lg">
+          <a href={`tel:${trip.clientSecondPhone}`}>
+            <IconPhone aria-hidden className="size-5 text-success" stroke={1.75} />
+            {t("callSecond", { name: firstName })}
+          </a>
+        </Button>
+      )}
 
       {trip.notes && (
         <div className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3">

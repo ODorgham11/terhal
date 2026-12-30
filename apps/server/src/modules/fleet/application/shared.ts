@@ -178,6 +178,7 @@ export const driverSelect = {
   firstName: true,
   lastName: true,
   phone: true,
+  secondPhone: true,
   licenseNumber: true,
   licenseExpiresAt: true,
   nationalId: true,

@@ -49,6 +49,7 @@ export const listDrivers = async ({
         "firstName",
         "lastName",
         "phone",
+        "secondPhone",
         "licenseNumber",
         "nationalId",
       ]),

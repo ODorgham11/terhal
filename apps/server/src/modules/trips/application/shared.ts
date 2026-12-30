@@ -140,6 +140,7 @@ export const tripSelect = {
   totalPrice: true,
   clientName: true,
   clientPhone: true,
+  clientSecondPhone: true,
   classId: true,
   classSnapshot: true,
   car: true,
@@ -175,7 +176,9 @@ export const tripSelect = {
   customer: person,
   guestSession: { select: { ...person.select, verifyBy: true } },
   staff: person,
-  driver: { select: { id: true, firstName: true, lastName: true, phone: true } },
+  driver: {
+    select: { id: true, firstName: true, lastName: true, phone: true, secondPhone: true },
+  },
   vehicle: {
     select: { id: true, make: true, model: true, color: true, plateNumber: true, body: true },
   },
@@ -202,6 +205,7 @@ const commonFields = (row: TripRow) => ({
   extras: toExtras(row),
   clientName: row.clientName,
   clientPhone: row.clientPhone,
+  clientSecondPhone: row.clientSecondPhone,
   class: classOf(row),
   car: row.car,
   passengers: row.passengers,

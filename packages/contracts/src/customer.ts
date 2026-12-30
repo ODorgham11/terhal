@@ -34,6 +34,9 @@ export const Customer = z
     firstName: z.string(),
     lastName: z.string(),
     phone: z.string(),
+    secondPhone: z.string().nullable().meta({
+      description: "Another number to call them on. Never verified; nothing is sent to it.",
+    }),
     email: z.string(),
     status: CustomerStatus,
     locale: Locale,
@@ -134,11 +137,12 @@ export const GuestVerify = z.object({ code: VerificationCode }).meta({ id: "Gues
 
 // A signed in customer's own account. Staff and admins can't edit these details: customers own them.
 
-// Their name and language. Only what's sent changes.
+// Their name, second phone and language. The second phone needs no code: it's only for calling. Only what's sent changes.
 export const UpdateCustomerAccount = z
   .object({
     firstName: Name("First name").optional(),
     lastName: Name("Last name").optional(),
+    secondPhone: Phone.nullable().optional().meta({ description: "Null removes it." }),
     locale: Locale.optional(),
   })
   .meta({ id: "UpdateCustomerAccount" });
