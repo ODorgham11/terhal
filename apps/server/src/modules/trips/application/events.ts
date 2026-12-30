@@ -73,6 +73,7 @@ export type TripFields = Partial<
     | "extraStops"
     | "clientName"
     | "clientPhone"
+    | "clientSecondPhone"
     | "classId"
     | "classSnapshot"
     | "car"

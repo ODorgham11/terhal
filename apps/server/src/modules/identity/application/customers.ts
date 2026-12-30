@@ -10,6 +10,7 @@ export const toCustomerResponse = (customer: Customer): CustomerResponse => ({
   firstName: customer.firstName,
   lastName: customer.lastName,
   phone: customer.phone,
+  secondPhone: customer.secondPhone,
   email: customer.email,
   status: customer.status,
   locale: customer.locale,

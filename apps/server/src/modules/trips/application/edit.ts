@@ -40,6 +40,7 @@ export const updateTrip = async (id: string, staffId: string, input: UpdateTrip)
     notes: input.notes,
     clientName: input.clientName,
     clientPhone: input.clientPhone,
+    clientSecondPhone: input.clientSecondPhone,
     totalPrice: input.totalPrice,
     extraStops: input.extraStops,
     paymentMethod: input.paymentMethod,

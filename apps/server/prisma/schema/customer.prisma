@@ -19,11 +19,14 @@ model Customer {
   // Not unique on their own: only a verified email or phone belongs to one customer (Customer_verified_email and
   // Customer_verified_phone), so a typo or someone else's number never blocks its owner from signing up.
   phone     String
+  // Another number to reach them on, for staff and drivers to call. Only typed: never verified, never used to sign in and
+  // nothing is sent to it.
+  secondPhone String?
   email     String
   status    CustomerStatus @default(UNVERIFIED)
   locale    Locale         @default(ar)
 
-  // Name, phone and email normalized for search (search_normalize), kept up to date by a trigger. Never written by the
+  // Name, both phones and email normalized for search (search_normalize), kept up to date by a trigger. Never written by the
   // app.
   search String @default("")
 

@@ -19,6 +19,9 @@ const secrets = [
   "code",
   "email",
   "phone",
+  "secondPhone",
+  "clientPhone",
+  "clientSecondPhone",
 ];
 
 // A Prisma validation error's message prints the query's arguments, which can hold an email, a phone number or a hash

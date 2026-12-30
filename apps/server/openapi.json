@@ -824,6 +824,13 @@
           "phone": {
             "type": "string"
           },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Another number to call them on. Never verified; nothing is sent to it."
+          },
           "email": {
             "type": "string"
           },
@@ -900,6 +907,7 @@
           "firstName",
           "lastName",
           "phone",
+          "secondPhone",
           "email",
           "status",
           "locale",
@@ -931,6 +939,13 @@
           "phone": {
             "type": "string"
           },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Another number to call them on. Never verified; nothing is sent to it."
+          },
           "email": {
             "type": "string"
           },
@@ -1007,6 +1022,7 @@
           "firstName",
           "lastName",
           "phone",
+          "secondPhone",
           "email",
           "status",
           "locale",
@@ -1607,6 +1623,13 @@
           "phone": {
             "type": "string"
           },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Another number to call them on. Never verified; nothing is sent to it."
+          },
           "email": {
             "type": "string"
           },
@@ -1635,6 +1658,7 @@
           "firstName",
           "lastName",
           "phone",
+          "secondPhone",
           "email",
           "status",
           "locale",
@@ -1795,6 +1819,14 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 50
+          },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+201001234567",
+            "description": "Null removes it."
           },
           "locale": {
             "$ref": "#/components/schemas/Locale"
@@ -1990,6 +2022,13 @@
           "phone": {
             "type": "string"
           },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Another number to call them on."
+          },
           "licenseNumber": {
             "type": [
               "string",
@@ -2052,6 +2091,7 @@
           "firstName",
           "lastName",
           "phone",
+          "secondPhone",
           "licenseNumber",
           "licenseExpiresAt",
           "licenseExpiresSoon",
@@ -2102,6 +2142,13 @@
           },
           "phone": {
             "type": "string",
+            "example": "+201001234567"
+          },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
             "example": "+201001234567"
           },
           "licenseNumber": {
@@ -2167,6 +2214,13 @@
           },
           "phone": {
             "type": "string",
+            "example": "+201001234567"
+          },
+          "secondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
             "example": "+201001234567"
           },
           "licenseNumber": {
@@ -5050,6 +5104,12 @@
           "clientPhone": {
             "type": "string"
           },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "class": {
             "$ref": "#/components/schemas/TripClassSnapshot"
           },
@@ -5175,6 +5235,7 @@
           "extras",
           "clientName",
           "clientPhone",
+          "clientSecondPhone",
           "class",
           "car",
           "passengers",
@@ -5315,6 +5376,14 @@
             "type": "string",
             "example": "+201001234567",
             "description": "The passenger's phone. Defaults to the booker's."
+          },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+201001234567",
+            "description": "Another number to reach the passenger on. Left out, the customer's own second number when the passenger's phone is theirs."
           },
           "notes": {
             "type": "string",
@@ -5560,6 +5629,12 @@
           "clientPhone": {
             "type": "string"
           },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "class": {
             "$ref": "#/components/schemas/TripClassSnapshot"
           },
@@ -5639,13 +5714,20 @@
               },
               "phone": {
                 "type": "string"
+              },
+              "secondPhone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "firstName",
               "lastName",
-              "phone"
+              "phone",
+              "secondPhone"
             ]
           },
           "vehicle": {
@@ -5743,6 +5825,7 @@
           "extras",
           "clientName",
           "clientPhone",
+          "clientSecondPhone",
           "class",
           "car",
           "passengers",
@@ -5895,6 +5978,14 @@
             "type": "string",
             "example": "+201001234567",
             "description": "The passenger's phone. Defaults to the booker's."
+          },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+201001234567",
+            "description": "Another number to reach the passenger on. Left out, the customer's own second number when the passenger's phone is theirs."
           },
           "notes": {
             "type": "string",
@@ -6179,6 +6270,12 @@
           "clientPhone": {
             "type": "string"
           },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "class": {
             "$ref": "#/components/schemas/TripClassSnapshot"
           },
@@ -6258,13 +6355,20 @@
               },
               "phone": {
                 "type": "string"
+              },
+              "secondPhone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
               "firstName",
               "lastName",
-              "phone"
+              "phone",
+              "secondPhone"
             ]
           },
           "vehicle": {
@@ -6433,6 +6537,7 @@
           "extras",
           "clientName",
           "clientPhone",
+          "clientSecondPhone",
           "class",
           "car",
           "passengers",
@@ -6788,6 +6893,13 @@
           },
           "clientPhone": {
             "type": "string",
+            "example": "+201001234567"
+          },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
             "example": "+201001234567"
           },
           "totalPrice": {
@@ -7167,6 +7279,12 @@
           "clientPhone": {
             "type": "string"
           },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "passengers": {
             "type": "integer"
           },
@@ -7469,6 +7587,7 @@
           "dropoff",
           "clientName",
           "clientPhone",
+          "clientSecondPhone",
           "passengers",
           "largeLuggage",
           "mediumLuggage",
@@ -7524,6 +7643,12 @@
           },
           "clientPhone": {
             "type": "string"
+          },
+          "clientSecondPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "passengers": {
             "type": "integer"
@@ -7792,6 +7917,7 @@
           "dropoff",
           "clientName",
           "clientPhone",
+          "clientSecondPhone",
           "passengers",
           "largeLuggage",
           "mediumLuggage",

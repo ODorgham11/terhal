@@ -158,6 +158,10 @@ const bookingFields = {
   clientPhone: Phone.optional().meta({
     description: "The passenger's phone. Defaults to the booker's.",
   }),
+  clientSecondPhone: Phone.nullable().optional().meta({
+    description:
+      "Another number to reach the passenger on. Left out, the customer's own second number when the passenger's phone is theirs.",
+  }),
   notes: Notes.optional(),
 };
 
@@ -267,6 +271,7 @@ const tripFields = {
   }),
   clientName: z.string(),
   clientPhone: z.string(),
+  clientSecondPhone: z.string().nullable(),
   class: TripClassSnapshot,
   car: CarBody,
   passengers: z.int(),
@@ -338,7 +343,13 @@ export const Trip = z
     source: z.enum(["CUSTOMER", "STAFF"]),
     booker: TripBooker,
     driver: z
-      .object({ id: z.string(), firstName: z.string(), lastName: z.string(), phone: z.string() })
+      .object({
+        id: z.string(),
+        firstName: z.string(),
+        lastName: z.string(),
+        phone: z.string(),
+        secondPhone: z.string().nullable(),
+      })
       .nullable(),
     vehicle: z
       .object({
@@ -564,6 +575,7 @@ export const UpdateTrip = z
     notes: Notes.nullable().optional(),
     clientName: PassengerName.optional(),
     clientPhone: Phone.optional(),
+    clientSecondPhone: Phone.nullable().optional(),
     totalPrice: Price.optional().meta({ description: "Editable until the trip is completed." }),
     extraStops: ExtraStops.optional().meta({
       description: "Extra pickup points as booked; a driver's report has the final count.",

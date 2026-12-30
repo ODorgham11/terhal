@@ -13,6 +13,7 @@ import {
   EXTRA_STOPS_MAX,
   extrasOf,
   fitsCar,
+  Phone,
   type CarBody,
   type CustomerDetail,
 } from "@terhal/contracts";
@@ -77,6 +78,7 @@ function Booking({ customerId }: { customerId?: string }) {
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
+  const [clientSecondPhone, setClientSecondPhone] = useState("");
   const [pickup, setPickup] = useState<Place | null>(null);
   const [dropoff, setDropoff] = useState<Place | null>(null);
   const tomorrow = cairoParts(new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -131,6 +133,7 @@ function Booking({ customerId }: { customerId?: string }) {
     setCustomer(picked);
     setClientName(picked ? `${picked.firstName} ${picked.lastName}` : "");
     setClientPhone(picked?.phone ?? "");
+    setClientSecondPhone(picked?.secondPhone ?? "");
   }
 
   const pins = pickup && dropoff ? { pickup: pickup.pin, dropoff: dropoff.pin } : null;
@@ -177,6 +180,7 @@ function Booking({ customerId }: { customerId?: string }) {
     customer: booker === "customer" && !customer,
     clientName: clientName.trim().length < 2,
     clientPhone: clientPhone.trim().length < 8,
+    clientSecondPhone: clientSecondPhone !== "" && !Phone.safeParse(clientSecondPhone).success,
     pickup: !pickup,
     dropoff: !dropoff,
     when: !pickupAt || (inPast && !backdated),
@@ -210,6 +214,7 @@ function Booking({ customerId }: { customerId?: string }) {
             ...load,
             clientName: clientName.trim(),
             clientPhone: clientPhone.trim(),
+            clientSecondPhone: clientSecondPhone || null,
             ...(notes.trim() && { notes: notes.trim() }),
             ...(booker === "customer" && customer && { customerId: customer.id }),
             ...(cleanPrice(price) && { totalPrice: Number(cleanPrice(price)).toFixed(2) }),
@@ -345,6 +350,19 @@ function Booking({ customerId }: { customerId?: string }) {
                       autoComplete="off"
                       value={clientPhone}
                       onChange={setClientPhone}
+                    />
+                  </Field>
+                  <Field
+                    label={fields("secondPhone")}
+                    optional
+                    error={show(problems.clientSecondPhone) ? t("errors.clientPhone") : undefined}
+                    className="sm:col-start-2"
+                  >
+                    <PhoneInput
+                      countries="all"
+                      autoComplete="off"
+                      value={clientSecondPhone}
+                      onChange={setClientSecondPhone}
                     />
                   </Field>
                 </div>

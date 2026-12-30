@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { z } from "zod";
-import { CreateDriver, type Driver } from "@terhal/contracts";
+import { CreateDriver, Phone, type Driver } from "@terhal/contracts";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Drawer, DrawerClose, DrawerContent } from "@/components/ui/Drawer";
@@ -34,6 +34,7 @@ const DriverForm = z
     firstName: CreateDriver.shape.firstName,
     lastName: CreateDriver.shape.lastName,
     phone: CreateDriver.shape.phone,
+    secondPhone: z.union([z.literal(""), Phone]),
     licenseNumber: z.string().trim().max(50, "Licence number must contain 50 characters at most."),
     licenseExpiresAt: z.string(),
     nationalId: CreateDriver.shape.nationalId,
@@ -115,6 +116,7 @@ function DriverFields({
       firstName: driver?.firstName ?? "",
       lastName: driver?.lastName ?? "",
       phone: driver?.phone ?? "",
+      secondPhone: driver?.secondPhone ?? "",
       licenseNumber: driver?.licenseNumber ?? "",
       licenseExpiresAt: driver?.licenseExpiresAt ?? "",
       nationalId: driver?.nationalId ?? undefined,
@@ -140,10 +142,12 @@ function DriverFields({
         licenseExpiresAt,
         nationalId,
         notes,
+        secondPhone,
         ...values
       }) => {
         const json = {
           ...values,
+          secondPhone: secondPhone || null,
           licenseNumber: licenseNumber || null,
           licenseExpiresAt: licenseExpiresAt || null,
           nationalId: nationalId ?? null,
@@ -172,13 +176,22 @@ function DriverFields({
           <Input autoComplete="off" {...form.register("lastName")} />
         </FormField>
       </div>
-      <FormField name="phone" label={fields("phone")}>
-        <Controller
-          control={form.control}
-          name="phone"
-          render={({ field }) => <PhoneInput {...field} autoComplete="off" />}
-        />
-      </FormField>
+      <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+        <FormField name="phone" label={fields("phone")}>
+          <Controller
+            control={form.control}
+            name="phone"
+            render={({ field }) => <PhoneInput {...field} autoComplete="off" />}
+          />
+        </FormField>
+        <FormField name="secondPhone" label={fields("secondPhone")} optional>
+          <Controller
+            control={form.control}
+            name="secondPhone"
+            render={({ field }) => <PhoneInput {...field} autoComplete="off" />}
+          />
+        </FormField>
+      </div>
       <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
         <FormField
           name="licenseNumber"

@@ -115,6 +115,8 @@ model Trip {
 
   clientName    String
   clientPhone   String
+  // Another number for the driver and staff to reach the passenger on.
+  clientSecondPhone String?
   pickupDate    DateTime
   smallLuggage  Int
   mediumLuggage Int

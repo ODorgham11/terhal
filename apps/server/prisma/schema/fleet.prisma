@@ -59,6 +59,8 @@ model Driver {
   firstName String
   lastName  String
   phone     String @unique
+  // Another number to call them on, e.g. a relative's, so two drivers may share it. Messages only go to `phone`.
+  secondPhone String?
 
   // What the company owes the driver, negative when the driver holds company cash. The running total of the driver's
   // ledger, kept by a trigger and never written directly (Driver_amount_owed_from_ledger).

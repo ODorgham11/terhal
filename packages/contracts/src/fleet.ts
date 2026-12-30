@@ -65,6 +65,7 @@ export const Driver = z
     firstName: z.string(),
     lastName: z.string(),
     phone: z.string(),
+    secondPhone: z.string().nullable().meta({ description: "Another number to call them on." }),
     // Required for new drivers; empty only on rows from before it was.
     licenseNumber: z.string().nullable(),
     licenseExpiresAt: z.iso.date().nullable(),
@@ -98,6 +99,7 @@ const DriverFields = {
   firstName: Name("First name"),
   lastName: Name("Last name"),
   phone: Phone,
+  secondPhone: Phone.nullable(),
   // Both required for an internal driver, optional for an external one (Driver_internal_license).
   licenseNumber: Text("Licence number", 50).nullable(),
   licenseExpiresAt: z.iso.date({ error: "Licence expiry must be a date (YYYY-MM-DD)." }).nullable(),
@@ -112,6 +114,7 @@ const DriverFields = {
 export const CreateDriver = z
   .object({
     ...DriverFields,
+    secondPhone: DriverFields.secondPhone.optional(),
     licenseNumber: DriverFields.licenseNumber.optional(),
     licenseExpiresAt: DriverFields.licenseExpiresAt.optional(),
     nationalId: DriverFields.nationalId.optional(),
@@ -147,7 +150,7 @@ export type UpdateDriver = z.output<typeof UpdateDriver>;
 
 export const ListDrivers = z.object({
   ...PageQuery,
-  // Name, phone, licence number or national ID.
+  // Name, either phone, licence number or national ID.
   q: Search.optional(),
   external: Flag("External").optional(),
   officeId: Id("Office").optional(),

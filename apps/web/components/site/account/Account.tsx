@@ -220,6 +220,66 @@ function EditName({ customer }: { customer: Customer }) {
   );
 }
 
+// --- The second number: only for calling, so it's saved without a code ---
+
+function EditSecondPhone({ customer }: { customer: Customer }) {
+  const t = useTranslations("site.account");
+  const fields = useTranslations("common.fields");
+  const errorMessage = useErrorMessage();
+  const saved = useSaved();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const invalid = value !== "" && !Phone.safeParse(value).success;
+
+  const save = async () => {
+    setTried(true);
+    if (invalid) return;
+    setBusy(true);
+    try {
+      saved(await call(siteApi.account.$patch({ json: { secondPhone: value || null } })));
+      toast.success(t(value ? "secondSaved" : "secondRemoved"));
+      setOpen(false);
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setValue(customer.secondPhone ?? "");
+          setTried(false);
+          setOpen(true);
+        }}
+      >
+        {t(customer.secondPhone ? "change" : "add")}
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("secondTitle")}
+        description={t("secondBody")}
+        submit={t("save")}
+        busy={busy}
+        onSubmit={() => void save()}
+      >
+        <Field
+          label={fields("secondPhone")}
+          error={tried && invalid ? t("phoneInvalid") : undefined}
+        >
+          <PhoneInput value={value} onChange={setValue} countries="all" autoComplete="off" />
+        </Field>
+      </FormDialog>
+    </>
+  );
+}
+
 // --- WhatsApp number or email: the new one and the password, then the code sent to it ---
 
 function ChangeContact({ kind, customer }: { kind: "phone" | "email"; customer: Customer }) {
@@ -473,6 +533,7 @@ function LanguageButton() {
 
 function AccountDetails({ customer }: { customer: Customer }) {
   const t = useTranslations("site.account");
+  const fields = useTranslations("common.fields");
   const whatsapp = useWhatsApp();
   const locale = useLocale() as Locale;
   const errorMessage = useErrorMessage();
@@ -509,6 +570,17 @@ function AccountDetails({ customer }: { customer: Customer }) {
         >
           <span dir="ltr">{displayPhone(customer.phone)}</span>
           {whatsapp && <Verified verified={customer.phoneVerified} />}
+        </Row>
+        <Row
+          icon={IconPhone}
+          label={fields("secondPhone")}
+          action={<EditSecondPhone customer={customer} />}
+        >
+          {customer.secondPhone ? (
+            <span dir="ltr">{displayPhone(customer.secondPhone)}</span>
+          ) : (
+            <span className="text-muted">{t("secondNone")}</span>
+          )}
         </Row>
         <Row
           icon={IconMail}
