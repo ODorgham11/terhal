@@ -63,7 +63,14 @@ export const isAssigned = (trip: TripFacts) =>
 
 const none: Planned = { booker: null, staff: null };
 
-const forEvent = (event: EventNotice, trip: TripFacts): Planned => {
+// The pickup time an edit moved the trip from, as its event recorded it; null when it didn't touch the time.
+export const previousPickup = (event: EventNotice): string | null => {
+  const changes = event.data?.changes as { pickupDate?: { before?: unknown } } | undefined;
+  const before = changes?.pickupDate?.before;
+  return typeof before === "string" ? before : null;
+};
+
+const forEvent = (event: EventNotice, trip: TripFacts, now: Date): Planned => {
   switch (event.action) {
     // Staff hear of bookings made on the site, and of any booking still without a price (a staff member's booking for
     // a customer, too: the rest of the team may price it).
@@ -104,8 +111,13 @@ const forEvent = (event: EventNotice, trip: TripFacts): Planned => {
       return { booker: "TRIP_COMPLETED", staff: null };
     case tripEventActions.REPORT_SUBMITTED:
       return { booker: null, staff: "REPORT_SUBMITTED" };
-    // Nobody is told of these. A changed pickup, an unassignment or a start moves the reminders instead.
+    // A new pickup time, unless it's already past (staff correcting the record). Other edits tell nobody.
     case tripEventActions.UPDATED:
+      return {
+        booker: previousPickup(event) && trip.pickupDate > now ? "PICKUP_CHANGED" : null,
+        staff: null,
+      };
+    // Nobody is told of these. An unassignment or a start moves the reminders instead.
     case tripEventActions.UNASSIGNED:
     case tripEventActions.STARTED:
     case tripEventActions.START_UNDONE:
@@ -122,8 +134,8 @@ const forEvent = (event: EventNotice, trip: TripFacts): Planned => {
   }
 };
 
-export const planNotifications = (event: EventNotice, trip: TripFacts): Planned => {
-  const planned = forEvent(event, trip);
+export const planNotifications = (event: EventNotice, trip: TripFacts, now: Date): Planned => {
+  const planned = forEvent(event, trip, now);
   return trip.booker === "staff" ? { ...planned, booker: null } : planned;
 };
 

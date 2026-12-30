@@ -61,6 +61,16 @@ describe("notification templates (N5)", () => {
     expect(html).toContain('<html lang="en" dir="ltr">');
   });
 
+  it("give a moved pickup's new and previous times, in both languages", () => {
+    const moved = { ...data, previousPickupAt: "2026-11-30T16:00:00.000Z" };
+    const en = renderNotification("PICKUP_CHANGED", "en", moved).body;
+    expect(en).toContain("New time: Tuesday, 1 December 2026 at 10:30.");
+    expect(en).toContain("Previous time: Monday, 30 November 2026 at 18:00.");
+    const ar = renderNotification("PICKUP_CHANGED", "ar", moved).body;
+    expect(ar).toContain(`الموعد الجديد: ${formatPickup(moved.pickupAt, "ar")}.`);
+    expect(ar).toContain(`الموعد السابق: ${formatPickup(moved.previousPickupAt, "ar")}.`);
+  });
+
   it("write times and prices in Arabic with the digits the site shows", () => {
     expect(formatPickup(data.pickupAt, "ar")).toMatch(/10:30/);
     const received = renderNotification("BOOKING_RECEIVED", "ar", { ...data, price: "1850.00" });

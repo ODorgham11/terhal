@@ -19,6 +19,8 @@ enum NotificationKind {
   BOOKED_BY_STAFF
   TRIP_CONFIRMED
   DRIVER_ASSIGNED
+  // Staff moved the pickup to another time.
+  PICKUP_CHANGED
   TRIP_REMINDER
   PRICE_PROPOSED
   PRICE_REMINDER

@@ -1,6 +1,6 @@
 import type { TripEventAction } from "@terhal/contracts";
 import { markChanged } from "../../../platform/jobs/gate";
-import { planNotifications, type EventActor } from "../domain/rules";
+import { planNotifications, previousPickup, type EventActor } from "../domain/rules";
 import { OUTBOX_SIGNAL } from "./outbox";
 import { syncReminders } from "./reminders";
 import { loadTrip, type Db } from "./trips";
@@ -28,12 +28,17 @@ export const notifyTripEvent = async (db: Db, event: TripEventNotice, now = new 
   const trip = await loadTrip(db, event.tripId);
   if (!trip) return;
 
-  const planned = planNotifications(event, trip.facts);
+  const planned = planNotifications(event, trip.facts, now);
   if (planned.booker || planned.staff) {
     await writeNotifications(db, {
       trip,
       planned,
-      data: { ...trip.data, reason: text(event.data?.reason), note: text(event.data?.note) },
+      data: {
+        ...trip.data,
+        reason: text(event.data?.reason),
+        note: text(event.data?.note),
+        previousPickupAt: previousPickup(event),
+      },
       // Completing a trip again after a reopen (T8 a) doesn't thank the booker twice.
       cause: (kind) =>
         kind === "TRIP_COMPLETED" ? `trip.${trip.id}.completed` : `event.${event.id}`,

@@ -1,7 +1,7 @@
 import { tripEventActions as a } from "@terhal/contracts";
 import { describe, expect, it } from "vitest";
 import {
-  planNotifications,
+  planNotifications as plan,
   reminderDue,
   reminderSchedule,
   reminderStillDue,
@@ -23,6 +23,9 @@ const trip = (overrides: Partial<TripFacts> = {}): TripFacts => ({
   hasOffice: false,
   ...overrides,
 });
+
+const planNotifications = (event: Parameters<typeof plan>[0], facts: TripFacts) =>
+  plan(event, facts, now);
 
 const customer = { customerId: "c1" };
 const guest = { guestSessionId: "g1" };
@@ -101,6 +104,19 @@ describe("who is told what (N1)", () => {
         cancelled,
       ).staff,
     ).toBeNull();
+  });
+
+  it("emails the booker a pickup staff moved, but no other edit, nor one moved into the past", () => {
+    const moved = {
+      action: a.UPDATED,
+      actor: staff,
+      data: { changes: { pickupDate: { before: "2026-12-02T10:00:00.000Z", after: "x" } } },
+    };
+    expect(planNotifications(moved, trip())).toEqual({ booker: "PICKUP_CHANGED", staff: null });
+    expect(planNotifications(moved, trip({ booker: "staff" })).booker).toBeNull();
+    expect(planNotifications(moved, trip({ pickupDate: now })).booker).toBeNull();
+    const notes = { ...moved, data: { changes: { notes: { before: null, after: "Gate 2" } } } };
+    expect(planNotifications(notes, trip()).booker).toBeNull();
   });
 
   it("covers prices, completion and the driver's report", () => {

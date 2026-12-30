@@ -105,6 +105,8 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const [paid, setPaid] = useState(trip.paidAt !== null);
   const [brandId, setBrandId] = useState<string | null>(trip.brand?.id ?? null);
   const [error, setError] = useState<string | null>(null);
+  // A new pickup time is emailed to the customer or guest who booked; staff's own bookings email nobody.
+  const moved = trip.booker.type !== "STAFF" && (date !== start.date || time !== start.time);
 
   const save = async () => {
     setError(null);
@@ -183,7 +185,7 @@ function EditForm({ trip, onDone }: { trip: Trip; onDone: () => void }) {
             <Field label={t("date")}>
               <DatePicker value={date} onChange={setDate} />
             </Field>
-            <Field label={t("time")} hint={t("cairo")}>
+            <Field label={t("time")} hint={t(moved ? "cairoTold" : "cairo")}>
               <TimePicker value={time} onChange={setTime} step={15} />
             </Field>
             <Field label={fields("class")}>

@@ -1571,6 +1571,7 @@
         "date": "Pickup date",
         "time": "Pickup time",
         "cairo": "Cairo time.",
+        "cairoTold": "Cairo time. The booker is emailed the new time when you save.",
         "car": "Car",
         "passengers": "Passengers",
         "large": "Large bags",
